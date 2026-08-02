@@ -77,9 +77,25 @@ pub fn build(programs: &[ProgramInput]) -> ProjectGraph {
                     at,
                     context,
                 } => {
+                    // An unresolvable reference is keyed by where it appears,
+                    // not just by its text. Two macros that both write
+                    // `&outds` are not writing the same dataset, and merging
+                    // them would draw an edge between unrelated programs —
+                    // a fabricated claim, which is worse than a missing one.
+                    // Reports show `raw_name`; this is only the identity.
+                    let name = match &dataset.resolution {
+                        Resolution::Unresolvable { .. } => format!(
+                            "{}@{}:{}",
+                            dataset.name,
+                            normalize_path(program.path),
+                            at.line_start
+                        ),
+                        _ => dataset.name.clone(),
+                    };
+
                     let dataset_id = registry.intern(
                         EntityKind::Dataset,
-                        &dataset.name,
+                        &name,
                         &dataset.raw,
                         dataset.resolution.clone(),
                     );

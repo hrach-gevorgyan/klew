@@ -326,3 +326,37 @@ fn building_the_same_project_twice_gives_the_same_graph() {
     );
     assert_eq!(first.edges().len(), second.edges().len());
 }
+
+#[test]
+fn two_macros_using_the_same_parameter_name_do_not_merge() {
+    // Both write `&outds`, and they are not the same dataset. Merging them
+    // would draw an edge between two unrelated programs.
+    let graph = graph_of(&[
+        (
+            "m1.sas",
+            "%macro one(outds=);\n data &outds;\n  set a;\n run;\n%mend;\n",
+        ),
+        (
+            "m2.sas",
+            "%macro two(outds=);\n data &outds;\n  set b;\n run;\n%mend;\n",
+        ),
+    ]);
+
+    let unresolvable: Vec<&str> = graph
+        .entities()
+        .iter()
+        .filter(|e| matches!(e.resolution, Resolution::Unresolvable { .. }))
+        .map(|e| e.name.as_str())
+        .collect();
+
+    assert_eq!(
+        unresolvable.len(),
+        2,
+        "one node per reference site, got {unresolvable:?}"
+    );
+    assert!(
+        unresolvable.iter().all(|n| n.contains("&OUTDS@")),
+        "keyed by location: {unresolvable:?}"
+    );
+    assert_ne!(unresolvable[0], unresolvable[1]);
+}
