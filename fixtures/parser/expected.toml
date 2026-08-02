@@ -1,0 +1,166 @@
+# Hand-written expectations for fixtures/parser/, produced by reading the SAS.
+# Never regenerate this from Klew's output — that freezes bugs into the suite.
+#
+# Names are normalized the way DATA-MODEL.md specifies: uppercase, always
+# LIB.NAME, bare names in WORK. `reads`/`writes` are sets — a dataset read
+# twice appears once.
+#
+# `notes` records the trap in each file. `diagnostics` lists diagnostics the
+# file must produce; an empty list means the file must parse cleanly.
+
+[files."implicit_termination.sas"]
+reads  = ["SDTM.VS", "WORK.VS_CLEAN", "WORK.VS_BASELINE", "WORK.VS_SORTED"]
+writes = ["WORK.VS_CLEAN", "WORK.VS_BASELINE", "WORK.VS_SORTED", "WORK.VS_FINAL"]
+diagnostics = ["MissingStepTerminator", "MissingStepTerminator", "MissingStepTerminator"]
+notes = """
+Three steps are closed implicitly by the next step. Each yields a diagnostic
+but must not lose its facts — implicit termination is normal SAS, not an error.
+"""
+
+[files."multiple_outputs.sas"]
+reads  = ["ADAM.ADAE"]
+writes = ["ADAM.ADAE_SER", "ADAM.ADAE_NONSER", "WORK.ADAE_EXCLUDED"]
+diagnostics = []
+notes = """
+Three outputs from one step, each with options that must be stripped. The
+`output` statements name the same three datasets and must not create more.
+"""
+
+[files."merge_by.sas"]
+reads  = ["SDTM.LB", "WORK.LB_SORTED", "ADAM.ADSL", "WORK.LB_RANGES"]
+writes = ["WORK.LB_SORTED", "ADAM.ADLB"]
+diagnostics = []
+notes = """
+WORK.LB_SORTED is both written (proc sort out=) and read (merge). The
+rename= on WORK.LB_RANGES renames variables, not the dataset.
+"""
+
+[files."set_multiple.sas"]
+reads  = ["SDTM.AE", "SDTM.AE_SUPP", "ARCHIVE.AE_2023"]
+writes = ["WORK.AE_ALL"]
+diagnostics = []
+notes = """
+indsname= and end= name variables, not datasets. A parser that treats every
+`name=` in a set statement as a reference invents two datasets here.
+"""
+
+[files."null_step.sas"]
+reads  = ["ADAM.ADSL"]
+writes = []
+diagnostics = []
+notes = """
+_NULL_ must never become a Dataset entity. The second step writes an external
+file, not a dataset, and creates the global macro variable NSAF via symputx —
+so NSAF is Unresolvable wherever it is later used to build a name.
+"""
+
+[files."nested_macro.sas"]
+reads  = ["RAW.AELOG", "RAW.CMLOG", "WORK.AE_PRE", "WORK.AE_SRT", "WORK.AE_PASS2", "WORK.CM_PRE", "WORK.CM_SRT", "WORK.CM_PASS2"]
+writes = ["SDTM.AE", "SDTM.CM", "WORK.AE_PRE", "WORK.AE_SRT", "WORK.AE_PASS1", "WORK.AE_PASS2", "WORK.CM_PRE", "WORK.CM_SRT", "WORK.CM_PASS1", "WORK.CM_PASS2"]
+diagnostics = []
+notes = """
+Every name here resolves from a macro parameter at the two call sites, so the
+resolution is ResolvedMacroVar, not Literal. The %do loop produces PASS1 and
+PASS2 — a parser that does not read the loop bounds will report one or neither.
+Expectations assume both call sites are analysed; the macro body alone yields
+PartiallyResolved names.
+"""
+
+[files."macro_in_macro.sas"]
+reads  = ["RAW.DEMOG", "SDTM.DM"]
+writes = ["WORK.OUTER_ABC001", "WORK.INNER_A", "WORK.INNER_B"]
+diagnostics = []
+notes = """
+%inner is defined inside %outer. The nesting tree must show that; two siblings
+is wrong. DSNAME is a %local %let, so WORK.OUTER_ABC001 is ResolvedMacroVar.
+"""
+
+[files."dataset_options.sas"]
+reads  = ["SDTM.VS", "SDTM.LB", "SDTM.AE", "WORK.OPTS_OUT"]
+writes = ["WORK.OPTS_OUT", "WORK.LB_CHEM", "WORK.SPACED", "WORK.NESTED_PARENS"]
+diagnostics = []
+notes = """
+Options appear with and without spaces around `=`, and the last where= contains
+nested parentheses and an `or`. Stripping by scanning to the first `)` breaks
+on that one.
+"""
+
+[files."proc_sql_simple.sas"]
+reads  = ["ADAM.ADAE", "ADAM.ADSL"]
+writes = ["WORK.AE_COUNTS", "WORK.SUBJECT_LIST"]
+diagnostics = []
+notes = """
+`into :n_subj` creates a macro variable, not a dataset. ADAM.ADSL is read
+twice and must appear as one entity.
+"""
+
+[files."proc_sql_join.sas"]
+reads  = ["SDTM.AE", "ADAM.ADSL", "SDTM.DM", "WORK.LB_BASE"]
+writes = ["ADAM.ADAE_ENRICHED"]
+diagnostics = []
+notes = """
+Four tables across from/inner join/left join. Aliases a, s, d, l are not
+datasets.
+"""
+
+[files."proc_sql_subquery.sas"]
+reads  = ["ADAM.ADAE", "ADAM.ADSL", "WORK.AE_OF_INTEREST", "SDTM.DM"]
+writes = ["WORK.HIGH_AE", "WORK.PER_SITE"]
+diagnostics = []
+notes = """
+Tables inside where-subqueries and inside a from-subquery are reads. Missing
+them is the classic PROC SQL lineage hole — this is the omission test.
+"""
+
+[files."proc_sql_insert.sas"]
+reads  = ["ADAM.ADAE", "WORK.AE_SUMMARY"]
+writes = ["WORK.AE_SUMMARY"]
+diagnostics = []
+notes = """
+create/insert/delete/update all target WORK.AE_SUMMARY. delete and update read
+it as well as write it. `values(...)` names no source.
+"""
+
+[files."known_procs.sas"]
+reads  = ["SDTM.VS", "ADAM.ADAE", "ADAM.ADLB", "WORK.LB_STATS", "WORK.AE_FREQ", "ADAM.ADSL", "QC.ADSL"]
+writes = ["WORK.VS_SORTED", "WORK.AE_FREQ", "WORK.LB_STATS", "WORK.LB_WIDE", "WORK.ADSL_DIFF"]
+diagnostics = []
+notes = """
+Outputs appear in four different places: out= on the proc, out= on a tables
+statement, output ... out= on means, and out= on compare. PROC COMPARE has two
+inputs (base= and compare=) — a parser that only knows data= loses QC.ADSL and
+with it the entire QC lineage.
+"""
+
+[files."unknown_proc.sas"]
+reads  = ["ADAM.ADTTE", "WORK.MI_ESTIMATES"]
+writes = ["WORK.KM_PLOT_DATA"]
+diagnostics = ["UnknownConstruct", "UnknownConstruct", "UnknownConstruct"]
+notes = """
+LIFETEST, PHREG and MIANALYZE are not in the known-options table. data= is
+conventional enough to extract, but each proc must still record a diagnostic
+naming what was not understood. `ods output ... = work.km_plot_data` is a write.
+"""
+
+[files."proc_datasets.sas"]
+reads  = ["WORK.ADSL", "WORK.ADAE", "WORK.AE_ALL"]
+writes = ["ADAM.ADSL", "ADAM.ADAE", "WORK.AE_COMBINED"]
+deletes = ["WORK.VS_PRE", "WORK.VS_SRT", "WORK.VS_PASS1", "WORK.VS_PASS2"]
+diagnostics = []
+notes = """
+The library is named once on the proc; members are named in statements. `change`
+renames WORK.AE_ALL to WORK.AE_COMBINED, `copy` moves ADSL and ADAE from WORK
+to ADAM. None of this looks like data=/out=, which makes PROC DATASETS the proc
+most likely to be silently skipped. Deletions are not yet in the model — if
+they stay unmodelled, each must produce a diagnostic rather than vanish.
+"""
+
+[files."proc_format.sas"]
+reads  = ["WORK.FORMAT_SOURCE"]
+writes = ["WORK.FORMAT_DUMP"]
+formats = ["$SEXF", "AGEGRP", "$TRTF"]
+diagnostics = []
+notes = """
+Three Format entities. cntlin= is a read and cntlout= is a write. A program
+that later uses $SEXF. depends on this file.
+"""

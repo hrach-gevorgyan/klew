@@ -1,0 +1,150 @@
+# Hand-written expectations for fixtures/resolution/, produced by reading the
+# SAS. Each entry is a reference as written, and the Resolution it must carry.
+#
+# This is the honesty test (CONSTRAINTS.md C6, DECISIONS.md D004). Two failures
+# matter and they are not symmetric:
+#   - Reporting Unresolvable as Literal is a confident lie and the worst
+#     outcome the project can produce.
+#   - Reporting Literal as Unresolvable is noise, and merely bad.
+
+[files."let_resolved.sas"]
+[[files."let_resolved.sas".refs]]
+raw = "&outlib..&dsname"
+resolves_to = "ADAM.ADSL"
+resolution = "ResolvedMacroVar"
+occurrences = 2
+
+[files."let_conditional.sas"]
+[[files."let_conditional.sas".refs]]
+raw = "&source"
+resolution = "Unresolvable"
+reason = "ConditionalAssignment"
+note = "Three visible branches. Picking the first is not an answer."
+
+[files."call_symput.sas"]
+[[files."call_symput.sas".refs]]
+raw = "&targetlib..&target"
+resolution = "Unresolvable"
+reason = "CallSymput"
+[[files."call_symput.sas".refs]]
+raw = "&target"
+resolution = "Unresolvable"
+reason = "CallSymput"
+note = "CONTROL.DATASET_REGISTRY is itself a normal literal read."
+
+[files."sysfunc.sas"]
+[[files."sysfunc.sas".refs]]
+raw = "work.snapshot_&stamp"
+resolution = "PartiallyResolved"
+known_part = "WORK.SNAPSHOT_"
+reason_if_unresolvable = "SysfuncComputed"
+note = "Library and stem are known; only the timestamp is not."
+[[files."sysfunc.sas".refs]]
+raw = "&envlib..adsl_archive"
+resolution = "PartiallyResolved"
+known_part = "ADSL_ARCHIVE"
+reason_if_unresolvable = "SysfuncComputed"
+note = "%sysget reads the environment — unknowable at rest."
+
+[files."undefined_var.sas"]
+[[files."undefined_var.sas".refs]]
+raw = "work.out_&missing_prefix"
+resolution = "PartiallyResolved"
+known_part = "WORK.OUT_"
+reason_if_unresolvable = "UnknownMacroVariable"
+[[files."undefined_var.sas".refs]]
+raw = "&sdtm_lib..ae"
+resolution = "PartiallyResolved"
+known_part = "AE"
+reason_if_unresolvable = "UnknownMacroVariable"
+note = "Never assigned anywhere in the project — usually a typo or an autoexec."
+
+[files."partial.sas"]
+[[files."partial.sas".refs]]
+raw = "adam.&prefix._adsl"
+resolution = "PartiallyResolved"
+known_part = "ADAM._ADSL"
+occurrences = 2
+[[files."partial.sas".refs]]
+raw = "work.adsl_&suffix"
+resolution = "PartiallyResolved"
+known_part = "WORK.ADSL_"
+[[files."partial.sas".refs]]
+raw = "&lib..adae_&period._final"
+resolution = "PartiallyResolved"
+known_part = "ADAE__FINAL"
+note = "Two unknowns in one name. The known parts still narrow it usefully."
+
+[files."macro_param.sas"]
+[[files."macro_param.sas".refs]]
+raw = "&lib..&outds at call 1"
+resolves_to = "WORK.DM_FLAGGED"
+resolution = "ResolvedMacroVar"
+note = "lib= omitted, so the default work applies."
+[[files."macro_param.sas".refs]]
+raw = "&lib..&outds at call 2"
+resolves_to = "ADAM.AE_FLAGGED"
+resolution = "ResolvedMacroVar"
+[[files."macro_param.sas".refs]]
+raw = "&inds at call 3"
+resolution = "Unresolvable"
+reason = "UnknownMacroVariable"
+note = "One call site passes an unresolvable value; the other two still resolve."
+
+[files."scope_shadowing.sas"]
+[[files."scope_shadowing.sas".refs]]
+raw = "&lib..shadowed"
+resolves_to = "WORK.SHADOWED"
+resolution = "ResolvedMacroVar"
+note = "%local lib shadows the global inside %inner."
+[[files."scope_shadowing.sas".refs]]
+raw = "&lib..after_inner"
+resolves_to = "ADAM.AFTER_INNER"
+resolution = "ResolvedMacroVar"
+note = "The %local did not leak — still the global value."
+[[files."scope_shadowing.sas".refs]]
+raw = "&lib..reassigned"
+resolves_to = "QC.REASSIGNED"
+resolution = "ResolvedMacroVar"
+[[files."scope_shadowing.sas".refs]]
+raw = "&lib..after_outer"
+resolves_to = "QC.AFTER_OUTER"
+resolution = "ResolvedMacroVar"
+note = "%outer_no_local had no %local, so it overwrote the global."
+
+[files."double_ampersand.sas"]
+[[files."double_ampersand.sas".refs]]
+raw = "&&ds&i"
+resolution = "Unresolvable"
+reason = "RuntimeMacroVariable"
+note = """
+Every value is visible in the file, which makes this tempting. Klew does not
+expand macros — resolving it would mean simulating the %do loop.
+"""
+[[files."double_ampersand.sas".refs]]
+raw = "&&&outer"
+resolution = "Unresolvable"
+reason = "RuntimeMacroVariable"
+[[files."double_ampersand.sas".refs]]
+raw = "work.copy&i"
+resolution = "PartiallyResolved"
+known_part = "WORK.COPY"
+
+[files."let_reassigned.sas"]
+[[files."let_reassigned.sas".refs]]
+raw = "&lib..first (line 6)"
+resolves_to = "SDTM.FIRST"
+resolution = "ResolvedMacroVar"
+[[files."let_reassigned.sas".refs]]
+raw = "&lib..second"
+resolves_to = "ADAM.SECOND"
+resolution = "ResolvedMacroVar"
+[[files."let_reassigned.sas".refs]]
+raw = "&lib..first (line 14)"
+resolves_to = "ADAM.FIRST"
+resolution = "ResolvedMacroVar"
+note = """
+Same text, two different datasets, because the %let between them changed the
+value. A symbol table holding only the final value gets both edges wrong and
+reports no uncertainty at all.
+"""
