@@ -1,0 +1,4 @@
+# Fixtures are byte-exact test inputs. Line-ending translation would break the
+# lexer's byte-for-byte reconstruction property and corrupt the Latin-1 and
+# binary cases, so git must never touch them.
+fixtures/** -text -diff
