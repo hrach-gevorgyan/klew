@@ -1,5 +1,10 @@
 # Project fixtures
 
+> **Not executed.** No file here has been run through SAS; all of it was
+> validated by reading. It is illustrative input for Klew's parser, not working
+> clinical code. See [fixtures/README.md](../README.md) for what that means and
+> what remains to be done.
+
 Category 5 of `docs/FIXTURES.md`. Whole projects, not single-construct files.
 
 All content is written from scratch. Nothing here derives from a real study:

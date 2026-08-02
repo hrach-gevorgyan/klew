@@ -6,6 +6,33 @@ It gates Phase 1. Build it during Phase 0.
 
 ---
 
+## Current status — written, not executed
+
+The corpus exists (`fixtures/`, 105 SAS files as of Phase 0) but **none of it
+has been run through SAS**. There is no SAS session in this project's
+development environment, so every program was validated by reading.
+
+That is sufficient for Phases 1–3, which only ever see the text. It is not
+sufficient to claim Klew's lineage is correct, because nothing has confirmed
+that these programs would produce the lineage the expectations describe.
+
+Outstanding work, to be scheduled before the Phase 8 release gate:
+
+1. Execute every fixture in a real SAS session; fix what does not compile,
+   leaving `broken_study/` deliberately broken and recording per file whether
+   it is meant to run at all.
+2. Build a small synthetic input database — a few dozen subjects across
+   `RAW.DEMOG`, `RAW.AELOG`, `RAW.VITALS`, `RAW.LABS` and the control tables —
+   so `simple_study/` and `clean_study/` execute start to finish.
+3. Reconcile the real lineage against `parser/expected.toml`,
+   `resolution/expected.toml` and the Phase 4 golden graphs. Any disagreement
+   is a bug in one of them; finding out which is the point of the exercise.
+4. Same discipline for the R fixtures in Phase 9.
+
+`fixtures/README.md` carries this note for anyone reading the corpus directly.
+
+---
+
 ## Sanitization — read before writing anything
 
 Fixtures live in a **public repository, permanently, in git history**. A mistake here cannot be undone by deleting a file.

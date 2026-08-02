@@ -1,3 +1,8 @@
+# STATUS: none of these fixtures has been executed in SAS. Every expectation
+# below states what Klew must extract from the TEXT, validated by reading the
+# source. It is not a claim about what SAS would do at run time; the two have
+# not yet been reconciled. See fixtures/README.md.
+
 # Hand-written expectations for fixtures/resolution/, produced by reading the
 # SAS. Each entry is a reference as written, and the Resolution it must carry.
 #

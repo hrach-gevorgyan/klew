@@ -1,5 +1,10 @@
 # Lexer fixtures
 
+> **Not executed.** No file here has been run through SAS; all of it was
+> validated by reading. It is illustrative input for Klew's parser, not working
+> clinical code. See [fixtures/README.md](../README.md) for what that means and
+> what remains to be done.
+
 Category 1 of `docs/FIXTURES.md`. One file per edge case, deliberately minimal.
 Written from scratch; no content derives from any real program.
 

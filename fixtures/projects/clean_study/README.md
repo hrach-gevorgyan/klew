@@ -1,5 +1,11 @@
 # `clean_study/` — the false-positive control
 
+> **Not executed.** These programs have never been run through SAS; they were
+> validated by reading. They are written to look like good practice so the
+> rules can be tested against it — treat them as a style reference, not as
+> verified working code. See [fixtures/README.md](../../README.md) for the
+> full status note.
+
 Seven files of deliberately good clinical SAS. Everything the rules look for is
 present here in a **legitimate** form.
 
