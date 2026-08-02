@@ -1,0 +1,1265 @@
+//! Pass 2: facts from blocks.
+//!
+//! The rule that shapes all of this (`TESTING.md`): **it is always better to
+//! emit a diagnostic than to quietly skip.** A missed dataset reference is
+//! worse than a crash, because the resulting lineage graph looks authoritative
+//! and is wrong. Every construct this pass declines to interpret says so.
+
+use std::collections::HashMap;
+
+use klew_lexer::{LexResult, Token, TokenKind};
+use klew_model::{
+    DiagnosticKind, FileId, ParseDiagnostic, Resolution, SourceSpan, StepContext, StepKind,
+    UnresolvableReason,
+};
+
+use crate::{
+    block::{Block, BlockKind},
+    facts::{DatasetRef, Fact, ParsedFile},
+    structure::StructuralParse,
+    symbols::{normalize_dataset, SymbolTable},
+};
+
+/// Statements that name input datasets in a data step.
+const INPUT_STATEMENTS: &[&str] = &["set", "merge", "update", "modify"];
+
+/// Options that carry a dataset name, across procs. Extracted even for a proc
+/// Klew does not know, because `data=`/`out=` are near-universal and losing
+/// them silently would be a lineage hole.
+const INPUT_OPTIONS: &[&str] = &["data", "base", "compare", "cntlin", "inds"];
+const OUTPUT_OPTIONS: &[&str] = &["out", "outdata", "cntlout", "outtable"];
+
+/// Procs whose options Klew understands (`SAS-PARSING.md`). Anything else gets
+/// its `data=`/`out=` read and a diagnostic saying the rest was not understood.
+const KNOWN_PROCS: &[&str] = &[
+    "SORT",
+    "FREQ",
+    "MEANS",
+    "SUMMARY",
+    "TRANSPOSE",
+    "SQL",
+    "REPORT",
+    "PRINT",
+    "DATASETS",
+    "FORMAT",
+    "COMPARE",
+    "TABULATE",
+    "UNIVARIATE",
+    "APPEND",
+    "CONTENTS",
+    "EXPORT",
+    "IMPORT",
+    "PRINTTO",
+];
+
+/// Runs both passes and returns the frozen `ParsedFile` contract.
+pub fn parse_file(file: FileId, lexed: &LexResult) -> ParsedFile {
+    let structure = crate::structure::parse_structure(file, lexed);
+    extract_facts(file, lexed, structure)
+}
+
+/// Pass 2 alone, over an existing structural parse.
+pub fn extract_facts(file: FileId, lexed: &LexResult, structure: StructuralParse) -> ParsedFile {
+    let mut extractor = Extractor {
+        file,
+        source: &lexed.source,
+        tokens: &lexed.tokens,
+        symbols: SymbolTable::new(),
+        facts: Vec::new(),
+        diagnostics: structure.diagnostics.clone(),
+        definitions: HashMap::new(),
+        expanding: Vec::new(),
+        expansions: 0,
+    };
+
+    for block in &structure.blocks {
+        extractor.register_definitions(block);
+    }
+
+    extractor.walk(0..lexed.tokens.len() as u32, &structure.blocks, None);
+
+    // A macro defined here but never called here still contributes lineage —
+    // it may be called from another program. Walk it once with its parameters
+    // unbound, which yields PartiallyResolved names rather than nothing.
+    let uncalled: Vec<Block> = extractor
+        .definitions
+        .values()
+        .filter(|b| !extractor.was_called(b))
+        .cloned()
+        .collect();
+    for block in uncalled {
+        extractor.expand_body(&block, None);
+    }
+
+    ParsedFile {
+        file,
+        blocks: structure.blocks,
+        facts: extractor.facts,
+        diagnostics: extractor.diagnostics,
+    }
+}
+
+/// Backstop against a macro that calls itself through a chain Klew cannot see
+/// through. Real code never approaches this.
+const MAX_EXPANSIONS: usize = 500;
+
+struct Extractor<'a> {
+    file: FileId,
+    source: &'a str,
+    tokens: &'a [Token],
+    symbols: SymbolTable,
+    facts: Vec<Fact>,
+    diagnostics: Vec<ParseDiagnostic>,
+    /// Macro definitions found in this file, by uppercased name.
+    definitions: HashMap<String, Block>,
+    /// Names currently being expanded, so recursion terminates.
+    expanding: Vec<String>,
+    expansions: usize,
+}
+
+impl<'a> Extractor<'a> {
+    /// Records every macro definition, at any depth, before extraction starts.
+    /// A macro may legally be called before its definition appears.
+    fn register_definitions(&mut self, block: &Block) {
+        if let BlockKind::MacroDef { name, .. } = &block.kind {
+            self.definitions.insert(name.clone(), block.clone());
+        }
+        for child in &block.children {
+            self.register_definitions(child);
+        }
+    }
+
+    /// Whether this macro is called anywhere in the file.
+    fn was_called(&self, block: &Block) -> bool {
+        let BlockKind::MacroDef { name, .. } = &block.kind else {
+            return false;
+        };
+        self.tokens.iter().any(|t| {
+            t.kind == TokenKind::MacroCall
+                && t.text(self.source)
+                    .trim_start_matches('%')
+                    .eq_ignore_ascii_case(name)
+        })
+    }
+
+    fn visit(&mut self, block: &Block, parent: Option<&StepContext>) {
+        match &block.kind {
+            BlockKind::MacroDef { name, params } => {
+                // The definition itself yields one fact. Its body is walked at
+                // each call site instead, so the parameters carry the values
+                // the caller actually passed.
+                self.facts.push(Fact::DefinesMacro {
+                    name: name.clone(),
+                    param_count: params.len() as u32,
+                    at: block.span,
+                });
+                for child in &block.children {
+                    if matches!(child.kind, BlockKind::MacroDef { .. }) {
+                        self.visit(child, None);
+                    }
+                }
+            }
+
+            BlockKind::DataStep => {
+                let context = StepContext {
+                    step_kind: StepKind::DataStep,
+                    step_span: block.span,
+                };
+                self.extract_data_step(block, &context);
+                for child in &block.children {
+                    self.visit(child, Some(&context));
+                }
+            }
+
+            BlockKind::ProcStep { name } => {
+                let context = StepContext {
+                    step_kind: StepKind::Proc(name.clone()),
+                    step_span: block.span,
+                };
+                self.extract_proc_step(block, name, &context);
+                for child in &block.children {
+                    self.visit(child, Some(&context));
+                }
+            }
+
+            BlockKind::Let { name } => self.extract_let(block, name),
+            BlockKind::Include => self.extract_include(block),
+            BlockKind::Libname { libref } => self.extract_libname(block, libref),
+            BlockKind::Filename { .. } => {}
+        }
+
+        let _ = parent;
+    }
+
+    /// Walks a token range in source order, visiting child blocks where they
+    /// occur and treating everything between them as loose statements.
+    ///
+    /// Order is not cosmetic here. `%let lib = qc;` between two steps changes
+    /// what the second one reads, so visiting all blocks first and statements
+    /// afterwards resolves half the file against the wrong values — and does
+    /// it silently.
+    fn walk(
+        &mut self,
+        range: std::ops::Range<u32>,
+        children: &[Block],
+        context: Option<&StepContext>,
+    ) {
+        let end = (range.end as usize).min(self.tokens.len());
+        let mut cursor = range.start as usize;
+
+        for child in children {
+            let child_start = child.tokens.start as usize;
+            if child_start >= end {
+                break;
+            }
+            if cursor < child_start {
+                self.scan_statements_in(cursor..child_start, context);
+            }
+            self.visit(child, context);
+            cursor = (child.tokens.end as usize).max(cursor);
+        }
+
+        if cursor < end {
+            self.scan_statements_in(cursor..end, context);
+        }
+    }
+
+    // ------------------------------------------------------ macro binding
+
+    /// Walks a macro body with its parameters bound to what this call site
+    /// passed. `args` is `None` for a macro nothing in this file calls, whose
+    /// parameters are then unbound and whose names come out
+    /// `PartiallyResolved`.
+    fn expand_body(&mut self, definition: &Block, args: Option<&CallArgs>) {
+        let BlockKind::MacroDef { name, params } = &definition.kind else {
+            return;
+        };
+
+        if self.expanding.iter().any(|n| n == name) {
+            self.diagnose(
+                definition.tokens.start as usize,
+                DiagnosticKind::RecursionLimitReached,
+                format!("macro {name} calls itself; the body was walked once, not repeatedly"),
+            );
+            return;
+        }
+        if self.expansions >= MAX_EXPANSIONS {
+            self.diagnose(
+                definition.tokens.start as usize,
+                DiagnosticKind::RecursionLimitReached,
+                format!("more than {MAX_EXPANSIONS} macro call sites analysed; stopping"),
+            );
+            return;
+        }
+        self.expansions += 1;
+        self.expanding.push(name.clone());
+        self.symbols.enter_macro();
+
+        for (index, param) in params.iter().enumerate() {
+            match args.and_then(|a| a.value_for(param, index)) {
+                Some(raw) => {
+                    let resolved = self.symbols.resolve_text(&raw, definition.span);
+                    self.symbols
+                        .bind_param(&param.name, resolved.text, resolved.resolution);
+                }
+                None => {
+                    self.symbols.declare_param(
+                        &param.name,
+                        param.default.as_deref(),
+                        definition.span,
+                    );
+                }
+            }
+        }
+
+        let context = StepContext {
+            step_kind: StepKind::MacroBody,
+            step_span: definition.span,
+        };
+        self.walk(
+            definition.tokens.clone(),
+            &definition.children,
+            Some(&context),
+        );
+
+        self.symbols.leave_macro();
+        self.expanding.pop();
+    }
+
+    /// `%name(a, b=1, c=x y)` — positional arguments in order, keyword
+    /// arguments by name.
+    fn parse_call_args(&self, after: usize, to: usize) -> Option<CallArgs> {
+        let open = self.next_significant(after, to)?;
+        if self.text_at(open) != "(" {
+            return None;
+        }
+
+        let mut args = CallArgs::default();
+        let mut current = String::new();
+        let mut key: Option<String> = None;
+        let mut depth = 0usize;
+        let mut i = open;
+
+        while i < to && i < self.tokens.len() {
+            let token = &self.tokens[i];
+            let text = token.text(self.source);
+
+            match text {
+                "(" => {
+                    depth += 1;
+                    if depth > 1 {
+                        current.push_str(text);
+                    }
+                }
+                ")" => {
+                    depth -= 1;
+                    if depth == 0 {
+                        args.push(key.take(), &current);
+                        break;
+                    }
+                    current.push_str(text);
+                }
+                "," if depth == 1 => {
+                    args.push(key.take(), &current);
+                    current.clear();
+                }
+                "=" if depth == 1 && key.is_none() => {
+                    key = Some(current.trim().to_string());
+                    current.clear();
+                }
+                _ if token.is_trivia() => current.push(' '),
+                _ => current.push_str(text),
+            }
+            i += 1;
+        }
+
+        Some(args)
+    }
+
+    // ---------------------------------------------------------- data steps
+
+    fn extract_data_step(&mut self, block: &Block, context: &StepContext) {
+        let mut i = block.tokens.start as usize;
+        let end = (block.tokens.end as usize).min(self.tokens.len());
+        let mut first_statement = true;
+
+        while i < end {
+            let Some(statement_start) = self.next_significant(i, end) else {
+                break;
+            };
+            let statement_end = self.statement_end(statement_start, end);
+            let keyword = self.word_at(statement_start).to_ascii_lowercase();
+
+            if first_statement && keyword == "data" {
+                self.extract_data_statement(statement_start + 1, statement_end, context);
+                first_statement = false;
+            } else if INPUT_STATEMENTS.contains(&keyword.as_str()) {
+                self.extract_names(statement_start + 1, statement_end, context, Direction::Read);
+                // `modify` rewrites the dataset it reads; the data statement
+                // already recorded the write, so only the read is new here.
+            } else {
+                self.scan_statement_for_side_effects(statement_start, statement_end, context);
+            }
+
+            i = statement_end + 1;
+        }
+    }
+
+    /// `data a b(keep=x) _null_ / view=v;`
+    fn extract_data_statement(&mut self, from: usize, to: usize, context: &StepContext) {
+        let mut i = from;
+        while i < to {
+            let Some(start) = self.next_significant(i, to) else {
+                break;
+            };
+            let text = self.text_at(start);
+
+            // `/ view=x` and `/ pgm=x` describe the step, not another output.
+            if text == "/" {
+                break;
+            }
+
+            let Some((name, next)) = self.read_name(start, to) else {
+                i = start + 1;
+                continue;
+            };
+
+            if name.eq_ignore_ascii_case("_null_") {
+                // Writes nothing. Recording WORK._NULL_ would invent a dataset
+                // that every _null_ step in the project appears to share.
+                i = self.skip_options(next, to);
+                continue;
+            }
+
+            let reference = self.make_ref(&name, self.span_of(start));
+            self.push_dataset(Direction::Write, reference, self.span_of(start), context);
+            i = self.skip_options(next, to);
+        }
+    }
+
+    fn extract_names(&mut self, from: usize, to: usize, context: &StepContext, dir: Direction) {
+        let mut i = from;
+        let mut found = false;
+
+        while i < to {
+            let Some(start) = self.next_significant(i, to) else {
+                break;
+            };
+            let text = self.text_at(start);
+
+            // `end=`, `indsname=`, `in=` name variables, not datasets.
+            if text.eq_ignore_ascii_case("end")
+                || text.eq_ignore_ascii_case("indsname")
+                || text.eq_ignore_ascii_case("nobs")
+                || text.eq_ignore_ascii_case("point")
+                || text.eq_ignore_ascii_case("key")
+            {
+                i = self.skip_assignment(start, to);
+                continue;
+            }
+
+            let Some((name, next)) = self.read_name(start, to) else {
+                i = start + 1;
+                continue;
+            };
+
+            let reference = self.make_ref(&name, self.span_of(start));
+            self.push_dataset(dir, reference, self.span_of(start), context);
+            found = true;
+            i = self.skip_options(next, to);
+        }
+
+        if !found {
+            // A `set;` with no name reads _LAST_. Klew does not track creation
+            // order, so it must say so rather than record nothing.
+            self.diagnose(
+                from.saturating_sub(1),
+                DiagnosticKind::UnknownConstruct,
+                "statement names no dataset; it reads _LAST_, which Klew does not track"
+                    .to_string(),
+            );
+        }
+    }
+
+    // --------------------------------------------------------- proc steps
+
+    fn extract_proc_step(&mut self, block: &Block, proc_name: &str, context: &StepContext) {
+        if proc_name.eq_ignore_ascii_case("SQL") {
+            self.extract_sql(block, context);
+            return;
+        }
+
+        if !KNOWN_PROCS.contains(&proc_name) {
+            self.diagnose(
+                block.tokens.start as usize,
+                DiagnosticKind::UnknownConstruct,
+                format!(
+                    "PROC {proc_name} is not in the known-options table; \
+                     only data=/out= were read"
+                ),
+            );
+        }
+
+        let start = block.tokens.start as usize;
+        let end = (block.tokens.end as usize).min(self.tokens.len());
+        let mut i = start;
+        let mut named_an_input = false;
+
+        while i < end {
+            let Some(statement_start) = self.next_significant(i, end) else {
+                break;
+            };
+            let statement_end = self.statement_end(statement_start, end);
+
+            if self.extract_options(statement_start, statement_end, context, proc_name) {
+                named_an_input = true;
+            }
+            self.extract_ods_output(statement_start, statement_end, context);
+
+            if proc_name == "DATASETS" {
+                self.diagnose_datasets_statement(statement_start, statement_end);
+            }
+
+            self.scan_statement_for_side_effects(statement_start, statement_end, context);
+            i = statement_end + 1;
+        }
+
+        // `proc sort;` with no data= sorts _LAST_.
+        if !named_an_input && needs_an_input(proc_name) {
+            self.diagnose(
+                start,
+                DiagnosticKind::UnknownConstruct,
+                format!(
+                    "PROC {proc_name} names no input dataset; it uses _LAST_, \
+                     which Klew does not track"
+                ),
+            );
+        }
+    }
+
+    /// Reads every `option=dataset` pair in a statement. Returns whether an
+    /// input option was seen.
+    fn extract_options(
+        &mut self,
+        from: usize,
+        to: usize,
+        context: &StepContext,
+        proc_name: &str,
+    ) -> bool {
+        let mut i = from;
+        let mut saw_input = false;
+
+        while i < to {
+            let Some(index) = self.next_significant(i, to) else {
+                break;
+            };
+            let word = self.word_at(index).to_ascii_lowercase();
+
+            // PROC DATASETS names libraries here, not datasets: `library=`,
+            // and `in=`/`out=` on a copy statement are librefs. Its members
+            // are named in statements, which diagnose_datasets_statement
+            // reports.
+            if proc_name == "DATASETS" {
+                i = index + 1;
+                continue;
+            }
+
+            // PROC APPEND inverts the usual direction: base= is what gets
+            // written, data= is what gets read.
+            let (is_input, is_output) = if proc_name == "APPEND" && word == "base" {
+                (false, true)
+            } else {
+                (
+                    INPUT_OPTIONS.contains(&word.as_str()),
+                    OUTPUT_OPTIONS.contains(&word.as_str()),
+                )
+            };
+
+            if !is_input && !is_output {
+                i = index + 1;
+                continue;
+            }
+
+            let Some(equals) = self.next_significant(index + 1, to) else {
+                break;
+            };
+            if self.text_at(equals) != "=" {
+                i = index + 1;
+                continue;
+            }
+            let Some(value_start) = self.next_significant(equals + 1, to) else {
+                break;
+            };
+
+            if self.text_at(value_start).eq_ignore_ascii_case("_last_") {
+                self.diagnose(
+                    value_start,
+                    DiagnosticKind::UnknownConstruct,
+                    "`_LAST_` names whichever dataset was created most recently; \
+                     Klew does not track creation order"
+                        .to_string(),
+                );
+                i = value_start + 1;
+                continue;
+            }
+
+            let Some((name, next)) = self.read_name(value_start, to) else {
+                i = value_start + 1;
+                continue;
+            };
+
+            let reference = self.make_ref(&name, self.span_of(value_start));
+            let direction = if is_input {
+                saw_input = true;
+                Direction::Read
+            } else {
+                Direction::Write
+            };
+            self.push_dataset(direction, reference, self.span_of(value_start), context);
+            i = self.skip_options(next, to);
+        }
+
+        saw_input
+    }
+
+    /// `ods output survivalplot=work.km_plot_data;`
+    fn extract_ods_output(&mut self, from: usize, to: usize, context: &StepContext) {
+        if !self.word_at(from).eq_ignore_ascii_case("ods") {
+            return;
+        }
+        let Some(second) = self.next_significant(from + 1, to) else {
+            return;
+        };
+        if !self.word_at(second).eq_ignore_ascii_case("output") {
+            return;
+        }
+
+        let mut i = second + 1;
+        while i < to {
+            let Some(index) = self.next_significant(i, to) else {
+                break;
+            };
+            let Some(equals) = self.next_significant(index + 1, to) else {
+                break;
+            };
+            if self.text_at(equals) != "=" {
+                i = index + 1;
+                continue;
+            }
+            let Some(value_start) = self.next_significant(equals + 1, to) else {
+                break;
+            };
+            if let Some((name, next)) = self.read_name(value_start, to) {
+                let reference = self.make_ref(&name, self.span_of(value_start));
+                self.push_dataset(
+                    Direction::Write,
+                    reference,
+                    self.span_of(value_start),
+                    context,
+                );
+                i = next;
+                continue;
+            }
+            i = value_start + 1;
+        }
+    }
+
+    /// PROC DATASETS names members in statements, not options. Until those are
+    /// modelled, every one of them must be reported rather than vanish.
+    fn diagnose_datasets_statement(&mut self, from: usize, to: usize) {
+        let keyword = self.word_at(from).to_ascii_lowercase();
+        if !matches!(
+            keyword.as_str(),
+            "delete" | "change" | "copy" | "select" | "modify" | "append" | "exchange"
+        ) {
+            return;
+        }
+        let text = self.statement_text(from, to);
+        self.diagnose(
+            from,
+            DiagnosticKind::UnknownConstruct,
+            format!(
+                "PROC DATASETS `{keyword}` names members Klew does not yet model: {}",
+                text.trim()
+            ),
+        );
+    }
+
+    // --------------------------------------------------------------- SQL
+
+    /// A light sub-scan, not a SQL parser (`SAS-PARSING.md`). Every `from` and
+    /// `join` source at any depth is a read; `create table`, `insert into`,
+    /// `update` and `delete from` name writes.
+    fn extract_sql(&mut self, block: &Block, context: &StepContext) {
+        let start = block.tokens.start as usize;
+        let end = (block.tokens.end as usize).min(self.tokens.len());
+        let mut i = start;
+        let mut in_passthrough = false;
+
+        while i < end {
+            let Some(index) = self.next_significant(i, end) else {
+                break;
+            };
+            let word = self.word_at(index).to_ascii_lowercase();
+
+            match word.as_str() {
+                "connect" => {
+                    in_passthrough = true;
+                    self.diagnose(
+                        index,
+                        DiagnosticKind::UnknownConstruct,
+                        "pass-through SQL: the tables named inside are not SAS datasets \
+                         and are not followed"
+                            .to_string(),
+                    );
+                    i = index + 1;
+                }
+                "disconnect" => {
+                    // `disconnect from edc` — the word after `from` is the
+                    // connection alias, not a dataset.
+                    in_passthrough = false;
+                    i = self.statement_end(index, end) + 1;
+                }
+                "create" => {
+                    // `create table X as` / `create view X as`
+                    let after = self.next_significant(index + 1, end);
+                    let kind = after.map(|a| self.word_at(a).to_ascii_lowercase());
+                    match kind.as_deref() {
+                        Some("table") | Some("view") => {
+                            let Some(name_start) =
+                                self.next_significant(after.unwrap_or(index) + 1, end)
+                            else {
+                                i = index + 1;
+                                continue;
+                            };
+                            if let Some((name, next)) = self.read_name(name_start, end) {
+                                let reference = self.make_ref(&name, self.span_of(name_start));
+                                self.push_dataset(
+                                    Direction::Write,
+                                    reference,
+                                    self.span_of(name_start),
+                                    context,
+                                );
+                                i = next;
+                                continue;
+                            }
+                            i = name_start + 1;
+                        }
+                        _ => i = index + 1,
+                    }
+                }
+                "from" | "join" if !in_passthrough => {
+                    let Some(name_start) = self.next_significant(index + 1, end) else {
+                        i = index + 1;
+                        continue;
+                    };
+                    // `from (select ...)` is a subquery; its own `from` is
+                    // picked up by the same loop.
+                    if self.text_at(name_start) == "(" {
+                        i = name_start + 1;
+                        continue;
+                    }
+                    if self.word_at(name_start).eq_ignore_ascii_case("connection") {
+                        i = name_start + 1;
+                        continue;
+                    }
+                    if let Some((name, next)) = self.read_name(name_start, end) {
+                        let reference = self.make_ref(&name, self.span_of(name_start));
+                        self.push_dataset(
+                            Direction::Read,
+                            reference,
+                            self.span_of(name_start),
+                            context,
+                        );
+                        i = next;
+                        continue;
+                    }
+                    i = name_start + 1;
+                }
+                "insert" | "update" | "delete" if !in_passthrough => {
+                    // `insert into X`, `delete from X`, `update X`
+                    let mut name_index = self.next_significant(index + 1, end);
+                    if let Some(candidate) = name_index {
+                        let next_word = self.word_at(candidate).to_ascii_lowercase();
+                        if next_word == "into" || next_word == "from" {
+                            name_index = self.next_significant(candidate + 1, end);
+                        }
+                    }
+                    let Some(name_start) = name_index else {
+                        i = index + 1;
+                        continue;
+                    };
+                    if let Some((name, next)) = self.read_name(name_start, end) {
+                        let reference = self.make_ref(&name, self.span_of(name_start));
+                        // delete and update read the table as well as write it;
+                        // recording only the write invents a dataset that is
+                        // written and never read.
+                        if word != "insert" {
+                            self.push_dataset(
+                                Direction::Read,
+                                reference.clone(),
+                                self.span_of(name_start),
+                                context,
+                            );
+                        }
+                        self.push_dataset(
+                            Direction::Write,
+                            reference,
+                            self.span_of(name_start),
+                            context,
+                        );
+                        i = next;
+                        continue;
+                    }
+                    i = name_start + 1;
+                }
+                _ => i = index + 1,
+            }
+        }
+    }
+
+    // ------------------------------------------------- statement-level bits
+
+    /// Constructs that matter wherever they appear: runtime code generation,
+    /// `call symput`, and macro calls.
+    fn scan_statement_for_side_effects(&mut self, from: usize, to: usize, _context: &StepContext) {
+        let mut i = from;
+        while i <= to && i < self.tokens.len() {
+            let token = &self.tokens[i];
+            if token.is_trivia() {
+                i += 1;
+                continue;
+            }
+            let text = token.text(self.source);
+
+            if text.eq_ignore_ascii_case("execute") || text.eq_ignore_ascii_case("dosubl") {
+                let preceded_by_call = self
+                    .previous_significant(i, from)
+                    .map(|p| self.word_at(p).eq_ignore_ascii_case("call"))
+                    .unwrap_or(false);
+                if preceded_by_call || text.eq_ignore_ascii_case("dosubl") {
+                    self.diagnose(
+                        i,
+                        DiagnosticKind::UnknownConstruct,
+                        "code generated at run time; the datasets it touches cannot be \
+                         known from the source"
+                            .to_string(),
+                    );
+                }
+            }
+
+            if text.eq_ignore_ascii_case("symput") || text.eq_ignore_ascii_case("symputx") {
+                self.extract_symput(i, to);
+            }
+
+            if token.kind == TokenKind::MacroCall && !is_macro_keyword(text) {
+                let name = text.trim_start_matches('%').to_ascii_uppercase();
+                let span = token.span;
+                self.facts.push(Fact::CallsMacro {
+                    name: name.clone(),
+                    at: span,
+                });
+
+                // Walk the body here, with this call's arguments bound. A macro
+                // Klew cannot see — autocall, a compiled catalog, another file
+                // — yields the call fact and nothing more, which is the honest
+                // answer rather than a guess.
+                if let Some(definition) = self.definitions.get(&name).cloned() {
+                    let args = self.parse_call_args(i + 1, to);
+                    self.expand_body(&definition, args.as_ref());
+                }
+            }
+
+            if let TokenKind::MacroVarRef { .. } = token.kind {
+                let raw = text.to_string();
+                let name = raw
+                    .trim_start_matches('&')
+                    .trim_end_matches('.')
+                    .to_ascii_uppercase();
+                let resolution = self.symbols.resolve_text(&raw, token.span).resolution;
+                self.facts.push(Fact::UsesMacroVar {
+                    name,
+                    at: token.span,
+                    resolution,
+                });
+            }
+
+            i += 1;
+        }
+    }
+
+    /// `call symputx("target", ...)` — the variable exists but its value comes
+    /// from data.
+    fn extract_symput(&mut self, index: usize, to: usize) {
+        let Some(open) = self.next_significant(index + 1, to) else {
+            return;
+        };
+        let Some(first_arg) = self.next_significant(open + 1, to) else {
+            return;
+        };
+        let text = self.text_at(first_arg);
+        let name = text.trim_matches(|c| c == '"' || c == '\'').to_string();
+        if name.is_empty() {
+            return;
+        }
+        self.symbols
+            .assign_from_data(&name, UnresolvableReason::CallSymput);
+        self.facts.push(Fact::AssignsMacroVar {
+            name: name.to_ascii_uppercase(),
+            at: self.span_of(first_arg),
+            resolution: Resolution::Unresolvable {
+                raw_text: name,
+                reason: UnresolvableReason::CallSymput,
+            },
+        });
+    }
+
+    fn extract_let(&mut self, block: &Block, name: &str) {
+        let start = block.tokens.start as usize;
+        let end = (block.tokens.end as usize).min(self.tokens.len());
+
+        let value = self
+            .next_significant(start + 1, end)
+            .and_then(|n| self.next_significant(n + 1, end))
+            .map(|equals| self.statement_text(equals + 1, end))
+            .unwrap_or_default();
+        let value = value.trim().trim_end_matches(';').trim().to_string();
+
+        let resolution = self.symbols.assign(name, &value, block.span, false);
+        self.facts.push(Fact::AssignsMacroVar {
+            name: name.to_string(),
+            at: block.span,
+            resolution,
+        });
+    }
+
+    fn extract_include(&mut self, block: &Block) {
+        let start = block.tokens.start as usize;
+        let end = (block.tokens.end as usize).min(self.tokens.len());
+        let raw = self
+            .next_significant(start + 1, end)
+            .map(|i| self.text_at(i).to_string())
+            .unwrap_or_default();
+        let target = raw.trim_matches(|c| c == '"' || c == '\'').to_string();
+        let resolved = self.symbols.resolve_text(&target, block.span);
+
+        self.facts.push(Fact::Includes {
+            target: resolved.text,
+            raw,
+            at: block.span,
+            resolution: resolved.resolution,
+        });
+    }
+
+    fn extract_libname(&mut self, block: &Block, libref: &str) {
+        let start = block.tokens.start as usize;
+        let end = (block.tokens.end as usize).min(self.tokens.len());
+        let rest = self
+            .next_significant(start + 1, end)
+            .map(|i| self.statement_text(i + 1, end))
+            .unwrap_or_default();
+        let path = rest.trim().trim_end_matches(';').trim().to_string();
+        let resolved = self.symbols.resolve_text(&path, block.span);
+
+        self.facts.push(Fact::AssignsLibref {
+            libref: libref.to_string(),
+            path: resolved.text,
+            at: block.span,
+            resolution: resolved.resolution,
+        });
+    }
+
+    /// Statements that are not blocks: `%local`, bare macro calls, `%if`.
+    fn scan_statements_in(&mut self, range: std::ops::Range<usize>, context: Option<&StepContext>) {
+        let default_context = StepContext {
+            step_kind: StepKind::MacroBody,
+            step_span: self.span_of(range.start),
+        };
+        let context = context.cloned().unwrap_or(default_context);
+
+        let mut i = range.start;
+        let end = range.end.min(self.tokens.len());
+
+        while i < end {
+            let Some(statement_start) = self.next_significant(i, end) else {
+                break;
+            };
+            let statement_end = self.statement_end(statement_start, end);
+            let keyword = self.text_at(statement_start).to_ascii_lowercase();
+
+            match keyword.as_str() {
+                "%local" => {
+                    let mut j = statement_start + 1;
+                    while let Some(index) = self.next_significant(j, statement_end) {
+                        let name = self.text_at(index).to_string();
+                        self.symbols.declare_local(&name);
+                        j = index + 1;
+                    }
+                }
+                // `%if cond %then %let x = ...;` — the assignment may simply
+                // not happen, which is a different kind of unknown from a
+                // value that was never written down.
+                "%if" | "%else" => self.extract_conditional_let(statement_start, statement_end),
+                _ => {}
+            }
+
+            self.scan_statement_for_side_effects(statement_start, statement_end, &context);
+            i = statement_end + 1;
+        }
+    }
+
+    fn extract_conditional_let(&mut self, from: usize, to: usize) {
+        let mut i = from;
+        while i < to {
+            if !self.text_at(i).eq_ignore_ascii_case("%let") {
+                i += 1;
+                continue;
+            }
+            let Some(name_index) = self.next_significant(i + 1, to) else {
+                return;
+            };
+            let name = self.text_at(name_index).to_string();
+            let Some(equals) = self.next_significant(name_index + 1, to) else {
+                return;
+            };
+            let value = self.statement_text(equals + 1, to).trim().to_string();
+            let span = self.span_of(name_index);
+
+            let resolution = self.symbols.assign(&name, &value, span, true);
+            self.facts.push(Fact::AssignsMacroVar {
+                name: name.to_ascii_uppercase(),
+                at: span,
+                resolution,
+            });
+            i = to;
+        }
+    }
+
+    // ------------------------------------------------------------ helpers
+
+    fn push_dataset(
+        &mut self,
+        direction: Direction,
+        dataset: DatasetRef,
+        at: SourceSpan,
+        context: &StepContext,
+    ) {
+        // An unresolvable reference is a high-severity finding, not a silent
+        // omission — record the fact AND say why it cannot be verified.
+        if let Resolution::Unresolvable { raw_text, reason } = &dataset.resolution {
+            self.diagnostics.push(ParseDiagnostic {
+                file: self.file,
+                span: Some(at),
+                kind: DiagnosticKind::UnknownConstruct,
+                message: format!(
+                    "dataset reference `{raw_text}` cannot be resolved statically ({reason:?})"
+                ),
+            });
+        }
+
+        let fact = match direction {
+            Direction::Read => Fact::Reads {
+                dataset,
+                at,
+                context: context.clone(),
+            },
+            Direction::Write => Fact::Writes {
+                dataset,
+                at,
+                context: context.clone(),
+            },
+        };
+        self.facts.push(fact);
+    }
+
+    fn make_ref(&self, raw: &str, at: SourceSpan) -> DatasetRef {
+        let resolved = self.symbols.resolve_text(raw, at);
+        let known = resolved.known_part.trim_matches('.').to_string();
+
+        let name = match &resolved.resolution {
+            Resolution::Literal | Resolution::ResolvedMacroVar { .. } => {
+                normalize_dataset(&resolved.text)
+            }
+            Resolution::PartiallyResolved { .. } => normalize_dataset(&known),
+            // Not normalized into WORK: when the name is unknown the library is
+            // unknown too, and claiming WORK would be a guess dressed as a fact.
+            Resolution::Unresolvable { .. } => raw.trim().to_ascii_uppercase(),
+        };
+
+        DatasetRef {
+            name,
+            raw: raw.to_string(),
+            resolution: resolved.resolution,
+        }
+    }
+
+    /// Reads a dataset name — `lib.member`, with macro references and name
+    /// literals — returning it and the index just past it.
+    fn read_name(&self, from: usize, to: usize) -> Option<(String, usize)> {
+        let mut i = from;
+        let mut text = String::new();
+
+        while i < to && i < self.tokens.len() {
+            let token = &self.tokens[i];
+            let piece = token.text(self.source);
+
+            let acceptable = matches!(
+                token.kind,
+                TokenKind::Word | TokenKind::MacroVarRef { .. } | TokenKind::NameLiteral { .. }
+            ) || piece == ".";
+
+            if !acceptable {
+                break;
+            }
+
+            // `'Site Enrollment'n` is an identifier: the quotes and the `n` are
+            // syntax, not part of the name.
+            if matches!(token.kind, TokenKind::NameLiteral { .. }) {
+                let inner = piece
+                    .trim_end_matches(['n', 'N'])
+                    .trim_matches(|c| c == '"' || c == '\'');
+                text.push_str(inner);
+            } else {
+                text.push_str(piece);
+            }
+            i += 1;
+        }
+
+        if text.is_empty() || text == "." {
+            return None;
+        }
+        Some((text, i))
+    }
+
+    /// Skips a `(...)` dataset option group if one follows.
+    fn skip_options(&self, from: usize, to: usize) -> usize {
+        let Some(index) = self.next_significant(from, to) else {
+            return from;
+        };
+        if self.text_at(index) != "(" {
+            return from;
+        }
+
+        let mut depth = 0usize;
+        let mut i = index;
+        while i < to && i < self.tokens.len() {
+            match self.text_at(i) {
+                "(" => depth += 1,
+                ")" => {
+                    depth -= 1;
+                    if depth == 0 {
+                        return i + 1;
+                    }
+                }
+                _ => {}
+            }
+            i += 1;
+        }
+        i
+    }
+
+    /// Skips `name=value`, used where the name is a variable rather than a
+    /// dataset.
+    fn skip_assignment(&self, from: usize, to: usize) -> usize {
+        match self.next_significant(from + 1, to) {
+            Some(equals) if self.text_at(equals) == "=" => self
+                .next_significant(equals + 1, to)
+                .map(|v| v + 1)
+                .unwrap_or(equals + 1),
+            _ => from + 1,
+        }
+    }
+
+    fn next_significant(&self, from: usize, to: usize) -> Option<usize> {
+        (from..to.min(self.tokens.len())).find(|i| !self.tokens[*i].is_trivia())
+    }
+
+    fn previous_significant(&self, from: usize, floor: usize) -> Option<usize> {
+        (floor..from).rev().find(|i| !self.tokens[*i].is_trivia())
+    }
+
+    fn statement_end(&self, from: usize, to: usize) -> usize {
+        (from..to.min(self.tokens.len()))
+            .find(|i| self.tokens[*i].kind == TokenKind::Semicolon)
+            .unwrap_or(to.saturating_sub(1))
+    }
+
+    fn statement_text(&self, from: usize, to: usize) -> String {
+        (from..to.min(self.tokens.len()))
+            .map(|i| self.tokens[i].text(self.source))
+            .collect()
+    }
+
+    fn text_at(&self, index: usize) -> &str {
+        self.tokens
+            .get(index)
+            .map(|t| t.text(self.source))
+            .unwrap_or_default()
+    }
+
+    fn word_at(&self, index: usize) -> &str {
+        match self.tokens.get(index) {
+            Some(t) if t.kind == TokenKind::Word || t.kind == TokenKind::MacroCall => {
+                t.text(self.source)
+            }
+            _ => "",
+        }
+    }
+
+    fn span_of(&self, index: usize) -> SourceSpan {
+        self.tokens
+            .get(index)
+            .map(|t| t.span)
+            .unwrap_or(SourceSpan {
+                file: self.file,
+                line_start: 1,
+                line_end: 1,
+                col_start: 1,
+                col_end: 1,
+            })
+    }
+
+    fn diagnose(&mut self, index: usize, kind: DiagnosticKind, message: String) {
+        let span = self.tokens.get(index).map(|t| t.span);
+        self.diagnostics.push(ParseDiagnostic {
+            file: self.file,
+            span,
+            kind,
+            message,
+        });
+    }
+}
+
+#[derive(Clone, Copy)]
+enum Direction {
+    Read,
+    Write,
+}
+
+/// Procs that operate on a dataset and will fall back to `_LAST_` if none is
+/// named.
+fn needs_an_input(proc_name: &str) -> bool {
+    matches!(
+        proc_name,
+        "SORT" | "FREQ" | "MEANS" | "SUMMARY" | "PRINT" | "TRANSPOSE" | "REPORT" | "UNIVARIATE"
+    )
+}
+
+fn is_macro_keyword(text: &str) -> bool {
+    matches!(
+        text.to_ascii_lowercase().as_str(),
+        "%macro"
+            | "%mend"
+            | "%let"
+            | "%if"
+            | "%then"
+            | "%else"
+            | "%do"
+            | "%end"
+            | "%local"
+            | "%global"
+            | "%put"
+            | "%return"
+            | "%to"
+            | "%include"
+            | "%abort"
+            | "%goto"
+    )
+}
+
+/// Arguments at one macro call site.
+#[derive(Debug, Default)]
+struct CallArgs {
+    positional: Vec<String>,
+    keyword: Vec<(String, String)>,
+}
+
+impl CallArgs {
+    fn push(&mut self, key: Option<String>, value: &str) {
+        let value = value.trim().to_string();
+        match key {
+            Some(key) if !key.is_empty() => self.keyword.push((key.to_ascii_uppercase(), value)),
+            _ => {
+                if !value.is_empty() {
+                    self.positional.push(value);
+                }
+            }
+        }
+    }
+
+    /// A keyword argument wins; otherwise positional arguments fill the
+    /// positional parameters in order.
+    fn value_for(&self, param: &crate::block::MacroParam, index: usize) -> Option<String> {
+        if let Some((_, value)) = self
+            .keyword
+            .iter()
+            .find(|(key, _)| key.eq_ignore_ascii_case(&param.name))
+        {
+            return Some(value.clone());
+        }
+        if param.default.is_none() {
+            return self.positional.get(index).cloned();
+        }
+        None
+    }
+}

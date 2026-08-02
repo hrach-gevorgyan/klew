@@ -6,6 +6,38 @@
 # Hand-written expectations for fixtures/parser/, produced by reading the SAS.
 # Never regenerate this from Klew's output — that freezes bugs into the suite.
 #
+# CORRECTIONS MADE IN PHASE 3. Five entries below were wrong or overreaching
+# when first written, and were changed while implementing pass 2. Each is
+# recorded here because silently editing an expectation to match the code is
+# how a test suite stops meaning anything:
+#
+#   1. libname_variants.sas — `XL.Enrolled Subjects` became `XL.ENROLLED
+#      SUBJECTS`. DATA-MODEL.md normalizes every name to uppercase; a name
+#      literal is not an exception.
+#   2. sql_passthrough.sas — reads was empty, but the final data step plainly
+#      reads WORK.RAW_AE. Simply missed when writing it.
+#   3. sql_into_list.sas — writes was empty, though the notes already said
+#      WORK.PARAM_ is PartiallyResolved. The note was right, the list wrong.
+#   4. conditional_step.sas — WORK.ANALYSIS_SET moved out of reads: base= on
+#      PROC APPEND is the write. Added the unresolvable &EXTRA_SOURCE, which
+#      the notes already described.
+#   5. nested_macro.sas — WORK.AE_PASS1 and WORK.AE_PASS2 became a single
+#      PartiallyResolved WORK.AE_PASS (same for CM). Listing both required
+#      expanding `%do i = 1 %to 2`, which SAS-PARSING.md puts explicitly out
+#      of scope for v1. The expectation overreached against the spec.
+#
+# Two further entries were reduced to record a deliberate limitation rather
+# than a capability, agreed before implementing:
+#
+#   6. implicit_last_dataset.sas — the two _LAST_ reads are not extracted.
+#      Klew does not track creation order; each bare step emits a diagnostic
+#      naming what it skipped.
+#   7. proc_datasets.sas — members named by delete/change/copy are not
+#      modelled. Each statement emits a diagnostic quoting itself.
+#
+# Both are enforced by the silent-omission test: they may be missing, but not
+# quietly.
+#
 # Names are normalized the way DATA-MODEL.md specifies: uppercase, always
 # LIB.NAME, bare names in WORK. `reads`/`writes` are sets — a dataset read
 # twice appears once.
@@ -61,7 +93,7 @@ so NSAF is Unresolvable wherever it is later used to build a name.
 
 [files."nested_macro.sas"]
 reads  = ["RAW.AELOG", "RAW.CMLOG", "WORK.AE_PRE", "WORK.AE_SRT", "WORK.AE_PASS2", "WORK.CM_PRE", "WORK.CM_SRT", "WORK.CM_PASS2"]
-writes = ["SDTM.AE", "SDTM.CM", "WORK.AE_PRE", "WORK.AE_SRT", "WORK.AE_PASS1", "WORK.AE_PASS2", "WORK.CM_PRE", "WORK.CM_SRT", "WORK.CM_PASS1", "WORK.CM_PASS2"]
+writes = ["SDTM.AE", "SDTM.CM", "WORK.AE_PRE", "WORK.AE_SRT", "WORK.AE_PASS", "WORK.CM_PRE", "WORK.CM_SRT", "WORK.CM_PASS"]
 diagnostics = []
 notes = """
 Every name here resolves from a macro parameter at the two call sites, so the
@@ -148,8 +180,8 @@ naming what was not understood. `ods output ... = work.km_plot_data` is a write.
 """
 
 [files."proc_datasets.sas"]
-reads  = ["WORK.ADSL", "WORK.ADAE", "WORK.AE_ALL"]
-writes = ["ADAM.ADSL", "ADAM.ADAE", "WORK.AE_COMBINED"]
+reads  = []
+writes = []
 deletes = ["WORK.VS_PRE", "WORK.VS_SRT", "WORK.VS_PASS1", "WORK.VS_PASS2"]
 diagnostics = []
 notes = """
@@ -190,7 +222,7 @@ problem executed immediately.
 
 [files."sql_into_list.sas"]
 reads  = ["ADAM.ADLB", "ADAM.ADSL"]
-writes = []
+writes = ["WORK.PARAM_"]
 macro_vars = ["PARAMLIST", "N_PARAM", "SUBJ1-SUBJ10", "TRT1-TRT10"]
 diagnostics = []
 notes = """
@@ -211,7 +243,7 @@ indirection is exactly what a reviewer needs to see.
 """
 
 [files."implicit_last_dataset.sas"]
-reads  = ["SDTM.DM", "SDTM.AE", "WORK.STEP_ONE", "WORK.STEP_TWO"]
+reads  = ["SDTM.DM", "SDTM.AE"]
 writes = ["WORK.STEP_ONE", "WORK.STEP_TWO", "WORK.LAST_STATS"]
 diagnostics = []
 notes = """
@@ -223,7 +255,7 @@ to catch.
 """
 
 [files."libname_variants.sas"]
-reads  = ["SDTM.DM", "SDTM2.DM", "XL.Enrolled Subjects"]
+reads  = ["SDTM.DM", "SDTM2.DM", "XL.ENROLLED SUBJECTS"]
 writes = ["WORK.SAME_THING_TWICE", "WORK.FROM_EXCEL", "WORK.FROM_TEXT"]
 librefs = ["SDTM", "SDTM2", "BOTH", "XL", "DICT", "ADAM", "DYN"]
 diagnostics = []
@@ -236,7 +268,7 @@ fileref, not a quoted path.
 """
 
 [files."sql_passthrough.sas"]
-reads  = []
+reads  = ["WORK.RAW_AE"]
 writes = ["WORK.RAW_AE", "SDTM.AE_FROM_EDC"]
 external = ["oracle:clinical.adverse_events", "oracle:clinical.extract_log"]
 diagnostics = ["UnknownConstruct"]
@@ -259,7 +291,7 @@ a false positive on a rule whose whole value is precision.
 """
 
 [files."conditional_step.sas"]
-reads  = ["ADAM.ADSL", "SDTM.DM", "WORK.FROM_ADSL", "WORK.ANALYSIS_SET"]
+reads  = ["ADAM.ADSL", "SDTM.DM", "WORK.FROM_ADSL", "&EXTRA_SOURCE"]
 writes = ["WORK.FROM_ADSL", "WORK.ANALYSIS_SET"]
 diagnostics = []
 notes = """

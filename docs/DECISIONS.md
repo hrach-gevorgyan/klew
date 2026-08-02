@@ -127,6 +127,38 @@ Architecture decision record. Every non-obvious choice, with the reasoning — n
 
 ---
 
+## D012 — ParsedFile frozen; macro parameters bind at call sites
+**Status:** accepted
+**Date:** 2026-08-03
+
+**Context:** Phase 3 had to settle two things before the graph builder could
+be written. First, `ParsedFile` is the boundary between parsing and everything
+downstream, and ARCHITECTURE.md requires it frozen before Phase 4 or the two
+co-evolve into a tangle. Second, `expected.toml` assumed a macro body is
+analysed once per call site with its parameters bound, while SAS-PARSING.md
+puts macro expansion out of scope — the two documents disagreed.
+
+**Decision:** `ParsedFile { file, blocks, facts, diagnostics }` is frozen, with
+`Fact` non-exhaustive so variants can be added without breaking consumers.
+
+Macro bodies are walked once per call site with parameters bound to the
+arguments that call passed. This is resolution, not expansion: `%do` loop
+bounds and `%if` conditions are still never evaluated, and a macro nothing in
+the file calls is walked once with its parameters unbound, yielding
+PartiallyResolved names rather than nothing at all.
+
+**Consequences:** Lineage is verifiable in macro-driven code, which is all
+real clinical code — resolution coverage on the fixture corpus went from
+unusable to complete. Costs a recursion guard, a call-site expansion cap, and
+re-walking a body once per call, which is fine at clinical codebase sizes.
+
+Rejected: full expansion, which would mean simulating the macro processor and
+is the multi-year project D003 exists to avoid. Also rejected: body-only
+analysis, which is simpler and strictly honest but reports almost no
+verifiable lineage on any study that uses a macro library.
+
+---
+
 ## Template for new entries
 
 ```
