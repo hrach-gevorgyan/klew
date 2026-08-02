@@ -1,0 +1,81 @@
+---
+source: crates/klew-lexer/tests/snapshots.rs
+expression: render(&result)
+---
+encoding: Utf8
+tokens: 73
+diagnostics: none
+---
+   1:1   MacroCall %let
+   1:5   Whitespace (1 bytes)
+   1:6   Word i
+   1:7   Whitespace (6 bytes)
+   1:13  Punct =
+   1:14  Whitespace (1 bytes)
+   1:15  Number 1
+   1:16  Semicolon ;
+   1:17  Whitespace (1 bytes)
+   2:1   MacroCall %let
+   2:5   Whitespace (1 bytes)
+   2:6   Word ds1
+   2:9   Whitespace (4 bytes)
+   2:13  Punct =
+   2:14  Whitespace (1 bytes)
+   2:15  Word adsl
+   2:19  Semicolon ;
+   2:20  Whitespace (1 bytes)
+   3:1   MacroCall %let
+   3:5   Whitespace (1 bytes)
+   3:6   Word lib
+   3:9   Whitespace (4 bytes)
+   3:13  Punct =
+   3:14  Whitespace (1 bytes)
+   3:15  Word adam
+   3:19  Semicolon ;
+   3:20  Whitespace (1 bytes)
+   4:1   MacroCall %let
+   4:5   Whitespace (1 bytes)
+   4:6   Word prefix
+   4:12  Whitespace (1 bytes)
+   4:13  Punct =
+   4:14  Whitespace (1 bytes)
+   4:15  Word adam
+   4:19  Semicolon ;
+   4:20  Whitespace (2 bytes)
+   6:1   Word data
+   6:5   Whitespace (1 bytes)
+   6:6   MacroVarRef { ampersands: 1, dot_terminated: true } &prefix.
+   6:14  Word _adsl
+   6:19  Semicolon ;
+   6:20  Whitespace (4 bytes)
+   7:4   Word set
+   7:7   Whitespace (1 bytes)
+   7:8   MacroVarRef { ampersands: 1, dot_terminated: true } &lib.
+   7:13  Punct .
+   7:14  Word dm
+   7:16  Semicolon ;
+   7:17  Whitespace (4 bytes)
+   8:4   Word indirect
+   8:12  Whitespace (1 bytes)
+   8:13  Punct =
+   8:14  Whitespace (1 bytes)
+   8:15  Str { quote: Double, terminated: true } "&&ds&i"
+   8:23  Semicolon ;
+   8:24  Whitespace (4 bytes)
+   9:4   Word dotted
+   9:10  Whitespace (3 bytes)
+   9:13  Punct =
+   9:14  Whitespace (1 bytes)
+   9:15  Str { quote: Double, terminated: true } "&ds1."
+   9:22  Semicolon ;
+   9:23  Whitespace (4 bytes)
+  10:4   Word bare
+  10:8   Whitespace (5 bytes)
+  10:13  Punct =
+  10:14  Whitespace (1 bytes)
+  10:15  Str { quote: Double, terminated: true } "&ds1"
+  10:21  Semicolon ;
+  10:22  Whitespace (1 bytes)
+  11:1   Word run
+  11:4   Semicolon ;
+  11:5   Whitespace (1 bytes)

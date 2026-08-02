@@ -1,0 +1,35 @@
+---
+source: crates/klew-lexer/tests/snapshots.rs
+expression: render(&result)
+---
+encoding: Latin1
+tokens: 26
+diagnostics:
+  file EncodingFallback — not valid UTF-8; decoded as Latin-1
+---
+   1:1   StatementComment { terminated: true } * comment with a Latin-1 accent: café ;
+   1:41  Whitespace (2 bytes)
+   3:1   Word data
+   3:5   Whitespace (1 bytes)
+   3:6   Word a
+   3:7   Semicolon ;
+   3:8   Whitespace (4 bytes)
+   4:4   Word label
+   4:9   Whitespace (1 bytes)
+   4:10  Word temp
+   4:14  Whitespace (1 bytes)
+   4:15  Punct =
+   4:16  Whitespace (1 bytes)
+   4:17  Str { quote: Double, terminated: true } "Temperature °C"
+   4:34  Semicolon ;
+   4:35  Whitespace (4 bytes)
+   5:4   Word x
+   5:5   Whitespace (1 bytes)
+   5:6   Punct =
+   5:7   Whitespace (1 bytes)
+   5:8   Number 1
+   5:9   Semicolon ;
+   5:10  Whitespace (1 bytes)
+   6:1   Word run
+   6:4   Semicolon ;
+   6:5   Whitespace (1 bytes)

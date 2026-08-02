@@ -1,0 +1,33 @@
+---
+source: crates/klew-lexer/tests/snapshots.rs
+expression: render(&result)
+---
+encoding: Utf8
+tokens: 25
+diagnostics: none
+---
+   1:1   BlockComment { terminated: true } /* The classic SAS quoting hazard, and the reason its documentation t...
+  10:75  Whitespace (2 bytes)
+  12:1   StatementComment { terminated: true } * a comment holding a quoted semicolon: 'a;
+  12:44  Word b
+  12:45  Str { quote: Single, terminated: true } ' ;\n\ndata work.swallowed;\n   set sdtm.dm;\nrun;\n\n* the next apos...
+  18:51  Whitespace (1 bytes)
+  18:52  Semicolon ;
+  18:53  Whitespace (2 bytes)
+  20:1   Word data
+  20:5   Whitespace (1 bytes)
+  20:6   Word work
+  20:10  Punct .
+  20:11  Word back_to_normal
+  20:25  Semicolon ;
+  20:26  Whitespace (4 bytes)
+  21:4   Word set
+  21:7   Whitespace (1 bytes)
+  21:8   Word sdtm
+  21:12  Punct .
+  21:13  Word ae
+  21:15  Semicolon ;
+  21:16  Whitespace (1 bytes)
+  22:1   Word run
+  22:4   Semicolon ;
+  22:5   Whitespace (1 bytes)

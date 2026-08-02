@@ -1,0 +1,31 @@
+---
+source: crates/klew-lexer/tests/snapshots.rs
+expression: render(&result)
+---
+encoding: Latin1
+tokens: 22
+diagnostics:
+  file EncodingFallback — not valid UTF-8; decoded as Latin-1
+---
+   1:1   Unknown \x00
+   1:2   Unknown \x01
+   1:3   Unknown \x02
+   1:4   Word SASÿþ
+   1:11  Unknown \x00
+   1:12  Unknown \x00
+   1:13  Unknown 
+   1:14  Unknown \x1b
+   1:15  Punct [
+   1:16  Number 0
+   1:17  Word m
+   1:18  Unknown \x00
+   1:19  Word data
+   1:23  Whitespace (1 bytes)
+   1:24  Word a
+   1:25  Semicolon ;
+   1:26  Whitespace (1 bytes)
+   1:27  Word run
+   1:30  Semicolon ;
+   1:31  Unknown \x00
+   1:32  Unknown \x00
+   1:33  Whitespace (1 bytes)

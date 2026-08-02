@@ -1,0 +1,61 @@
+---
+source: crates/klew-lexer/tests/snapshots.rs
+expression: render(&result)
+---
+encoding: Utf8
+tokens: 53
+diagnostics: none
+---
+   1:1   Word data
+   1:5   Whitespace (1 bytes)
+   1:6   Word raw
+   1:9   Semicolon ;
+   1:10  Whitespace (4 bytes)
+   2:4   Word length
+   2:10  Whitespace (1 bytes)
+   2:11  Word subjid
+   2:17  Whitespace (1 bytes)
+   2:18  Punct $
+   2:19  Whitespace (1 bytes)
+   2:20  Number 12
+   2:22  Whitespace (1 bytes)
+   2:23  Word site
+   2:27  Whitespace (1 bytes)
+   2:28  Punct $
+   2:29  Whitespace (1 bytes)
+   2:30  Number 6
+   2:31  Semicolon ;
+   2:32  Whitespace (4 bytes)
+   3:4   Word input
+   3:9   Whitespace (1 bytes)
+   3:10  Word subjid
+   3:16  Whitespace (1 bytes)
+   3:17  Punct $
+   3:18  Whitespace (1 bytes)
+   3:19  Word site
+   3:23  Whitespace (1 bytes)
+   3:24  Punct $
+   3:25  Semicolon ;
+   3:26  Whitespace (4 bytes)
+   4:4   Word cards
+   4:9   Semicolon ;
+   4:10  Whitespace (1 bytes)
+   5:1   DatalinesData { terminated: true } ABC-001-0001 SITE01\nABC-001-0002 SITE01\nABC-001-0003 SITE02\n
+   8:1   Semicolon ;
+   8:2   Whitespace (1 bytes)
+   9:1   Word run
+   9:4   Semicolon ;
+   9:5   Whitespace (2 bytes)
+  11:1   Word data
+  11:5   Whitespace (1 bytes)
+  11:6   Word after
+  11:11  Semicolon ;
+  11:12  Whitespace (4 bytes)
+  12:4   Word set
+  12:7   Whitespace (1 bytes)
+  12:8   Word raw
+  12:11  Semicolon ;
+  12:12  Whitespace (1 bytes)
+  13:1   Word run
+  13:4   Semicolon ;
+  13:5   Whitespace (1 bytes)

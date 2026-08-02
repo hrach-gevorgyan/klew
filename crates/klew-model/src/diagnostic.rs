@@ -24,5 +24,8 @@ pub enum DiagnosticKind {
     EncodingFallback,
     UnreadableFile,
     RecursionLimitReached,
+    /// The file produced more tokens than the cap; lexing stopped early. Guards
+    /// against a machine-generated file exhausting memory (`CONSTRAINTS.md` C4).
+    TokenLimitReached,
     UnknownConstruct,
 }

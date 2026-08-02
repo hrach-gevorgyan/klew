@@ -1,0 +1,68 @@
+---
+source: crates/klew-lexer/tests/snapshots.rs
+expression: render(&result)
+---
+encoding: Utf8
+tokens: 60
+diagnostics: none
+---
+   1:1   Word data
+   1:5   Whitespace (1 bytes)
+   1:6   Word raw
+   1:9   Semicolon ;
+   1:10  Whitespace (4 bytes)
+   2:4   Word infile
+   2:10  Whitespace (1 bytes)
+   2:11  Word datalines
+   2:20  Whitespace (1 bytes)
+   2:21  Word dsd
+   2:24  Semicolon ;
+   2:25  Whitespace (4 bytes)
+   3:4   Word length
+   3:10  Whitespace (1 bytes)
+   3:11  Word subjid
+   3:17  Whitespace (1 bytes)
+   3:18  Punct $
+   3:19  Whitespace (1 bytes)
+   3:20  Number 12
+   3:22  Whitespace (1 bytes)
+   3:23  Word note
+   3:27  Whitespace (1 bytes)
+   3:28  Punct $
+   3:29  Whitespace (1 bytes)
+   3:30  Number 40
+   3:32  Semicolon ;
+   3:33  Whitespace (4 bytes)
+   4:4   Word input
+   4:9   Whitespace (1 bytes)
+   4:10  Word subjid
+   4:16  Whitespace (1 bytes)
+   4:17  Punct $
+   4:18  Whitespace (1 bytes)
+   4:19  Word note
+   4:23  Whitespace (1 bytes)
+   4:24  Punct $
+   4:25  Semicolon ;
+   4:26  Whitespace (4 bytes)
+   5:4   Word datalines
+   5:13  Semicolon ;
+   5:14  Whitespace (1 bytes)
+   6:1   DatalinesData { terminated: true } ABC-001-0001,"a semicolon; inside"\nABC-001-0002,'an apostrophe insid...
+   9:1   Semicolon ;
+   9:2   Whitespace (1 bytes)
+  10:1   Word run
+  10:4   Semicolon ;
+  10:5   Whitespace (2 bytes)
+  12:1   Word data
+  12:5   Whitespace (1 bytes)
+  12:6   Word after
+  12:11  Semicolon ;
+  12:12  Whitespace (4 bytes)
+  13:4   Word set
+  13:7   Whitespace (1 bytes)
+  13:8   Word raw
+  13:11  Semicolon ;
+  13:12  Whitespace (1 bytes)
+  14:1   Word run
+  14:4   Semicolon ;
+  14:5   Whitespace (1 bytes)

@@ -1,0 +1,24 @@
+# Its own workspace: cargo-fuzz builds with nightly and unusual flags, and it
+# must not drag those into the main workspace build.
+[workspace]
+
+[package]
+name = "klew-fuzz"
+version = "0.0.0"
+publish = false
+edition = "2021"
+
+[package.metadata]
+cargo-fuzz = true
+
+[dependencies]
+libfuzzer-sys = "0.4"
+klew-lexer = { path = "../crates/klew-lexer" }
+klew-model = { path = "../crates/klew-model" }
+
+[[bin]]
+name = "fuzz_lexer"
+path = "fuzz_targets/fuzz_lexer.rs"
+test = false
+doc = false
+bench = false

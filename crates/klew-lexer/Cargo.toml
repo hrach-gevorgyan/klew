@@ -9,3 +9,7 @@ description = "Byte-level tokenization of SAS sources. No semantics."
 
 [dependencies]
 klew-model = { workspace = true }
+
+[dev-dependencies]
+insta = "1"
+proptest = "1"

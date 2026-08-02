@@ -1,6 +1,6 @@
 * a plain statement-style comment ;
 
-* a comment holding a quoted semicolon: 'a;b' ;
+* an apostrophe here is harmless: don't worry ;
 
 data a;
    x = 1;

@@ -1,0 +1,36 @@
+---
+source: crates/klew-lexer/tests/snapshots.rs
+expression: render(&result)
+---
+encoding: Utf8
+tokens: 28
+diagnostics: none
+---
+   1:1   StatementComment { terminated: true } * a plain statement-style comment ;
+   1:36  Whitespace (2 bytes)
+   3:1   StatementComment { terminated: true } * an apostrophe here is harmless: don't worry ;
+   3:48  Whitespace (2 bytes)
+   5:1   Word data
+   5:5   Whitespace (1 bytes)
+   5:6   Word a
+   5:7   Semicolon ;
+   5:8   Whitespace (4 bytes)
+   6:4   Word x
+   6:5   Whitespace (1 bytes)
+   6:6   Punct =
+   6:7   Whitespace (1 bytes)
+   6:8   Number 1
+   6:9   Semicolon ;
+   6:10  Whitespace (4 bytes)
+   7:4   StatementComment { terminated: true } * trailing comment after a statement ;
+   7:42  Whitespace (4 bytes)
+   8:4   Word y
+   8:5   Whitespace (1 bytes)
+   8:6   Punct =
+   8:7   Whitespace (1 bytes)
+   8:8   Number 2
+   8:9   Semicolon ;
+   8:10  Whitespace (1 bytes)
+   9:1   Word run
+   9:4   Semicolon ;
+   9:5   Whitespace (1 bytes)

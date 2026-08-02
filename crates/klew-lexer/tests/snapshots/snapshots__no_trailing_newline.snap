@@ -1,0 +1,22 @@
+---
+source: crates/klew-lexer/tests/snapshots.rs
+expression: render(&result)
+---
+encoding: Utf8
+tokens: 14
+diagnostics: none
+---
+   1:1   Word data
+   1:5   Whitespace (1 bytes)
+   1:6   Word a
+   1:7   Semicolon ;
+   1:8   Whitespace (4 bytes)
+   2:4   Word x
+   2:5   Whitespace (1 bytes)
+   2:6   Punct =
+   2:7   Whitespace (1 bytes)
+   2:8   Number 1
+   2:9   Semicolon ;
+   2:10  Whitespace (1 bytes)
+   3:1   Word run
+   3:4   Semicolon ;

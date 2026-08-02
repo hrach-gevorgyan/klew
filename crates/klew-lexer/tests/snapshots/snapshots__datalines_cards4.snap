@@ -1,0 +1,114 @@
+---
+source: crates/klew-lexer/tests/snapshots.rs
+expression: render(&result)
+---
+encoding: Utf8
+tokens: 106
+diagnostics: none
+---
+   1:1   BlockComment { terminated: true } /* cards4/datalines4 terminate on four semicolons, not one — so a lin...
+   3:50  Whitespace (2 bytes)
+   5:1   Word data
+   5:5   Whitespace (1 bytes)
+   5:6   Word raw
+   5:9   Punct .
+   5:10  Word comments4
+   5:19  Semicolon ;
+   5:20  Whitespace (4 bytes)
+   6:4   Word infile
+   6:10  Whitespace (1 bytes)
+   6:11  Word datalines4
+   6:21  Whitespace (1 bytes)
+   6:22  Word dsd
+   6:25  Whitespace (1 bytes)
+   6:26  Word truncover
+   6:35  Semicolon ;
+   6:36  Whitespace (4 bytes)
+   7:4   Word length
+   7:10  Whitespace (1 bytes)
+   7:11  Word subjid
+   7:17  Whitespace (1 bytes)
+   7:18  Punct $
+   7:19  Whitespace (1 bytes)
+   7:20  Number 12
+   7:22  Whitespace (1 bytes)
+   7:23  Word verbatim
+   7:31  Whitespace (1 bytes)
+   7:32  Punct $
+   7:33  Whitespace (1 bytes)
+   7:34  Number 80
+   7:36  Semicolon ;
+   7:37  Whitespace (4 bytes)
+   8:4   Word input
+   8:9   Whitespace (1 bytes)
+   8:10  Word subjid
+   8:16  Whitespace (1 bytes)
+   8:17  Punct $
+   8:18  Whitespace (1 bytes)
+   8:19  Word verbatim
+   8:27  Whitespace (1 bytes)
+   8:28  Punct $
+   8:29  Semicolon ;
+   8:30  Whitespace (4 bytes)
+   9:4   Word datalines4
+   9:14  Semicolon ;
+   9:15  Whitespace (1 bytes)
+  10:1   DatalinesData { terminated: true } ABC-001-0001,"ended the line with a semicolon;"\nABC-001-0002,";"\nAB...
+  13:1   Semicolon ;
+  13:2   Semicolon ;
+  13:3   Semicolon ;
+  13:4   Semicolon ;
+  13:5   Whitespace (1 bytes)
+  14:1   Word run
+  14:4   Semicolon ;
+  14:5   Whitespace (2 bytes)
+  16:1   Word data
+  16:5   Whitespace (1 bytes)
+  16:6   Word raw
+  16:9   Punct .
+  16:10  Word cards4_variant
+  16:24  Semicolon ;
+  16:25  Whitespace (4 bytes)
+  17:4   Word length
+  17:10  Whitespace (1 bytes)
+  17:11  Word txt
+  17:14  Whitespace (1 bytes)
+  17:15  Punct $
+  17:16  Whitespace (1 bytes)
+  17:17  Number 40
+  17:19  Semicolon ;
+  17:20  Whitespace (4 bytes)
+  18:4   Word input
+  18:9   Whitespace (1 bytes)
+  18:10  Word txt
+  18:13  Whitespace (1 bytes)
+  18:14  Punct $
+  18:15  Semicolon ;
+  18:16  Whitespace (4 bytes)
+  19:4   Word cards4
+  19:10  Semicolon ;
+  19:11  Whitespace (1 bytes)
+  20:1   DatalinesData { terminated: true } ;\n;;\n;;;\nplain text\n
+  24:1   Semicolon ;
+  24:2   Semicolon ;
+  24:3   Semicolon ;
+  24:4   Semicolon ;
+  24:5   Whitespace (1 bytes)
+  25:1   Word run
+  25:4   Semicolon ;
+  25:5   Whitespace (2 bytes)
+  27:1   Word data
+  27:5   Whitespace (1 bytes)
+  27:6   Word after4
+  27:12  Semicolon ;
+  27:13  Whitespace (4 bytes)
+  28:4   Word set
+  28:7   Whitespace (1 bytes)
+  28:8   Word raw
+  28:11  Punct .
+  28:12  Word comments4
+  28:21  Semicolon ;
+  28:22  Whitespace (1 bytes)
+  29:1   Word run
+  29:4   Semicolon ;
+  29:5   Whitespace (1 bytes)

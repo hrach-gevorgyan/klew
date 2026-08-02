@@ -16,7 +16,8 @@ is not text at all.
 | File | Case | What the lexer must do |
 |---|---|---|
 | `nested_comments.sas` | `/* outer /* inner */ outer */` | SAS block comments do **not** nest — the comment ends at the first `*/`, leaving ` outer */` as code. A lexer that nests them silently swallows a statement. |
-| `star_comments.sas` | `* ... ;` statement comments | Terminated by `;`, not by newline. One case holds `'a;b'` — the quoted semicolon still ends the comment, because quoting has no meaning inside a statement comment. |
+| `star_comments.sas` | `* ... ;` statement comments | Terminated by `;`, not by newline. The apostrophe in `don't` is harmless here because no semicolon precedes it. |
+| `comment_quote_hazard.sas` | A `;` inside quotes inside a `*` comment | The comment ends at the FIRST `;` — quoting does not protect it — and the stranded apostrophe then opens a string that swallows real code. This is the hazard SAS's own docs warn about, and Klew must reproduce it rather than paper over it. |
 | `quote_semantics.sas` | `&var` in `"` vs `'` | Macro references resolve inside double quotes only. Also covers `''` as an escaped apostrophe. |
 | `unbalanced_quote.sas` | `* don't do this ;` | The apostrophe is inside a statement comment and must not open a string literal. This is the classic real-world SAS trap. |
 | `datalines.sas` | Data block with `;`, quotes, and a line reading `run; data not_a_step;` | Everything between `datalines;` and the lone `;` is opaque raw text. No tokenizing, no statement boundaries. |

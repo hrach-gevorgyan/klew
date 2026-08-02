@@ -1,0 +1,148 @@
+---
+source: crates/klew-lexer/tests/snapshots.rs
+expression: render(&result)
+---
+encoding: Utf8
+tokens: 140
+diagnostics: none
+---
+   1:1   BlockComment { terminated: true } /* Name literals: 'text'n is an identifier, not a string. They appear...
+   4:68  Whitespace (2 bytes)
+   6:1   Word options
+   6:8   Whitespace (1 bytes)
+   6:9   Word validvarname
+   6:21  Punct =
+   6:22  Word any
+   6:25  Whitespace (1 bytes)
+   6:26  Word validmemname
+   6:38  Punct =
+   6:39  Word extend
+   6:45  Semicolon ;
+   6:46  Whitespace (2 bytes)
+   8:1   Word data
+   8:5   Whitespace (1 bytes)
+   8:6   Word work
+   8:10  Punct .
+   8:11  NameLiteral { quote: Single } 'ae log'n
+   8:20  Semicolon ;
+   8:21  Whitespace (4 bytes)
+   9:4   Word set
+   9:7   Whitespace (1 bytes)
+   9:8   Word raw
+   9:11  Punct .
+   9:12  NameLiteral { quote: Single } 'Adverse Events 2024'n
+   9:34  Semicolon ;
+   9:35  Whitespace (4 bytes)
+  10:4   NameLiteral { quote: Single } 'subject id'n
+  10:17  Whitespace (3 bytes)
+  10:20  Punct =
+  10:21  Whitespace (1 bytes)
+  10:22  Word subject_number
+  10:36  Semicolon ;
+  10:37  Whitespace (4 bytes)
+  11:4   NameLiteral { quote: Single } 'onset date'n
+  11:17  Whitespace (3 bytes)
+  11:20  Punct =
+  11:21  Whitespace (1 bytes)
+  11:22  Word onset
+  11:27  Semicolon ;
+  11:28  Whitespace (4 bytes)
+  12:4   NameLiteral { quote: Double } "double quoted"n
+  12:20  Whitespace (1 bytes)
+  12:21  Punct =
+  12:22  Whitespace (1 bytes)
+  12:23  Number 1
+  12:24  Semicolon ;
+  12:25  Whitespace (1 bytes)
+  13:1   Word run
+  13:4   Semicolon ;
+  13:5   Whitespace (2 bytes)
+  15:1   Word proc
+  15:5   Whitespace (1 bytes)
+  15:6   Word sort
+  15:10  Whitespace (1 bytes)
+  15:11  Word data
+  15:15  Punct =
+  15:16  Word work
+  15:20  Punct .
+  15:21  NameLiteral { quote: Single } 'ae log'n
+  15:30  Whitespace (1 bytes)
+  15:31  Word out
+  15:34  Punct =
+  15:35  Word work
+  15:39  Punct .
+  15:40  Word ae_clean
+  15:48  Semicolon ;
+  15:49  Whitespace (4 bytes)
+  16:4   Word by
+  16:6   Whitespace (1 bytes)
+  16:7   NameLiteral { quote: Single } 'subject id'n
+  16:20  Semicolon ;
+  16:21  Whitespace (1 bytes)
+  17:1   Word run
+  17:4   Semicolon ;
+  17:5   Whitespace (2 bytes)
+  19:1   Word proc
+  19:5   Whitespace (1 bytes)
+  19:6   Word sql
+  19:9   Semicolon ;
+  19:10  Whitespace (4 bytes)
+  20:4   Word create
+  20:10  Whitespace (1 bytes)
+  20:11  Word table
+  20:16  Whitespace (1 bytes)
+  20:17  Word work
+  20:21  Punct .
+  20:22  NameLiteral { quote: Single } 'joined set'n
+  20:35  Whitespace (1 bytes)
+  20:36  Word as
+  20:38  Whitespace (7 bytes)
+  21:7   Word select
+  21:13  Whitespace (1 bytes)
+  21:14  Word a
+  21:15  Punct .
+  21:16  NameLiteral { quote: Single } 'subject id'n
+  21:29  Punct ,
+  21:30  Whitespace (1 bytes)
+  21:31  Word b
+  21:32  Punct .
+  21:33  Word arm
+  21:36  Whitespace (9 bytes)
+  22:9   Word from
+  22:13  Whitespace (1 bytes)
+  22:14  Word work
+  22:18  Punct .
+  22:19  NameLiteral { quote: Single } 'ae log'n
+  22:28  Whitespace (1 bytes)
+  22:29  Word as
+  22:31  Whitespace (1 bytes)
+  22:32  Word a
+  22:33  Whitespace (9 bytes)
+  23:9   Word left
+  23:13  Whitespace (1 bytes)
+  23:14  Word join
+  23:18  Whitespace (1 bytes)
+  23:19  Word sdtm
+  23:23  Punct .
+  23:24  Word dm
+  23:26  Whitespace (3 bytes)
+  23:29  Word as
+  23:31  Whitespace (1 bytes)
+  23:32  Word b
+  23:33  Whitespace (11 bytes)
+  24:11  Word on
+  24:13  Whitespace (1 bytes)
+  24:14  Word a
+  24:15  Punct .
+  24:16  NameLiteral { quote: Single } 'subject id'n
+  24:29  Whitespace (1 bytes)
+  24:30  Punct =
+  24:31  Whitespace (1 bytes)
+  24:32  Word b
+  24:33  Punct .
+  24:34  Word subjid
+  24:40  Semicolon ;
+  24:41  Whitespace (1 bytes)
+  25:1   Word quit
+  25:5   Semicolon ;
+  25:6   Whitespace (1 bytes)

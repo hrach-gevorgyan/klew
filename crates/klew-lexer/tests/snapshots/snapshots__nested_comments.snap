@@ -1,0 +1,28 @@
+---
+source: crates/klew-lexer/tests/snapshots.rs
+expression: render(&result)
+---
+encoding: Utf8
+tokens: 20
+diagnostics: none
+---
+   1:1   BlockComment { terminated: true } /* outer /* inner */
+   1:21  Whitespace (1 bytes)
+   1:22  Word outer
+   1:27  Whitespace (1 bytes)
+   1:28  Punct *
+   1:29  Punct /
+   1:30  Whitespace (2 bytes)
+   3:1   Word data
+   3:5   Whitespace (1 bytes)
+   3:6   Word a
+   3:7   Semicolon ;
+   3:8   Whitespace (4 bytes)
+   4:4   Word set
+   4:7   Whitespace (1 bytes)
+   4:8   Word b
+   4:9   Semicolon ;
+   4:10  Whitespace (1 bytes)
+   5:1   Word run
+   5:4   Semicolon ;
+   5:5   Whitespace (1 bytes)

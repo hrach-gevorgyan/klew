@@ -1,0 +1,68 @@
+---
+source: crates/klew-lexer/tests/snapshots.rs
+expression: render(&result)
+---
+encoding: Utf8
+tokens: 60
+diagnostics: none
+---
+   1:1   Word DATA
+   1:5   Whitespace (1 bytes)
+   1:6   Word a
+   1:7   Semicolon ;
+   1:8   Whitespace (4 bytes)
+   2:4   Word SET
+   2:7   Whitespace (1 bytes)
+   2:8   Word b
+   2:9   Semicolon ;
+   2:10  Whitespace (1 bytes)
+   3:1   Word RUN
+   3:4   Semicolon ;
+   3:5   Whitespace (2 bytes)
+   5:1   Word data
+   5:5   Whitespace (1 bytes)
+   5:6   Word c
+   5:7   Semicolon ;
+   5:8   Whitespace (4 bytes)
+   6:4   Word set
+   6:7   Whitespace (1 bytes)
+   6:8   Word d
+   6:9   Semicolon ;
+   6:10  Whitespace (1 bytes)
+   7:1   Word run
+   7:4   Semicolon ;
+   7:5   Whitespace (2 bytes)
+   9:1   Word DaTa
+   9:5   Whitespace (1 bytes)
+   9:6   Word e
+   9:7   Semicolon ;
+   9:8   Whitespace (4 bytes)
+  10:4   Word SeT
+  10:7   Whitespace (1 bytes)
+  10:8   Word f
+  10:9   Semicolon ;
+  10:10  Whitespace (1 bytes)
+  11:1   Word RuN
+  11:4   Semicolon ;
+  11:5   Whitespace (2 bytes)
+  13:1   Word PROC
+  13:5   Whitespace (1 bytes)
+  13:6   Word sort
+  13:10  Whitespace (1 bytes)
+  13:11  Word DATA
+  13:15  Punct =
+  13:16  Word e
+  13:17  Whitespace (1 bytes)
+  13:18  Word OUT
+  13:21  Punct =
+  13:22  Word g
+  13:23  Semicolon ;
+  13:24  Whitespace (4 bytes)
+  14:4   Word By
+  14:6   Whitespace (1 bytes)
+  14:7   Word subjid
+  14:13  Semicolon ;
+  14:14  Whitespace (1 bytes)
+  15:1   Word Run
+  15:4   Semicolon ;
+  15:5   Whitespace (1 bytes)

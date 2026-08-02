@@ -1,0 +1,105 @@
+---
+source: crates/klew-lexer/tests/snapshots.rs
+expression: render(&result)
+---
+encoding: Utf8
+tokens: 97
+diagnostics: none
+---
+   1:1   BlockComment { terminated: true } /* Semicolons in every place they do not terminate a statement, plus ...
+   3:23  Whitespace (2 bytes)
+   5:1   Word data
+   5:5   Whitespace (1 bytes)
+   5:6   Word work
+   5:10  Punct .
+   5:11  Word semis
+   5:16  Semicolon ;
+   5:17  Whitespace (4 bytes)
+   6:4   Word length
+   6:10  Whitespace (1 bytes)
+   6:11  Word note
+   6:15  Whitespace (1 bytes)
+   6:16  Punct $
+   6:17  Whitespace (1 bytes)
+   6:18  Number 60
+   6:20  Semicolon ;
+   6:21  Whitespace (5 bytes)
+   8:4   Word note
+   8:8   Whitespace (1 bytes)
+   8:9   Punct =
+   8:10  Whitespace (1 bytes)
+   8:11  Str { quote: Double, terminated: true } "a semicolon ; in a double-quoted string"
+   8:52  Semicolon ;
+   8:53  Whitespace (4 bytes)
+   9:4   Word note
+   9:8   Whitespace (1 bytes)
+   9:9   Punct =
+   9:10  Whitespace (1 bytes)
+   9:11  Str { quote: Single, terminated: true } 'a semicolon ; in a single-quoted string'
+   9:52  Semicolon ;
+   9:53  Whitespace (4 bytes)
+  10:4   Word note
+  10:8   Whitespace (1 bytes)
+  10:9   Punct =
+  10:10  Whitespace (1 bytes)
+  10:11  Str { quote: Double, terminated: true } "an escaped "" quote and a ; together"
+  10:49  Semicolon ;
+  10:50  Whitespace (4 bytes)
+  11:4   Word note
+  11:8   Whitespace (1 bytes)
+  11:9   Punct =
+  11:10  Whitespace (1 bytes)
+  11:11  Str { quote: Single, terminated: true } 'it''s got both '' and ;'
+  11:36  Semicolon ;
+  11:37  Whitespace (5 bytes)
+  13:4   BlockComment { terminated: true } /* a semicolon ; inside a block comment */
+  13:46  Whitespace (4 bytes)
+  14:4   StatementComment { terminated: true } * a semicolon inside a statement comment does end it ;
+  14:58  Whitespace (5 bytes)
+  16:4   Word if
+  16:6   Whitespace (1 bytes)
+  16:7   Word note
+  16:11  Whitespace (1 bytes)
+  16:12  Punct =
+  16:13  Whitespace (1 bytes)
+  16:14  Str { quote: Double, terminated: true } ";"
+  16:17  Whitespace (1 bytes)
+  16:18  Word then
+  16:22  Whitespace (1 bytes)
+  16:23  Word put
+  16:26  Whitespace (1 bytes)
+  16:27  Str { quote: Double, terminated: true } "just a semicolon"
+  16:45  Semicolon ;
+  16:46  Whitespace (1 bytes)
+  17:1   Semicolon ;
+  17:2   Whitespace (1 bytes)
+  18:1   Semicolon ;
+  18:2   Semicolon ;
+  18:3   Semicolon ;
+  18:4   Whitespace (4 bytes)
+  19:4   Word format
+  19:10  Whitespace (1 bytes)
+  19:11  Word note
+  19:15  Whitespace (1 bytes)
+  19:16  Punct $
+  19:17  Number 60
+  19:19  Punct .
+  19:20  Semicolon ;
+  19:21  Whitespace (1 bytes)
+  20:1   Word run
+  20:4   Semicolon ;
+  20:5   Whitespace (2 bytes)
+  22:1   MacroCall %let
+  22:5   Whitespace (1 bytes)
+  22:6   Word s
+  22:7   Whitespace (1 bytes)
+  22:8   Punct =
+  22:9   Whitespace (1 bytes)
+  22:10  MacroQuoted %str(;)
+  22:17  Semicolon ;
+  22:18  Whitespace (1 bytes)
+  23:1   MacroCall %put
+  23:5   Whitespace (1 bytes)
+  23:6   MacroVarRef { ampersands: 1, dot_terminated: false } &s
+  23:8   Semicolon ;
+  23:9   Whitespace (1 bytes)

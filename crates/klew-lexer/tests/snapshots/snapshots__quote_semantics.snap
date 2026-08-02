@@ -1,0 +1,60 @@
+---
+source: crates/klew-lexer/tests/snapshots.rs
+expression: render(&result)
+---
+encoding: Utf8
+tokens: 52
+diagnostics: none
+---
+   1:1   MacroCall %let
+   1:5   Whitespace (1 bytes)
+   1:6   Word lib
+   1:9   Whitespace (1 bytes)
+   1:10  Punct =
+   1:11  Whitespace (1 bytes)
+   1:12  Word raw
+   1:15  Semicolon ;
+   1:16  Whitespace (2 bytes)
+   3:1   Word data
+   3:5   Whitespace (1 bytes)
+   3:6   Word a
+   3:7   Semicolon ;
+   3:8   Whitespace (4 bytes)
+   4:4   Word resolves
+   4:12  Whitespace (4 bytes)
+   4:16  Punct =
+   4:17  Whitespace (1 bytes)
+   4:18  Str { quote: Double, terminated: true } "&lib"
+   4:24  Semicolon ;
+   4:25  Whitespace (4 bytes)
+   5:4   Word is_literal
+   5:14  Whitespace (2 bytes)
+   5:16  Punct =
+   5:17  Whitespace (1 bytes)
+   5:18  Str { quote: Single, terminated: true } '&lib'
+   5:24  Semicolon ;
+   5:25  Whitespace (4 bytes)
+   6:4   Word mixed
+   6:9   Whitespace (7 bytes)
+   6:16  Punct =
+   6:17  Whitespace (1 bytes)
+   6:18  Str { quote: Double, terminated: true } "prefix &lib suffix"
+   6:38  Semicolon ;
+   6:39  Whitespace (4 bytes)
+   7:4   Word apostrophe
+   7:14  Whitespace (2 bytes)
+   7:16  Punct =
+   7:17  Whitespace (1 bytes)
+   7:18  Str { quote: Double, terminated: true } "it's fine"
+   7:29  Semicolon ;
+   7:30  Whitespace (4 bytes)
+   8:4   Word doubled
+   8:11  Whitespace (5 bytes)
+   8:16  Punct =
+   8:17  Whitespace (1 bytes)
+   8:18  Str { quote: Single, terminated: true } 'it''s also fine'
+   8:35  Semicolon ;
+   8:36  Whitespace (1 bytes)
+   9:1   Word run
+   9:4   Semicolon ;
+   9:5   Whitespace (1 bytes)
