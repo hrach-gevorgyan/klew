@@ -195,8 +195,11 @@ dependencies = [
 name = "klew-sas"
 version = "0.1.0"
 dependencies = [
+ "insta",
  "klew-lexer",
  "klew-model",
+ "serde",
+ "toml",
 ]
 
 [[package]]

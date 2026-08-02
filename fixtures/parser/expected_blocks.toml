@@ -1,0 +1,246 @@
+# STATUS: none of these fixtures has been executed in SAS. Every expectation
+# below states where a block begins and ends in the TEXT, derived by reading
+# the source. See fixtures/README.md.
+#
+# Hand-written expectations for Phase 2 (pass 1: block structure). This is the
+# Phase 2 gate: 100% of macro definitions and step boundaries identified
+# correctly. Never regenerate it from Klew's output.
+#
+# `blocks` lists every block at every depth, parents before children, in source
+# order. `depth` is nesting depth, 0 at top level. `start`/`end` are 1-based
+# line numbers: `end` is the last line with code in it, so a block never ends
+# on a blank line or on the trailing newline.
+#
+# `terminator` is how the block ended, and it is the interesting column:
+#   Run / Quit / Mend / Semicolon  — the source said so
+#   ImplicitNextStep               — SAS closed it when the next step began
+#   ImplicitMacroEnd               — still open at %mend
+#   EndOfFile                      — still open when the file ran out
+#
+# `diagnostics` is the exact list, in order. An empty list means the file must
+# parse with nothing to report.
+
+[files."implicit_termination.sas"]
+diagnostics = ["MissingStepTerminator", "MissingStepTerminator", "MissingStepTerminator"]
+blocks = [
+  { depth = 0, block = "data step", start = 4,  end = 6,  terminator = "ImplicitNextStep" },
+  { depth = 0, block = "data step", start = 8,  end = 10, terminator = "ImplicitNextStep" },
+  { depth = 0, block = "proc SORT", start = 12, end = 13, terminator = "ImplicitNextStep" },
+  { depth = 0, block = "data step", start = 15, end = 17, terminator = "Run" },
+]
+
+[files."multiple_outputs.sas"]
+diagnostics = []
+blocks = [
+  { depth = 0, block = "data step", start = 5, end = 17, terminator = "Run" },
+]
+
+[files."merge_by.sas"]
+diagnostics = []
+blocks = [
+  { depth = 0, block = "proc SORT", start = 4, end = 6,  terminator = "Run" },
+  { depth = 0, block = "data step", start = 8, end = 26, terminator = "Run" },
+]
+
+[files."set_multiple.sas"]
+diagnostics = []
+blocks = [
+  { depth = 0, block = "data step", start = 4, end = 14, terminator = "Run" },
+]
+
+[files."null_step.sas"]
+diagnostics = []
+blocks = [
+  { depth = 0, block = "data step", start = 4,  end = 9,  terminator = "Run" },
+  { depth = 0, block = "data step", start = 11, end = 14, terminator = "Run" },
+]
+
+# The %if/%then/%do and %do loop are macro control flow, not blocks: pass 1
+# records structure, and both branches of a %if contain the same kind of steps.
+[files."nested_macro.sas"]
+diagnostics = []
+blocks = [
+  { depth = 0, block = "macro BUILD_DOMAIN", start = 4,  end = 32, terminator = "Mend" },
+  { depth = 1, block = "data step",          start = 11, end = 15, terminator = "Run" },
+  { depth = 1, block = "proc SORT",          start = 17, end = 19, terminator = "Run" },
+  { depth = 1, block = "data step",          start = 22, end = 25, terminator = "Run" },
+  { depth = 1, block = "data step",          start = 28, end = 30, terminator = "Run" },
+]
+
+# The nesting case that matters: INNER is a child of OUTER, not its sibling.
+[files."macro_in_macro.sas"]
+diagnostics = []
+blocks = [
+  { depth = 0, block = "macro OUTER",  start = 5,  end = 23, terminator = "Mend" },
+  { depth = 1, block = "%let DSNAME",  start = 8,  end = 8,  terminator = "Semicolon" },
+  { depth = 1, block = "macro INNER",  start = 10, end = 14, terminator = "Mend" },
+  { depth = 2, block = "data step",    start = 11, end = 13, terminator = "Run" },
+  { depth = 1, block = "data step",    start = 16, end = 18, terminator = "Run" },
+]
+
+[files."dataset_options.sas"]
+diagnostics = []
+blocks = [
+  { depth = 0, block = "data step", start = 4,  end = 8,  terminator = "Run" },
+  { depth = 0, block = "proc SORT", start = 10, end = 13, terminator = "Run" },
+  { depth = 0, block = "data step", start = 15, end = 17, terminator = "Run" },
+  { depth = 0, block = "data step", start = 19, end = 21, terminator = "Run" },
+]
+
+[files."proc_sql_simple.sas"]
+diagnostics = []
+blocks = [
+  { depth = 0, block = "proc SQL", start = 4, end = 23, terminator = "Quit" },
+]
+
+[files."proc_sql_join.sas"]
+diagnostics = []
+blocks = [
+  { depth = 0, block = "proc SQL", start = 5, end = 23, terminator = "Quit" },
+]
+
+[files."proc_sql_subquery.sas"]
+diagnostics = []
+blocks = [
+  { depth = 0, block = "proc SQL", start = 4, end = 27, terminator = "Quit" },
+]
+
+# `delete from` and `update` are SQL statements inside the step, not blocks.
+[files."proc_sql_insert.sas"]
+diagnostics = []
+blocks = [
+  { depth = 0, block = "proc SQL", start = 5, end = 28, terminator = "Quit" },
+]
+
+[files."known_procs.sas"]
+diagnostics = []
+blocks = [
+  { depth = 0, block = "proc SORT",      start = 5,  end = 7,  terminator = "Run" },
+  { depth = 0, block = "proc FREQ",      start = 9,  end = 12, terminator = "Run" },
+  { depth = 0, block = "proc MEANS",     start = 14, end = 19, terminator = "Run" },
+  { depth = 0, block = "proc TRANSPOSE", start = 21, end = 25, terminator = "Run" },
+  { depth = 0, block = "proc REPORT",    start = 27, end = 32, terminator = "Run" },
+  { depth = 0, block = "proc COMPARE",   start = 34, end = 37, terminator = "Run" },
+]
+
+# An unknown proc is still a block with its name (CONSTRAINTS.md C8). Pass 1
+# has no opinion about which procs it knows — that distinction belongs to
+# Phase 3, where options get read.
+[files."unknown_proc.sas"]
+diagnostics = []
+blocks = [
+  { depth = 0, block = "proc LIFETEST",  start = 6,  end = 10, terminator = "Run" },
+  { depth = 0, block = "proc PHREG",     start = 12, end = 16, terminator = "Run" },
+  { depth = 0, block = "proc MIANALYZE", start = 18, end = 20, terminator = "Run" },
+]
+
+[files."proc_datasets.sas"]
+diagnostics = []
+blocks = [
+  { depth = 0, block = "proc DATASETS", start = 6,  end = 12, terminator = "Quit" },
+  { depth = 0, block = "proc DATASETS", start = 14, end = 17, terminator = "Quit" },
+]
+
+[files."proc_format.sas"]
+diagnostics = []
+blocks = [
+  { depth = 0, block = "proc FORMAT", start = 5,  end = 21, terminator = "Run" },
+  { depth = 0, block = "proc FORMAT", start = 23, end = 24, terminator = "Run" },
+  { depth = 0, block = "proc FORMAT", start = 26, end = 28, terminator = "Run" },
+]
+
+# The `data sdtm.` and `run;` inside the call execute strings are string
+# content. If any of them became a block, the lexer's string handling failed.
+[files."call_execute.sas"]
+diagnostics = []
+blocks = [
+  { depth = 0, block = "data step", start = 6,  end = 11, terminator = "Run" },
+  { depth = 0, block = "data step", start = 13, end = 16, terminator = "Run" },
+  { depth = 0, block = "data step", start = 19, end = 21, terminator = "Run" },
+]
+
+[files."sql_into_list.sas"]
+diagnostics = []
+blocks = [
+  { depth = 0, block = "proc SQL",           start = 5,  end = 21, terminator = "Quit" },
+  { depth = 0, block = "macro LOOP_PARAMS",  start = 23, end = 32, terminator = "Mend" },
+  { depth = 1, block = "%let P",             start = 26, end = 26, terminator = "Semicolon" },
+  { depth = 1, block = "data step",          start = 27, end = 30, terminator = "Run" },
+]
+
+[files."proc_append_and_view.sas"]
+diagnostics = []
+blocks = [
+  { depth = 0, block = "proc APPEND", start = 6,  end = 7,  terminator = "Run" },
+  { depth = 0, block = "proc APPEND", start = 9,  end = 10, terminator = "Run" },
+  { depth = 0, block = "data step",   start = 12, end = 15, terminator = "Run" },
+  { depth = 0, block = "proc SQL",    start = 17, end = 22, terminator = "Quit" },
+  { depth = 0, block = "proc MEANS",  start = 24, end = 27, terminator = "Run" },
+  { depth = 0, block = "data step",   start = 29, end = 31, terminator = "Run" },
+]
+
+# Three of these steps name no input at all. Pass 1 does not care — it is
+# Phase 3 that must resolve _LAST_ or say it cannot.
+[files."implicit_last_dataset.sas"]
+diagnostics = []
+blocks = [
+  { depth = 0, block = "data step",  start = 6,  end = 8,  terminator = "Run" },
+  { depth = 0, block = "proc SORT",  start = 10, end = 12, terminator = "Run" },
+  { depth = 0, block = "proc PRINT", start = 14, end = 16, terminator = "Run" },
+  { depth = 0, block = "data step",  start = 18, end = 20, terminator = "Run" },
+  { depth = 0, block = "proc FREQ",  start = 22, end = 24, terminator = "Run" },
+  { depth = 0, block = "proc MEANS", start = 26, end = 29, terminator = "Run" },
+]
+
+[files."libname_variants.sas"]
+diagnostics = []
+blocks = [
+  { depth = 0, block = "libname SDTM",    start = 6,  end = 6,  terminator = "Semicolon" },
+  { depth = 0, block = "libname SDTM2",   start = 7,  end = 7,  terminator = "Semicolon" },
+  { depth = 0, block = "libname BOTH",    start = 9,  end = 9,  terminator = "Semicolon" },
+  { depth = 0, block = "libname XL",      start = 11, end = 11, terminator = "Semicolon" },
+  { depth = 0, block = "libname DICT",    start = 12, end = 12, terminator = "Semicolon" },
+  { depth = 0, block = "libname ADAM",    start = 14, end = 14, terminator = "Semicolon" },
+  { depth = 0, block = "libname ADAM",    start = 15, end = 15, terminator = "Semicolon" },
+  { depth = 0, block = "%let DYNLIB",     start = 17, end = 17, terminator = "Semicolon" },
+  { depth = 0, block = "libname DYN",     start = 18, end = 18, terminator = "Semicolon" },
+  { depth = 0, block = "filename RAWTXT", start = 20, end = 20, terminator = "Semicolon" },
+  { depth = 0, block = "filename OUTDIR", start = 21, end = 21, terminator = "Semicolon" },
+  { depth = 0, block = "filename INCL",   start = 22, end = 22, terminator = "Semicolon" },
+  { depth = 0, block = "%include",        start = 24, end = 24, terminator = "Semicolon" },
+  { depth = 0, block = "data step",       start = 26, end = 28, terminator = "Run" },
+  { depth = 0, block = "data step",       start = 30, end = 32, terminator = "Run" },
+  { depth = 0, block = "data step",       start = 34, end = 37, terminator = "Run" },
+]
+
+# The Oracle SQL inside `from connection to` is one PROC SQL step as far as
+# structure goes. Pass 3 is where it matters that those tables are not SAS
+# datasets.
+[files."sql_passthrough.sas"]
+diagnostics = []
+blocks = [
+  { depth = 0, block = "proc SQL",  start = 6,  end = 24, terminator = "Quit" },
+  { depth = 0, block = "data step", start = 26, end = 28, terminator = "Run" },
+]
+
+[files."modify_update.sas"]
+diagnostics = []
+blocks = [
+  { depth = 0, block = "data step", start = 6,  end = 9,  terminator = "Run" },
+  { depth = 0, block = "data step", start = 11, end = 14, terminator = "Run" },
+  { depth = 0, block = "data step", start = 16, end = 19, terminator = "Run" },
+  { depth = 0, block = "proc SQL",  start = 21, end = 25, terminator = "Quit" },
+]
+
+# Both branches of every %if are recorded. Reporting only the taken branch
+# would require evaluating the condition, which pass 1 explicitly does not do.
+[files."conditional_step.sas"]
+diagnostics = []
+blocks = [
+  { depth = 0, block = "macro CONDITIONAL_BUILD", start = 5,  end = 35, terminator = "Mend" },
+  { depth = 1, block = "data step",               start = 8,  end = 10, terminator = "Run" },
+  { depth = 1, block = "data step",               start = 13, end = 15, terminator = "Run" },
+  { depth = 1, block = "data step",               start = 19, end = 22, terminator = "Run" },
+  { depth = 1, block = "data step",               start = 25, end = 27, terminator = "Run" },
+  { depth = 1, block = "proc APPEND",             start = 31, end = 32, terminator = "Run" },
+]
