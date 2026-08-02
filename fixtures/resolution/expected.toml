@@ -148,3 +148,66 @@ Same text, two different datasets, because the %let between them changed the
 value. A symbol table holding only the final value gets both edges wrong and
 reports no uncertainty at all.
 """
+
+# ---------------------------------------------------------------------------
+# Second wave: cases where the *identity* of the reference is in doubt, not
+# just its value.
+# ---------------------------------------------------------------------------
+
+[files."autocall_macro.sas"]
+[[files."autocall_macro.sas".refs]]
+raw = "%local_macro"
+resolution = "Literal"
+note = "Defined later in the same file — forward calls are normal in SAS."
+[[files."autocall_macro.sas".refs]]
+raw = "%corp_standard_header"
+resolution = "Unresolvable"
+reason = "Other"
+external = true
+note = """
+On the SASAUTOS path but outside the project. TRACE003 must distinguish
+'called but never defined anywhere' from 'defined in a library Klew was not
+pointed at'. The second is normal in every large organization; reporting it as
+a missing macro makes the rule useless.
+"""
+[[files."autocall_macro.sas".refs]]
+raw = "%stored_derive"
+resolution = "Unresolvable"
+reason = "Other"
+external = true
+note = "Compiled into the CORPMAC catalog — the source may not exist on disk at all."
+
+[files."symget_resolve.sas"]
+[[files."symget_resolve.sas".refs]]
+raw = "symget(varname)"
+resolution = "Unresolvable"
+reason = "CallSymput"
+note = """
+Worse than an unknown value: the NAME of the macro variable comes from data, so
+even knowing every %let in the project does not help. TARGET_DM and TARGET_AE
+are visible and irrelevant.
+"""
+[[files."symget_resolve.sas".refs]]
+raw = "&chosen"
+resolution = "Unresolvable"
+reason = "CallSymput"
+[[files."symget_resolve.sas".refs]]
+raw = "%superq(override_lib)..out"
+resolution = "PartiallyResolved"
+known_part = "OUT"
+reason_if_unresolvable = "UnknownMacroVariable"
+
+[files."quoting_blocks_resolution.sas"]
+[[files."quoting_blocks_resolution.sas".refs]]
+raw = "&real_ref"
+resolves_to = "ADAM.ADSL"
+resolution = "ResolvedMacroVar"
+[[files."quoting_blocks_resolution.sas".refs]]
+raw = "%nrstr(&lib..adsl)"
+resolution = "Unresolvable"
+reason = "Other"
+note = """
+Inside %nrstr this is four literal characters, not a reference. A lexer that
+strips quoting functions before scanning for & invents an ADAM.ADSL edge that
+does not exist — a wrong edge, which is worse than a missing one.
+"""

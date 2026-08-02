@@ -37,9 +37,21 @@ eye. If Klew cannot get this exactly right, nothing else matters.
 `expected/graph.json` and `expected/findings.json` are hand-written in Phase 4
 by reading the SAS — never generated from Klew's own output.
 
+## `clean_study/` — the false-positive control
+
+Seven files of deliberately good clinical SAS, with every rule's trigger
+present in a legitimate form: paths centralised in one config file, thresholds
+that come from the SAP and say so, boilerplate headers that must not count as
+duplication, a second read of a dataset that is deliberate and commented, and a
+macro invoked indirectly as `%&report`.
+
+The bar is **no finding above Info**. See `clean_study/README.md` for the
+rule-by-rule reasoning. This is the fixture that decides whether the tool is
+usable: a checker that cries wolf on good code gets switched off in a week.
+
 ## `messy_study/` — the realistic case
 
-Sixteen programs and six shared macros. This is what the tool actually has to
+Eighteen programs and six shared macros. This is what the tool actually has to
 survive. Every trait below is deliberate and should be findable in the report:
 
 | Trait | Where |
@@ -58,6 +70,10 @@ survive. Every trait below is deliberate and should be findable in the report:
 | Undocumented ad-hoc code | `16_adhoc_20240115.sas` — one-letter dataset names, no whitespace, no header |
 | Reads outside the project | `dict.meddra_map`, `ref.lb_ranges`, `ref.lb_units`, `control.analysis_config` are read but never written here |
 | QC pattern | `14_qc_adsl.sas` re-derives ADSL from SDTM and `proc compare`s it against production — the QC copy must not read `ADAM.ADSL` |
+| Runtime code generation | `17_driver_call_execute.sas` builds the entire SDTM layer with `call execute` over a control table — the produced datasets are unknowable and Klew must say so, not report that the program touches nothing |
+| Log redirection | `proc printto` in `17` — the log path is an output the report should know about |
+| External data entry | `18_import_external.sas` reads an Excel workbook with name literals (`'Site Enrollment'n`) and a CSV via `proc import` |
+| Libref aliasing | `SDTM` and `SDTM2` point at the same physical path in `18` — `SDTM.DM` and `SDTM2.DM` are one dataset, and reporting two fragments the graph invisibly |
 
 Expectations for this project accumulate per phase rather than arriving at
 once; it is too large to hand-write completely up front.

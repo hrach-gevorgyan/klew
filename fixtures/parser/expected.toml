@@ -164,3 +164,102 @@ notes = """
 Three Format entities. cntlin= is a read and cntlout= is a write. A program
 that later uses $SEXF. depends on this file.
 """
+
+# ---------------------------------------------------------------------------
+# Second wave: the constructs that break lineage in real codebases rather than
+# in tutorials. Every entry below was hand-checked against the SAS.
+# ---------------------------------------------------------------------------
+
+[files."call_execute.sas"]
+reads  = ["CONTROL.DOMAIN_LIST"]
+writes = []
+diagnostics = ["UnknownConstruct", "UnknownConstruct", "UnknownConstruct"]
+notes = """
+The generated code is data, not text in the file — nothing static can know what
+it touches. The correct output is CONTROL.DOMAIN_LIST as a read plus a
+diagnostic per generator, NOT the SDTM/RAW datasets that happen to appear in
+the string fragments. Guessing from the fragments would be a confident lie:
+the domain values come from a dataset Klew cannot read. dosubl is the same
+problem executed immediately.
+"""
+
+[files."sql_into_list.sas"]
+reads  = ["ADAM.ADLB", "ADAM.ADSL"]
+writes = []
+macro_vars = ["PARAMLIST", "N_PARAM", "SUBJ1-SUBJ10", "TRT1-TRT10"]
+diagnostics = []
+notes = """
+`into :` creates macro variables, never datasets. WORK.PARAM_&P inside
+%loop_params is PartiallyResolved (WORK.PARAM_) — the loop bound comes from
+countw() over a list built from data, so the concrete names are unknowable.
+"""
+
+[files."proc_append_and_view.sas"]
+reads  = ["ADAM.ADAE", "ARCHIVE.ADAE_2023", "SDTM.VS", "SDTM.LB", "WORK.VS_VIEW", "WORK.LB_VIEW"]
+writes = ["ADAM.ADAE_ALL", "WORK.VS_VIEW", "WORK.LB_VIEW", "WORK.VS_STATS", "WORK.LB_FROM_VIEW"]
+diagnostics = []
+notes = """
+PROC APPEND inverts the usual direction: base= is the write, data= is the read.
+Views are entities in their own right — WORK.VS_VIEW is written by the view
+definition and read by PROC MEANS. Do not inline a view into its sources; the
+indirection is exactly what a reviewer needs to see.
+"""
+
+[files."implicit_last_dataset.sas"]
+reads  = ["SDTM.DM", "SDTM.AE", "WORK.STEP_ONE", "WORK.STEP_TWO"]
+writes = ["WORK.STEP_ONE", "WORK.STEP_TWO", "WORK.LAST_STATS"]
+diagnostics = []
+notes = """
+Three steps name no input at all. WORK.STEP_ONE is _LAST_ for the sort and the
+print; WORK.STEP_TWO is _LAST_ for the freq and for data=_last_. Resolving this
+requires creation order. If Klew will not track it, each bare step must produce
+a diagnostic — silently recording no read is the failure this fixture exists
+to catch.
+"""
+
+[files."libname_variants.sas"]
+reads  = ["SDTM.DM", "SDTM2.DM", "XL.Enrolled Subjects"]
+writes = ["WORK.SAME_THING_TWICE", "WORK.FROM_EXCEL", "WORK.FROM_TEXT"]
+librefs = ["SDTM", "SDTM2", "BOTH", "XL", "DICT", "ADAM", "DYN"]
+diagnostics = []
+notes = """
+SDTM and SDTM2 point at the same physical path, so SDTM.DM and SDTM2.DM are one
+dataset. Reporting two fragments the graph in a way nobody notices. BOTH is a
+concatenated library — two paths, one libref. ADAM is cleared and reassigned.
+DYN's path contains an unresolved macro variable. `%include incl` uses a
+fileref, not a quoted path.
+"""
+
+[files."sql_passthrough.sas"]
+reads  = []
+writes = ["WORK.RAW_AE", "SDTM.AE_FROM_EDC"]
+external = ["oracle:clinical.adverse_events", "oracle:clinical.extract_log"]
+diagnostics = ["UnknownConstruct"]
+notes = """
+Everything inside `from connection to edc (...)` is Oracle SQL. CLINICAL.ADVERSE_EVENTS
+must NOT become a Dataset entity — it is not a SAS dataset and there is no
+libref CLINICAL. The right answer is WORK.RAW_AE written from an external
+source, marked as such, so the lineage shows where the data actually enters
+the project.
+"""
+
+[files."modify_update.sas"]
+reads  = ["ADAM.ADSL", "WORK.ADSL_UPDATES", "WORK.MASTER_BASE", "WORK.MASTER_TRANS"]
+writes = ["ADAM.ADSL", "WORK.MASTER"]
+diagnostics = []
+notes = """
+modify reads and writes the same dataset in one step. Recording only the write
+produces a false DEAD002 (written but never read) on entirely normal code —
+a false positive on a rule whose whole value is precision.
+"""
+
+[files."conditional_step.sas"]
+reads  = ["ADAM.ADSL", "SDTM.DM", "WORK.FROM_ADSL", "WORK.ANALYSIS_SET"]
+writes = ["WORK.FROM_ADSL", "WORK.ANALYSIS_SET"]
+diagnostics = []
+notes = """
+Both branches of each %if are visible and both must be recorded — the edge set
+is the union, not a guess at which branch runs. WORK.FROM_ADSL is written twice
+from different sources; that is the honest picture. The %symexist branch
+appends from &extra_source, which is Unresolvable.
+"""

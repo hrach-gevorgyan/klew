@@ -23,3 +23,15 @@ is not text at all.
 | `no_trailing_newline.sas` | Last line unterminated | Spans must not assume a trailing `\n`. |
 | `empty.sas` | Zero bytes | Empty token stream, no diagnostic beyond nothing to do. |
 | `long_line.sas` | One line, ~1 MB | No per-line buffering assumptions, no quadratic behaviour. |
+
+## Second wave
+
+The cases above are the ones a tutorial covers. These four are the ones that
+actually break lexers written against real clinical SAS.
+
+| File | Case | What the lexer must do |
+|---|---|---|
+| `macro_quoting.sas` | `%str(;)`, `%nrstr(&x)`, `%bquote`, `%superq`, `%*` comment | A semicolon inside `%str()` does **not** end a statement and an ampersand inside `%nrstr()` is **not** a macro reference. Scanning for bare `;` or `&` gets both wrong, and the damage is silent: the statement boundary moves and every span after it is off. `%*` is a macro comment ending at `;` |
+| `name_literals.sas` | `'ae log'n`, `"double quoted"n` | A name literal is an identifier, not a string. Treating `'Adverse Events 2024'n` as a string literal loses a dataset reference outright. These appear wherever data came from Excel or a CRO extract |
+| `semicolons_everywhere.sas` | `;` in every non-terminating position, plus `;;;` | Statement boundaries decide every downstream span. Includes doubled quotes (`''`, `""`) inside strings, which is how SAS escapes them |
+| `datalines_cards4.sas` | `datalines4;` / `cards4;` | Terminated by **four** semicolons, so a data line may itself be `;`. Handling only the two-token form truncates the block and resumes tokenizing inside the data |
