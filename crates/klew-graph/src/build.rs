@@ -1,0 +1,251 @@
+//! Facts to graph.
+
+use klew_model::{
+    Edge, EdgeKind, EntityKind, FileId, ParseDiagnostic, Resolution, StepContext, StepKind,
+};
+use klew_sas::{Fact, ParsedFile};
+
+use crate::{
+    entities::{include_matches, normalize_path, EntityRegistry},
+    ProjectGraph,
+};
+
+/// One program and where it came from. The path is relative to the project
+/// root, which is what makes include resolution and reporting possible.
+#[derive(Debug, Clone, Copy)]
+pub struct ProgramInput<'a> {
+    pub file: FileId,
+    pub path: &'a str,
+    pub parsed: &'a ParsedFile,
+}
+
+/// Builds the project graph. Deterministic: the same inputs in the same order
+/// always produce byte-identical output, which is what lets `audit.json` be
+/// diffed between runs.
+pub fn build(programs: &[ProgramInput]) -> ProjectGraph {
+    let mut registry = EntityRegistry::new();
+    let mut edges: Vec<Edge> = Vec::new();
+    let mut diagnostics: Vec<ParseDiagnostic> = Vec::new();
+
+    // Every program becomes an entity first, so an %include or a macro call
+    // can resolve against a file that appears later in the list.
+    let program_ids: Vec<_> = programs
+        .iter()
+        .map(|program| {
+            registry.intern(
+                EntityKind::Program,
+                &normalize_path(program.path),
+                program.path,
+                Resolution::Literal,
+            )
+        })
+        .collect();
+
+    // Macro definitions next, for the same reason: a call may precede its
+    // definition, in another file or in this one.
+    for (program, program_id) in programs.iter().zip(&program_ids) {
+        for fact in &program.parsed.facts {
+            if let Fact::DefinesMacro { name, at, .. } = fact {
+                let macro_id = registry.intern(EntityKind::Macro, name, name, Resolution::Literal);
+                registry.set_defined_at(macro_id, *at);
+                edges.push(Edge {
+                    from: *program_id,
+                    to: macro_id,
+                    kind: EdgeKind::Defines,
+                    at: *at,
+                    resolution: Resolution::Literal,
+                    context: None,
+                });
+            }
+        }
+    }
+
+    for (program, program_id) in programs.iter().zip(&program_ids) {
+        diagnostics.extend(program.parsed.diagnostics.iter().cloned());
+
+        for fact in &program.parsed.facts {
+            match fact {
+                Fact::DefinesMacro { .. } => {} // already handled
+
+                Fact::Reads {
+                    dataset,
+                    at,
+                    context,
+                }
+                | Fact::Writes {
+                    dataset,
+                    at,
+                    context,
+                } => {
+                    let dataset_id = registry.intern(
+                        EntityKind::Dataset,
+                        &dataset.name,
+                        &dataset.raw,
+                        dataset.resolution.clone(),
+                    );
+                    let kind = if matches!(fact, Fact::Reads { .. }) {
+                        EdgeKind::Reads
+                    } else {
+                        EdgeKind::Writes
+                    };
+                    edges.push(Edge {
+                        from: *program_id,
+                        to: dataset_id,
+                        kind,
+                        at: *at,
+                        resolution: dataset.resolution.clone(),
+                        context: Some(context.clone()),
+                    });
+                }
+
+                Fact::CallsMacro { name, at } => {
+                    let macro_id =
+                        registry.intern(EntityKind::Macro, name, name, Resolution::Literal);
+                    // Defined nowhere in the project: an autocall member, a
+                    // compiled catalog, or a genuine typo. Marked external and
+                    // not followed — TRACE003 decides which it is.
+                    if registry
+                        .get(macro_id)
+                        .is_some_and(|e| e.defined_at.is_none())
+                    {
+                        registry.mark_external(macro_id);
+                    }
+                    edges.push(Edge {
+                        from: *program_id,
+                        to: macro_id,
+                        kind: EdgeKind::Calls,
+                        at: *at,
+                        resolution: Resolution::Literal,
+                        context: None,
+                    });
+                }
+
+                Fact::Includes {
+                    target,
+                    raw,
+                    at,
+                    resolution,
+                } => {
+                    let included = programs
+                        .iter()
+                        .position(|candidate| include_matches(candidate.path, target));
+
+                    let to = match included {
+                        Some(index) => program_ids[index],
+                        None => {
+                            // Outside the project boundary: recorded, marked,
+                            // and not followed.
+                            let id = registry.intern(
+                                EntityKind::ExternalFile,
+                                &normalize_path(target),
+                                raw,
+                                resolution.clone(),
+                            );
+                            registry.mark_external(id);
+                            id
+                        }
+                    };
+
+                    edges.push(Edge {
+                        from: *program_id,
+                        to,
+                        kind: EdgeKind::Includes,
+                        at: *at,
+                        resolution: resolution.clone(),
+                        context: None,
+                    });
+                }
+
+                Fact::AssignsLibref {
+                    libref,
+                    path,
+                    at,
+                    resolution,
+                } => {
+                    let library_id = registry.intern(
+                        EntityKind::Library,
+                        &libref.to_ascii_uppercase(),
+                        path,
+                        resolution.clone(),
+                    );
+                    edges.push(Edge {
+                        from: *program_id,
+                        to: library_id,
+                        kind: EdgeKind::AssignsLibref,
+                        at: *at,
+                        resolution: resolution.clone(),
+                        context: None,
+                    });
+                }
+
+                Fact::AssignsMacroVar {
+                    name,
+                    at,
+                    resolution,
+                }
+                | Fact::UsesMacroVar {
+                    name,
+                    at,
+                    resolution,
+                } => {
+                    let var_id = registry.intern(
+                        EntityKind::MacroVariable,
+                        &name.to_ascii_uppercase(),
+                        name,
+                        resolution.clone(),
+                    );
+                    if matches!(fact, Fact::AssignsMacroVar { .. }) {
+                        registry.set_defined_at(var_id, *at);
+                    }
+                    edges.push(Edge {
+                        from: *program_id,
+                        to: var_id,
+                        kind: EdgeKind::UsesMacroVar,
+                        at: *at,
+                        resolution: resolution.clone(),
+                        context: None,
+                    });
+                }
+
+                Fact::DefinesFormat { name, at } => {
+                    let format_id =
+                        registry.intern(EntityKind::Format, name, name, Resolution::Literal);
+                    registry.set_defined_at(format_id, *at);
+                    edges.push(Edge {
+                        from: *program_id,
+                        to: format_id,
+                        kind: EdgeKind::Defines,
+                        at: *at,
+                        resolution: Resolution::Literal,
+                        context: None,
+                    });
+                }
+
+                // `Fact` is non-exhaustive. A variant added later and not
+                // handled here would vanish from the graph without a trace,
+                // which is the one failure mode this project cannot have.
+                other => diagnostics.push(ParseDiagnostic {
+                    file: program.file,
+                    span: Some(other.span()),
+                    kind: klew_model::DiagnosticKind::UnknownConstruct,
+                    message: "fact kind not handled by the graph builder; \
+                              it contributes no edge"
+                        .to_string(),
+                }),
+            }
+        }
+    }
+
+    ProjectGraph::assemble(registry.into_entities(), edges, diagnostics)
+}
+
+/// The step a fact came from, for reports that say "read at line 42, inside
+/// the PROC SORT at line 40".
+pub fn describe_context(context: &StepContext) -> String {
+    match &context.step_kind {
+        StepKind::DataStep => format!("data step at line {}", context.step_span.line_start),
+        StepKind::Proc(name) => format!("PROC {name} at line {}", context.step_span.line_start),
+        StepKind::MacroBody => format!("macro body at line {}", context.step_span.line_start),
+        _ => format!("step at line {}", context.step_span.line_start),
+    }
+}

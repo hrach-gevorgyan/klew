@@ -479,6 +479,9 @@ impl<'a> Extractor<'a> {
             if proc_name == "DATASETS" {
                 self.diagnose_datasets_statement(statement_start, statement_end);
             }
+            if proc_name == "FORMAT" {
+                self.extract_format_definition(statement_start, statement_end);
+            }
 
             self.scan_statement_for_side_effects(statement_start, statement_end, context);
             i = statement_end + 1;
@@ -622,6 +625,37 @@ impl<'a> Extractor<'a> {
             }
             i = value_start + 1;
         }
+    }
+
+    /// `value $sexf ...` / `invalue` / `picture` — a format catalog entry. A
+    /// program that later applies `$sexf.` depends on whatever defined it.
+    fn extract_format_definition(&mut self, from: usize, to: usize) {
+        let keyword = self.word_at(from).to_ascii_lowercase();
+        if !matches!(keyword.as_str(), "value" | "invalue" | "picture") {
+            return;
+        }
+        let Some(name_index) = self.next_significant(from + 1, to) else {
+            return;
+        };
+
+        // `$sexf` lexes as a `$` punctuation token then a word; a numeric
+        // format is just the word.
+        let (name, span_index) = if self.text_at(name_index) == "$" {
+            match self.next_significant(name_index + 1, to) {
+                Some(word) => (format!("${}", self.text_at(word)), word),
+                None => return,
+            }
+        } else {
+            (self.text_at(name_index).to_string(), name_index)
+        };
+
+        if name.is_empty() || name == "$" {
+            return;
+        }
+        self.facts.push(Fact::DefinesFormat {
+            name: name.to_ascii_uppercase(),
+            at: self.span_of(span_index),
+        });
     }
 
     /// PROC DATASETS names members in statements, not options. Until those are
@@ -1205,9 +1239,14 @@ fn needs_an_input(proc_name: &str) -> bool {
     )
 }
 
+/// Macro language, not project entities. `%length(&x)` is a call to the macro
+/// processor, and recording it as a call to a user macro puts a node named
+/// LENGTH in every graph with fan-in across the whole study — noise that
+/// crowds out the real single-points-of-failure.
 fn is_macro_keyword(text: &str) -> bool {
     matches!(
         text.to_ascii_lowercase().as_str(),
+        // statements
         "%macro"
             | "%mend"
             | "%let"
@@ -1221,9 +1260,52 @@ fn is_macro_keyword(text: &str) -> bool {
             | "%put"
             | "%return"
             | "%to"
+            | "%by"
+            | "%while"
+            | "%until"
             | "%include"
             | "%abort"
             | "%goto"
+            | "%window"
+            | "%display"
+            | "%syscall"
+            | "%sysexec"
+            // functions
+            | "%eval"
+            | "%sysevalf"
+            | "%length"
+            | "%index"
+            | "%scan"
+            | "%qscan"
+            | "%substr"
+            | "%qsubstr"
+            | "%upcase"
+            | "%qupcase"
+            | "%lowcase"
+            | "%qlowcase"
+            | "%cmpres"
+            | "%qcmpres"
+            | "%trim"
+            | "%qtrim"
+            | "%left"
+            | "%verify"
+            | "%datatyp"
+            | "%sysfunc"
+            | "%qsysfunc"
+            | "%sysget"
+            | "%symexist"
+            | "%symglobl"
+            | "%symlocal"
+            | "%sysmexecname"
+            | "%sysprod"
+            | "%str"
+            | "%nrstr"
+            | "%quote"
+            | "%nrquote"
+            | "%bquote"
+            | "%nrbquote"
+            | "%superq"
+            | "%unquote"
     )
 }
 

@@ -1,0 +1,143 @@
+{
+  "_comment": [
+    "STATUS: not executed in SAS. Derived by reading the source (see fixtures/README.md).",
+    "",
+    "Hand-authored expected graph for simple_study — the golden baseline.",
+    "Written by reading the eight programs, never generated from Klew's output:",
+    "a graph generated from the tool under test only freezes that tool's bugs.",
+    "",
+    "This is the fixture that catches a graph which is subtly wrong while nothing",
+    "crashes. Every entity and every edge below was traced by hand.",
+    "",
+    "Programs are named by their path, uppercased. Datasets are LIB.NAME with",
+    "bare names in WORK. Every reference here is Literal — that is the point of",
+    "this project, and resolution_coverage must come out at exactly 1.0.",
+    "",
+    "Known limitation, deliberate: 07 applies $SEXF. / $AGEGR1F. / $TRTF. in a",
+    "format statement, but Klew does not yet model format *usage*, only",
+    "definition. So the three Format entities have an incoming Defines edge from",
+    "00 and nothing else. When usage lands, three Uses edges join this file."
+  ],
+
+  "entities": [
+    { "kind": "Program", "name": "PROGRAMS/00_FORMATS.SAS" },
+    { "kind": "Program", "name": "PROGRAMS/01_SETUP.SAS" },
+    { "kind": "Program", "name": "PROGRAMS/02_SDTM_DM.SAS" },
+    { "kind": "Program", "name": "PROGRAMS/03_SDTM_AE.SAS" },
+    { "kind": "Program", "name": "PROGRAMS/04_ADAM_ADSL.SAS" },
+    { "kind": "Program", "name": "PROGRAMS/05_ADAM_ADAE.SAS" },
+    { "kind": "Program", "name": "PROGRAMS/06_TLF_AE_SUMMARY.SAS" },
+    { "kind": "Program", "name": "PROGRAMS/07_LISTING_DM.SAS" },
+
+    { "kind": "Format", "name": "$SEXF" },
+    { "kind": "Format", "name": "$TRTF" },
+    { "kind": "Format", "name": "$AGEGR1F" },
+
+    { "kind": "MacroVariable", "name": "STUDYID" },
+    { "kind": "MacroVariable", "name": "CUTOFF" },
+
+    { "kind": "Library", "name": "RAW" },
+    { "kind": "Library", "name": "SDTM" },
+    { "kind": "Library", "name": "ADAM" },
+
+    { "kind": "Dataset", "name": "RAW.DEMOG" },
+    { "kind": "Dataset", "name": "RAW.AELOG" },
+    { "kind": "Dataset", "name": "SDTM.DM" },
+    { "kind": "Dataset", "name": "SDTM.AE" },
+    { "kind": "Dataset", "name": "ADAM.ADSL" },
+    { "kind": "Dataset", "name": "ADAM.ADAE" },
+    { "kind": "Dataset", "name": "WORK.AE_SORTED" },
+    { "kind": "Dataset", "name": "WORK.ADAE_TEAE" },
+    { "kind": "Dataset", "name": "WORK.AE_COUNTS" },
+    { "kind": "Dataset", "name": "WORK.DM_LISTING" }
+  ],
+
+  "edges": [
+    { "from": "PROGRAMS/00_FORMATS.SAS", "kind": "Defines", "to": "$SEXF", "resolution": "Literal" },
+    { "from": "PROGRAMS/00_FORMATS.SAS", "kind": "Defines", "to": "$TRTF", "resolution": "Literal" },
+    { "from": "PROGRAMS/00_FORMATS.SAS", "kind": "Defines", "to": "$AGEGR1F", "resolution": "Literal" },
+
+    { "from": "PROGRAMS/01_SETUP.SAS", "kind": "UsesMacroVar", "to": "STUDYID", "resolution": "Literal" },
+    { "from": "PROGRAMS/01_SETUP.SAS", "kind": "UsesMacroVar", "to": "CUTOFF", "resolution": "Literal" },
+    { "from": "PROGRAMS/01_SETUP.SAS", "kind": "AssignsLibref", "to": "RAW", "resolution": "Literal" },
+    { "from": "PROGRAMS/01_SETUP.SAS", "kind": "AssignsLibref", "to": "SDTM", "resolution": "Literal" },
+    { "from": "PROGRAMS/01_SETUP.SAS", "kind": "AssignsLibref", "to": "ADAM", "resolution": "Literal" },
+
+    { "from": "PROGRAMS/02_SDTM_DM.SAS", "kind": "Writes", "to": "SDTM.DM", "resolution": "Literal" },
+    { "from": "PROGRAMS/02_SDTM_DM.SAS", "kind": "Reads", "to": "RAW.DEMOG", "resolution": "Literal" },
+    { "from": "PROGRAMS/02_SDTM_DM.SAS", "kind": "Reads", "to": "SDTM.DM", "resolution": "Literal" },
+
+    { "from": "PROGRAMS/03_SDTM_AE.SAS", "kind": "Writes", "to": "SDTM.AE", "resolution": "Literal" },
+    { "from": "PROGRAMS/03_SDTM_AE.SAS", "kind": "Reads", "to": "RAW.AELOG", "resolution": "Literal" },
+    { "from": "PROGRAMS/03_SDTM_AE.SAS", "kind": "Reads", "to": "SDTM.AE", "resolution": "Literal" },
+
+    { "from": "PROGRAMS/04_ADAM_ADSL.SAS", "kind": "Writes", "to": "ADAM.ADSL", "resolution": "Literal" },
+    { "from": "PROGRAMS/04_ADAM_ADSL.SAS", "kind": "Reads", "to": "SDTM.DM", "resolution": "Literal" },
+    { "from": "PROGRAMS/04_ADAM_ADSL.SAS", "kind": "Reads", "to": "ADAM.ADSL", "resolution": "Literal" },
+
+    { "from": "PROGRAMS/05_ADAM_ADAE.SAS", "kind": "Reads", "to": "SDTM.AE", "resolution": "Literal" },
+    { "from": "PROGRAMS/05_ADAM_ADAE.SAS", "kind": "Writes", "to": "WORK.AE_SORTED", "resolution": "Literal" },
+    { "from": "PROGRAMS/05_ADAM_ADAE.SAS", "kind": "Writes", "to": "ADAM.ADAE", "resolution": "Literal" },
+    { "from": "PROGRAMS/05_ADAM_ADAE.SAS", "kind": "Reads", "to": "WORK.AE_SORTED", "resolution": "Literal" },
+    { "from": "PROGRAMS/05_ADAM_ADAE.SAS", "kind": "Reads", "to": "ADAM.ADSL", "resolution": "Literal" },
+    { "from": "PROGRAMS/05_ADAM_ADAE.SAS", "kind": "Reads", "to": "ADAM.ADAE", "resolution": "Literal" },
+
+    { "from": "PROGRAMS/06_TLF_AE_SUMMARY.SAS", "kind": "Writes", "to": "WORK.ADAE_TEAE", "resolution": "Literal" },
+    { "from": "PROGRAMS/06_TLF_AE_SUMMARY.SAS", "kind": "Reads", "to": "ADAM.ADAE", "resolution": "Literal" },
+    { "from": "PROGRAMS/06_TLF_AE_SUMMARY.SAS", "kind": "Reads", "to": "WORK.ADAE_TEAE", "resolution": "Literal" },
+    { "from": "PROGRAMS/06_TLF_AE_SUMMARY.SAS", "kind": "Writes", "to": "WORK.AE_COUNTS", "resolution": "Literal" },
+    { "from": "PROGRAMS/06_TLF_AE_SUMMARY.SAS", "kind": "Reads", "to": "WORK.AE_COUNTS", "resolution": "Literal" },
+
+    { "from": "PROGRAMS/07_LISTING_DM.SAS", "kind": "Writes", "to": "WORK.DM_LISTING", "resolution": "Literal" },
+    { "from": "PROGRAMS/07_LISTING_DM.SAS", "kind": "Reads", "to": "ADAM.ADSL", "resolution": "Literal" },
+    { "from": "PROGRAMS/07_LISTING_DM.SAS", "kind": "Reads", "to": "WORK.DM_LISTING", "resolution": "Literal" }
+  ],
+
+  "properties": {
+    "resolution_coverage": 1.0,
+    "cycles": [],
+    "acyclic": true,
+    "lineage_backward_from": {
+      "_comment": [
+        "Everything that feeds ADAM.ADAE. Programs 06 and 07 are deliberately",
+        "absent: they read from this chain, they do not contribute to it.",
+        "Confusing the two directions is how a lineage explorer ends up telling",
+        "a reviewer that a listing program produces the dataset it prints."
+      ],
+      "dataset": "ADAM.ADAE",
+      "expect": [
+        "PROGRAMS/05_ADAM_ADAE.SAS",
+        "WORK.AE_SORTED",
+        "ADAM.ADSL",
+        "SDTM.AE",
+        "PROGRAMS/03_SDTM_AE.SAS",
+        "RAW.AELOG",
+        "PROGRAMS/04_ADAM_ADSL.SAS",
+        "SDTM.DM",
+        "PROGRAMS/02_SDTM_DM.SAS",
+        "RAW.DEMOG"
+      ]
+    },
+    "lineage_forward_from": {
+      "_comment": [
+        "The raw -> SDTM -> ADaM -> output chain the Phase 4 gate names, walked",
+        "downstream from SDTM.DM. SDTM.AE and the RAW datasets are absent:",
+        "they are upstream or on a parallel branch."
+      ],
+      "dataset": "SDTM.DM",
+      "expect": [
+        "PROGRAMS/02_SDTM_DM.SAS",
+        "PROGRAMS/04_ADAM_ADSL.SAS",
+        "PROGRAMS/05_ADAM_ADAE.SAS",
+        "PROGRAMS/06_TLF_AE_SUMMARY.SAS",
+        "PROGRAMS/07_LISTING_DM.SAS",
+        "ADAM.ADSL",
+        "ADAM.ADAE",
+        "WORK.AE_SORTED",
+        "WORK.DM_LISTING",
+        "WORK.ADAE_TEAE",
+        "WORK.AE_COUNTS"
+      ]
+    }
+  }
+}

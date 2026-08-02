@@ -1,0 +1,72 @@
+{
+  "_comment": [
+    "STATUS: not executed in SAS. Derived by reading the source (see fixtures/README.md).",
+    "",
+    "Hand-authored expected graph for clean_study, written by reading the eight",
+    "files. Never generated from Klew's output.",
+    "",
+    "KNOWN LIMITATION, and the most important thing this file records. Klew",
+    "analyses each file independently, so a macro body is bound to its call",
+    "site's arguments only within one file. %population_flags is defined in",
+    "macros/mac_population_flags.sas and called from programs/03, so:",
+    "",
+    "  - the write it performs is attributed to the macro FILE, with an unbound",
+    "    PartiallyResolved name, not to program 03 with the name ADAM.ADSL;",
+    "  - ADAM.ADSL therefore appears only as a read (proc sort in 03), never as",
+    "    a write. The lineage chain SDTM.DM -> ADAM.ADSL -> ADAM.ADAE is broken",
+    "    at exactly the place a reviewer would look.",
+    "",
+    "This is a real hole for any study with a macro library, which is all of",
+    "them. Closing it means following %include to build a program's effective",
+    "scope before extraction, which is a deliberate decision rather than a",
+    "detail, and is recorded here so nobody mistakes the current output for the",
+    "intended one."
+  ],
+
+  "entities": [
+    { "kind": "Program", "name": "CONFIG/STUDY_SETUP.SAS" },
+    { "kind": "Program", "name": "MACROS/MAC_POPULATION_FLAGS.SAS" },
+    { "kind": "Program", "name": "MACROS/MAC_STANDARD_OUTPUT.SAS" },
+    { "kind": "Program", "name": "PROGRAMS/01_SDTM_DM.SAS" },
+    { "kind": "Program", "name": "PROGRAMS/02_SDTM_AE.SAS" },
+    { "kind": "Program", "name": "PROGRAMS/03_ADAM_ADSL.SAS" },
+    { "kind": "Program", "name": "PROGRAMS/04_ADAM_ADAE.SAS" },
+    { "kind": "Program", "name": "PROGRAMS/05_TFL_AE_SUMMARY.SAS" },
+
+    { "kind": "Macro", "name": "POPULATION_FLAGS" },
+    { "kind": "Macro", "name": "STANDARD_OUTPUT" },
+    { "kind": "Macro", "name": "AE_BODY" },
+
+    { "kind": "MacroVariable", "name": "STUDYID" },
+    { "kind": "MacroVariable", "name": "CUTOFF" },
+    { "kind": "MacroVariable", "name": "STUDY_ROOT" },
+    { "kind": "MacroVariable", "name": "INDS" },
+    { "kind": "MacroVariable", "name": "OUTDS" },
+    { "kind": "MacroVariable", "name": "TRTVAR" },
+    { "kind": "MacroVariable", "name": "REPORT" },
+    { "kind": "MacroVariable", "name": "FILE" },
+    { "kind": "MacroVariable", "name": "N_SAFETY" },
+
+    { "kind": "Library", "name": "RAW" },
+    { "kind": "Library", "name": "SDTM" },
+    { "kind": "Library", "name": "ADAM" },
+    { "kind": "Library", "name": "TFL" },
+
+    { "kind": "Dataset", "name": "RAW.DEMOG" },
+    { "kind": "Dataset", "name": "RAW.AELOG" },
+    { "kind": "Dataset", "name": "SDTM.DM" },
+    { "kind": "Dataset", "name": "SDTM.AE" },
+    { "kind": "Dataset", "name": "ADAM.ADSL" },
+    { "kind": "Dataset", "name": "ADAM.ADAE" },
+    { "kind": "Dataset", "name": "WORK.ADSL_PRE" },
+    { "kind": "Dataset", "name": "WORK.TEAE" },
+    { "kind": "Dataset", "name": "WORK.AE_COUNTS" },
+    { "kind": "Dataset", "name": "WORK.AE_SUBJECTS" },
+    { "kind": "Dataset", "name": "WORK.AE_TABLE" }
+  ],
+
+  "properties": {
+    "acyclic": true,
+    "cycles": []
+  }
+}
