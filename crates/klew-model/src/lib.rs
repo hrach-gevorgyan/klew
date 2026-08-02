@@ -1,0 +1,22 @@
+//! Type definitions only — no logic. This is the vocabulary every other Klew
+//! crate speaks and the shape of `audit.json`. See `docs/DATA-MODEL.md`.
+
+mod diagnostic;
+mod edge;
+mod entity;
+mod finding;
+mod ids;
+mod metrics;
+mod resolution;
+mod result;
+mod span;
+
+pub use diagnostic::{DiagnosticKind, ParseDiagnostic};
+pub use edge::{Edge, EdgeKind, StepContext, StepKind};
+pub use entity::{Entity, EntityKind};
+pub use finding::{Evidence, Finding, FindingCategory, Severity};
+pub use ids::{EntityId, FileId, FindingId, RuleId};
+pub use metrics::{EntityMetrics, ProjectMetrics, RiskComponent, RiskScore};
+pub use resolution::{Resolution, UnresolvableReason};
+pub use result::{AuditResult, ConfigSnapshot, FileEntry, ProjectMeta, SCHEMA_VERSION};
+pub use span::SourceSpan;

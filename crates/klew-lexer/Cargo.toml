@@ -1,0 +1,11 @@
+[package]
+name = "klew-lexer"
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+license.workspace = true
+repository.workspace = true
+description = "Byte-level tokenization of SAS sources. No semantics."
+
+[dependencies]
+klew-model = { workspace = true }

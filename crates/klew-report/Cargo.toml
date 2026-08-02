@@ -1,0 +1,12 @@
+[package]
+name = "klew-report"
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+license.workspace = true
+repository.workspace = true
+description = "Serializes an AuditResult to audit.json and a self-contained audit.html."
+
+[dependencies]
+klew-model = { workspace = true }
+klew-findings = { workspace = true }

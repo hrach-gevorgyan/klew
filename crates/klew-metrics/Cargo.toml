@@ -1,0 +1,12 @@
+[package]
+name = "klew-metrics"
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+license.workspace = true
+repository.workspace = true
+description = "Complexity, duplication and staleness metrics. Pure functions."
+
+[dependencies]
+klew-model = { workspace = true }
+klew-graph = { workspace = true }

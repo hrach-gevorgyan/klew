@@ -1,0 +1,427 @@
+//! Every model type round-trips through JSON (Phase 0 gate).
+//!
+//! Each case asserts equality after `to_string` → `from_str`, so a field that
+//! fails to serialize or deserialize fails the test rather than silently
+//! dropping from `audit.json`.
+
+use std::collections::BTreeMap;
+
+use klew_model::*;
+
+fn roundtrip<T>(value: T)
+where
+    T: serde::Serialize + serde::de::DeserializeOwned + PartialEq + std::fmt::Debug,
+{
+    let json = serde_json::to_string(&value).expect("serialize");
+    let back: T = serde_json::from_str(&json).expect("deserialize");
+    assert_eq!(value, back, "round-trip mismatch via {json}");
+}
+
+fn span() -> SourceSpan {
+    SourceSpan {
+        file: FileId(3),
+        line_start: 40,
+        line_end: 42,
+        col_start: 1,
+        col_end: 17,
+    }
+}
+
+fn risk() -> RiskScore {
+    RiskScore {
+        total: 62.5,
+        components: vec![RiskComponent {
+            name: "complexity".to_string(),
+            raw_value: 18.0,
+            normalized: 0.75,
+            weight: 0.25,
+            contribution: 18.75,
+        }],
+    }
+}
+
+fn entity_metrics() -> EntityMetrics {
+    EntityMetrics {
+        loc: 240,
+        effective_loc: 180,
+        comment_lines: 40,
+        comment_ratio: 0.25,
+        cyclomatic_complexity: 18,
+        max_nesting_depth: 4,
+        macro_param_count: Some(3),
+        hardcoded_literals: 7,
+        fan_in: 12,
+        fan_out: 5,
+        unresolvable_ref_count: 2,
+        last_modified: Some(1_700_000_000),
+        risk: risk(),
+    }
+}
+
+#[test]
+fn ids_roundtrip() {
+    roundtrip(FileId(0));
+    roundtrip(EntityId(4_294_967_295));
+    roundtrip(FindingId(7));
+    roundtrip(RuleId::new("DUP001"));
+}
+
+#[test]
+fn rule_id_serializes_as_its_string() {
+    let json = serde_json::to_string(&RuleId::new("TRACE001")).expect("serialize");
+    assert_eq!(json, r#""TRACE001""#);
+}
+
+#[test]
+fn source_span_roundtrips() {
+    roundtrip(span());
+}
+
+#[test]
+fn every_resolution_variant_roundtrips() {
+    roundtrip(Resolution::Literal);
+    roundtrip(Resolution::ResolvedMacroVar {
+        source: span(),
+        resolved_from: "%let studyid = ABC101".to_string(),
+    });
+    roundtrip(Resolution::PartiallyResolved {
+        known_part: "_ADSL".to_string(),
+        raw_text: "&prefix._adsl".to_string(),
+    });
+    roundtrip(Resolution::Unresolvable {
+        raw_text: "&dsn".to_string(),
+        reason: UnresolvableReason::CallSymput,
+    });
+}
+
+#[test]
+fn every_unresolvable_reason_roundtrips() {
+    for reason in [
+        UnresolvableReason::RuntimeMacroVariable,
+        UnresolvableReason::CallSymput,
+        UnresolvableReason::SysfuncComputed,
+        UnresolvableReason::ConditionalAssignment,
+        UnresolvableReason::UnknownMacroVariable,
+        UnresolvableReason::Other,
+    ] {
+        roundtrip(reason);
+    }
+}
+
+#[test]
+fn every_entity_kind_roundtrips() {
+    for kind in [
+        EntityKind::Program,
+        EntityKind::Macro,
+        EntityKind::RFunction,
+        EntityKind::Dataset,
+        EntityKind::Library,
+        EntityKind::MacroVariable,
+        EntityKind::Format,
+        EntityKind::ExternalFile,
+    ] {
+        roundtrip(kind);
+    }
+}
+
+#[test]
+fn entity_roundtrips_with_and_without_optionals() {
+    let with = Entity {
+        id: EntityId(1),
+        kind: EntityKind::Macro,
+        name: "MAKE_ADSL".to_string(),
+        raw_name: "make_adsl".to_string(),
+        resolution: Resolution::Literal,
+        defined_at: Some(span()),
+        is_external: false,
+        metrics: Some(entity_metrics()),
+    };
+    roundtrip(with);
+
+    // Datasets are referenced, not declared — `defined_at` and `metrics` are None.
+    roundtrip(Entity {
+        id: EntityId(2),
+        kind: EntityKind::Dataset,
+        name: "WORK.ADSL".to_string(),
+        raw_name: "adsl".to_string(),
+        resolution: Resolution::Literal,
+        defined_at: None,
+        is_external: false,
+        metrics: None,
+    });
+}
+
+#[test]
+fn every_edge_kind_roundtrips() {
+    for kind in [
+        EdgeKind::Calls,
+        EdgeKind::Includes,
+        EdgeKind::Reads,
+        EdgeKind::Writes,
+        EdgeKind::Defines,
+        EdgeKind::UsesMacroVar,
+        EdgeKind::AssignsLibref,
+    ] {
+        roundtrip(kind);
+    }
+}
+
+#[test]
+fn every_step_kind_roundtrips() {
+    roundtrip(StepKind::DataStep);
+    roundtrip(StepKind::Proc("SORT".to_string()));
+    roundtrip(StepKind::MacroBody);
+}
+
+#[test]
+fn edge_roundtrips_with_and_without_context() {
+    let edge = Edge {
+        from: EntityId(1),
+        to: EntityId(2),
+        kind: EdgeKind::Reads,
+        at: span(),
+        resolution: Resolution::PartiallyResolved {
+            known_part: "_ADSL".to_string(),
+            raw_text: "&prefix._adsl".to_string(),
+        },
+        context: Some(StepContext {
+            step_kind: StepKind::Proc("SORT".to_string()),
+            step_span: span(),
+        }),
+    };
+    roundtrip(edge.clone());
+    roundtrip(Edge {
+        context: None,
+        ..edge
+    });
+}
+
+#[test]
+fn metrics_roundtrip() {
+    roundtrip(entity_metrics());
+    roundtrip(risk());
+    roundtrip(project_metrics());
+}
+
+#[test]
+fn entity_metrics_roundtrip_without_optionals() {
+    roundtrip(EntityMetrics {
+        macro_param_count: None,
+        last_modified: None,
+        ..entity_metrics()
+    });
+}
+
+#[test]
+fn every_severity_and_category_roundtrips() {
+    for severity in [
+        Severity::Info,
+        Severity::Low,
+        Severity::Medium,
+        Severity::High,
+        Severity::Critical,
+    ] {
+        roundtrip(severity);
+    }
+    for category in [
+        FindingCategory::Maintainability,
+        FindingCategory::Risk,
+        FindingCategory::Efficiency,
+        FindingCategory::Traceability,
+        FindingCategory::Documentation,
+    ] {
+        roundtrip(category);
+    }
+}
+
+#[test]
+fn severity_orders_least_to_most_severe() {
+    assert!(Severity::Info < Severity::Low);
+    assert!(Severity::Low < Severity::Medium);
+    assert!(Severity::Medium < Severity::High);
+    assert!(Severity::High < Severity::Critical);
+}
+
+#[test]
+fn every_evidence_variant_roundtrips() {
+    roundtrip(Evidence::DeadMacro {
+        name: "MAKE_ADSL".to_string(),
+        defined_at: span(),
+    });
+    roundtrip(Evidence::Duplication {
+        clone_group: 4,
+        token_count: 180,
+        occurrences: 3,
+    });
+    roundtrip(Evidence::SinglePointOfFailure {
+        dependents: vec![EntityId(2), EntityId(3)],
+        fan_in: 2,
+    });
+    roundtrip(Evidence::UnresolvableReference {
+        raw_text: "&dsn".to_string(),
+        reason: UnresolvableReason::RuntimeMacroVariable,
+    });
+    roundtrip(Evidence::CircularDependency {
+        cycle: vec![EntityId(1), EntityId(2), EntityId(1)],
+    });
+    roundtrip(Evidence::ComplexityHotspot {
+        complexity: 31,
+        comment_ratio: 0.02,
+    });
+    roundtrip(Evidence::RedundantSort {
+        dataset: EntityId(9),
+        first: span(),
+        second: span(),
+    });
+}
+
+#[test]
+fn finding_roundtrips_with_and_without_optionals() {
+    let finding = finding();
+    roundtrip(finding.clone());
+    roundtrip(Finding {
+        estimated_cost_hours: None,
+        snippet: None,
+        ..finding
+    });
+}
+
+#[test]
+fn every_diagnostic_kind_roundtrips() {
+    for kind in [
+        DiagnosticKind::UnexpectedToken,
+        DiagnosticKind::UnterminatedString,
+        DiagnosticKind::UnterminatedComment,
+        DiagnosticKind::MissingStepTerminator,
+        DiagnosticKind::EncodingFallback,
+        DiagnosticKind::UnreadableFile,
+        DiagnosticKind::RecursionLimitReached,
+        DiagnosticKind::UnknownConstruct,
+    ] {
+        roundtrip(kind);
+    }
+}
+
+#[test]
+fn diagnostic_roundtrips_with_and_without_span() {
+    roundtrip(ParseDiagnostic {
+        file: FileId(3),
+        span: Some(span()),
+        kind: DiagnosticKind::MissingStepTerminator,
+        message: "data step closed implicitly by the next data statement".to_string(),
+    });
+    roundtrip(ParseDiagnostic {
+        file: FileId(3),
+        span: None,
+        kind: DiagnosticKind::EncodingFallback,
+        message: "not valid UTF-8; decoded as Latin-1".to_string(),
+    });
+}
+
+#[test]
+fn audit_result_roundtrips() {
+    roundtrip(audit_result());
+}
+
+#[test]
+fn schema_version_is_0_1_0() {
+    assert_eq!(SCHEMA_VERSION, "0.1.0");
+    assert_eq!(audit_result().schema_version, "0.1.0");
+}
+
+#[test]
+fn severity_and_category_are_string_keys_in_json() {
+    let json = serde_json::to_value(project_metrics()).expect("serialize");
+    assert_eq!(json["findings_by_severity"]["High"], 2);
+    assert_eq!(json["findings_by_category"]["Traceability"], 2);
+}
+
+fn finding() -> Finding {
+    Finding {
+        id: FindingId(1),
+        rule: RuleId::new("TRACE001"),
+        severity: Severity::High,
+        category: FindingCategory::Traceability,
+        title: "Dataset reference cannot be resolved".to_string(),
+        detail: "The input dataset at line 40 is named by &dsn, set at runtime.".to_string(),
+        locations: vec![span()],
+        entities: vec![EntityId(1)],
+        evidence: Evidence::UnresolvableReference {
+            raw_text: "&dsn".to_string(),
+            reason: UnresolvableReason::CallSymput,
+        },
+        estimated_cost_hours: Some(1.5),
+        snippet: Some("set &dsn;".to_string()),
+    }
+}
+
+fn project_metrics() -> ProjectMetrics {
+    ProjectMetrics {
+        total_loc: 12_400,
+        program_count: 42,
+        macro_count: 11,
+        dataset_count: 96,
+        findings_by_severity: BTreeMap::from([(Severity::High, 2), (Severity::Info, 5)]),
+        findings_by_category: BTreeMap::from([
+            (FindingCategory::Traceability, 2),
+            (FindingCategory::Documentation, 5),
+        ]),
+        avg_complexity: 7.25,
+        duplication_ratio: 0.125,
+        resolution_coverage: 0.875,
+        total_estimated_cost_hours: Some(12.5),
+    }
+}
+
+fn audit_result() -> AuditResult {
+    AuditResult {
+        schema_version: SCHEMA_VERSION.to_string(),
+        klew_version: "0.1.0".to_string(),
+        generated_at: 1_700_000_000,
+        project: ProjectMeta {
+            root: "study".to_string(),
+            name: "study".to_string(),
+            file_count: 42,
+            scanned_at: 1_700_000_000,
+        },
+        files: vec![FileEntry {
+            id: FileId(3),
+            path: "adam/adsl.sas".to_string(),
+        }],
+        entities: vec![Entity {
+            id: EntityId(1),
+            kind: EntityKind::Program,
+            name: "ADSL".to_string(),
+            raw_name: "adsl.sas".to_string(),
+            resolution: Resolution::Literal,
+            defined_at: Some(span()),
+            is_external: false,
+            metrics: Some(entity_metrics()),
+        }],
+        edges: vec![Edge {
+            from: EntityId(1),
+            to: EntityId(2),
+            kind: EdgeKind::Writes,
+            at: span(),
+            resolution: Resolution::Literal,
+            context: Some(StepContext {
+                step_kind: StepKind::DataStep,
+                step_span: span(),
+            }),
+        }],
+        findings: vec![finding()],
+        metrics: project_metrics(),
+        diagnostics: vec![ParseDiagnostic {
+            file: FileId(3),
+            span: Some(span()),
+            kind: DiagnosticKind::UnknownConstruct,
+            message: "PROC UNKNOWN: name recorded, nothing extracted".to_string(),
+        }],
+        config: ConfigSnapshot {
+            risk_weights: BTreeMap::from([("complexity".to_string(), 0.25)]),
+            thresholds: BTreeMap::from([("duplication_min_tokens".to_string(), 80.0)]),
+            disabled_rules: vec!["DUP002".to_string()],
+            no_snippets: false,
+        },
+    }
+}

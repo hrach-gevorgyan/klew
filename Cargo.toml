@@ -1,0 +1,33 @@
+[workspace]
+resolver = "2"
+members = [
+    "crates/klew-model",
+    "crates/klew-lexer",
+    "crates/klew-sas",
+    "crates/klew-r",
+    "crates/klew-graph",
+    "crates/klew-metrics",
+    "crates/klew-findings",
+    "crates/klew-report",
+    "crates/klew-cli",
+]
+
+[workspace.package]
+version = "0.1.0"
+edition = "2021"
+rust-version = "1.75"
+license-file = "LICENSE"
+repository = "https://github.com/klew-analysis/klew"
+
+[workspace.dependencies]
+klew-model = { path = "crates/klew-model" }
+klew-lexer = { path = "crates/klew-lexer" }
+klew-sas = { path = "crates/klew-sas" }
+klew-r = { path = "crates/klew-r" }
+klew-graph = { path = "crates/klew-graph" }
+klew-metrics = { path = "crates/klew-metrics" }
+klew-findings = { path = "crates/klew-findings" }
+klew-report = { path = "crates/klew-report" }
+
+serde = { version = "1", features = ["derive"] }
+thiserror = "2"

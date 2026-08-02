@@ -1,0 +1,22 @@
+[package]
+name = "klew-cli"
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+license.workspace = true
+repository.workspace = true
+description = "The klew binary."
+
+[dependencies]
+klew-model = { workspace = true }
+klew-lexer = { workspace = true }
+klew-sas = { workspace = true }
+klew-r = { workspace = true }
+klew-graph = { workspace = true }
+klew-metrics = { workspace = true }
+klew-findings = { workspace = true }
+klew-report = { workspace = true }
+
+[[bin]]
+name = "klew"
+path = "src/main.rs"

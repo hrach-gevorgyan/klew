@@ -1,0 +1,195 @@
+# TESTING
+
+Klew runs on codebases you will never see, in environments where you cannot collect crash reports or telemetry. The test suite is the only safety net. Treat it accordingly.
+
+---
+
+## The failure mode that matters most
+
+**Silent omission.** A crash is visible and reportable. A lineage graph missing three dataset references *looks authoritative and is wrong* — and someone may make a regulatory statement based on it.
+
+Every parser test must check not only "did it extract the right things" but "did it extract *everything*, or emit a diagnostic for what it missed."
+
+Design principle: **it is always better to emit a diagnostic than to quietly skip.**
+
+---
+
+## Test layers
+
+### 1. Unit tests — pure functions
+`[SAFE]` — metrics math, normalization, resolution logic, cost formulas.
+
+Hand-compute expected values. If cyclomatic complexity of a fixture is 7, assert 7, and write the count out in a comment so a reviewer can verify.
+
+### 2. Snapshot tests — `insta`
+The primary regression net for parser facts and findings.
+
+```
+tests/snapshots/
+├── lexer__tokens_nested_macro.snap
+├── sas__facts_proc_sql.snap
+├── findings__dup001_clone_group.snap
+```
+
+Any change to extraction or finding text shows up as a snapshot diff. Review every diff deliberately — accepting snapshot changes without reading them defeats the purpose entirely.
+
+### 3. Property tests — `proptest`
+
+**The critical property:** lexer output reconstructs input byte-for-byte.
+
+```rust
+proptest! {
+    #[test]
+    fn lexer_roundtrip(input in ".*") {
+        let tokens = lex(&input);
+        let reconstructed: String = tokens.iter()
+            .map(|t| &input[t.span.byte_range()])
+            .collect();
+        prop_assert_eq!(input, reconstructed);
+    }
+}
+```
+
+If this holds, every span downstream is trustworthy. If it doesn't, nothing is.
+
+Other properties:
+- Normalization is idempotent: `norm(norm(x)) == norm(x)`
+- Graph construction is deterministic: same input, byte-identical `audit.json`
+- Every finding's spans point inside a real file at real line numbers
+
+### 4. Fuzzing — `cargo-fuzz`
+**Non-negotiable.** The parser will meet binary files, truncated files, 50MB single-line files, and invalid UTF-8 on customer machines.
+
+```
+fuzz/fuzz_targets/
+├── fuzz_lexer.rs
+├── fuzz_parser.rs
+```
+
+Requirement: no panic, no hang, no unbounded memory on any input. Run before every release. Add any crash found as a permanent regression fixture.
+
+### 5. Golden graph tests
+Hand-authored expected `audit.json` per fixture project.
+
+```
+fixtures/projects/simple_study/
+├── programs/
+└── expected/
+    ├── graph.json         # hand-written
+    └── findings.json      # hand-written
+```
+
+These are laborious to write and are the highest-value tests in the suite. They are the only thing that catches "the graph is subtly wrong but nothing crashed."
+
+Write them by hand, from reading the SAS. Never generate them from Klew's own output — that just freezes in whatever bugs exist.
+
+### 6. Real-project smoke test
+Run against a genuine sanitized study before each release. Manually review every finding. Track the false-positive rate as a number over time; if it climbs, tune before shipping.
+
+---
+
+## Coverage expectations
+
+| Crate | Target | Why |
+|---|---|---|
+| `klew-model` | serde round-trip on every type | It's the contract |
+| `klew-lexer` | ~95% | Highest risk of silent breakage |
+| `klew-sas` | ~90% | Complex, error-prone |
+| `klew-graph` | ~90% | Correctness is invisible if wrong |
+| `klew-metrics` | ~95% | Pure functions, easy to test |
+| `klew-findings` | 100% of rules | Every rule needs positive + near-miss |
+| `klew-report` | ~70% | Rendering, verified manually |
+| `klew-cli` | ~50% | Thin orchestration |
+
+Coverage percentage is a weak signal on its own. A rule with 100% line coverage and no near-miss test is untested in the way that matters.
+
+---
+
+## Required fixture categories
+
+Every one of these must exist before Phase 1's gate:
+
+**Lexer edge cases**
+- Nested `/* /* */ */` comments
+- `* comment ;` statement-style comments
+- Unbalanced quote in a comment
+- Datalines containing semicolons and quotes
+- Macro var inside double quotes vs. single quotes
+- `&&double.&resolution`
+- Latin-1 encoded file
+- File with no trailing newline
+- Empty file
+- Binary file with `.sas` extension
+- Very long single line
+
+**Parser edge cases**
+- Data step with no `run;` followed by another data step
+- Macro containing multiple data/proc steps
+- Nested macro definitions
+- `%include` chain three levels deep
+- `%include` pointing outside the project
+- Unknown PROC
+- PROC SQL with nested subqueries and joins
+- `data _null_;`
+- Multiple output datasets with options: `data a(drop=x) b(keep=y);`
+- `merge` with `by` and `in=` options
+
+**Resolution cases**
+- `%let` resolving cleanly
+- `%let` inside `%if` (unresolvable)
+- `call symput` (unresolvable)
+- Undefined macro variable
+- Partially resolvable: `&prefix._adsl`
+
+**Findings cases**
+- One fixture per rule that triggers it
+- One near-miss per rule that must *not* trigger it
+
+**Whole projects**
+- `simple_study` — 5 programs, clean, fully resolvable, golden graph
+- `messy_study` — 15 programs, macros, includes, some unresolvable, duplication
+- `broken_study` — deliberately malformed files; must produce a partial report without crashing
+
+---
+
+## CI
+
+Run on every push:
+```
+cargo build --workspace
+cargo clippy -- -D warnings
+cargo test --workspace
+cargo fmt --check
+cargo tree | grep -E "reqwest|hyper|ureq" && exit 1   # constraint C1 enforcement
+```
+
+Run before release:
+```
+cargo fuzz run fuzz_lexer -- -max_total_time=600
+cargo fuzz run fuzz_parser -- -max_total_time=600
+```
+
+The `cargo tree` check is worth automating — a transitive networking dependency could slip in silently and violate the constraint that makes Klew deployable at all.
+
+---
+
+## What not to test
+
+- Exact HTML output — verify manually; snapshotting a UI bundle produces noise
+- Third-party crate behaviour
+- Performance in unit tests — use separate benchmarks
+
+---
+
+## Sanitization rules for fixtures
+
+Fixtures are committed to a public repository. Before anything goes in:
+
+- No real study identifiers, protocol numbers, or compound names
+- No client or company names
+- No real subject data, even fabricated-looking values from a real file
+- No real file paths from a work environment
+- No comments containing names, emails, or internal system references
+- Rewrite, don't just find-and-replace — structure alone can identify a study
+
+When in doubt, write the fixture from scratch rather than sanitizing a real one. It is slower and it is the only fully safe option.
