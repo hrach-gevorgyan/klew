@@ -3,7 +3,11 @@ use std::collections::BTreeMap;
 use serde::{Deserialize, Serialize};
 
 use crate::{
-    diagnostic::ParseDiagnostic, edge::Edge, entity::Entity, finding::Finding, ids::FileId,
+    diagnostic::ParseDiagnostic,
+    edge::Edge,
+    entity::Entity,
+    finding::{Finding, Severity},
+    ids::FileId,
     metrics::ProjectMetrics,
 };
 
@@ -56,10 +60,15 @@ pub struct ProjectMeta {
 pub struct ConfigSnapshot {
     /// Risk-score component weights by component name.
     pub risk_weights: BTreeMap<String, f32>,
-    /// Rule and metric thresholds by name.
+    /// Effective thresholds, keyed `RULE.key` (`"DUP001.min_tokens"`) or
+    /// `cost.key`. Flat because a new threshold must not be a schema change.
     pub thresholds: BTreeMap<String, f32>,
     /// Rule IDs disabled for this run.
     pub disabled_rules: Vec<String>,
+    /// Rule IDs whose severity the user overrode, and to what.
+    pub severity_overrides: BTreeMap<String, Severity>,
+    /// Entity names each rule was told to ignore, by rule ID.
+    pub rule_ignores: BTreeMap<String, Vec<String>>,
     /// True when `--no-snippets` was in effect.
     pub no_snippets: bool,
 }

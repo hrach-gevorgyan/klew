@@ -420,7 +420,9 @@ fn audit_result() -> AuditResult {
         config: ConfigSnapshot {
             risk_weights: BTreeMap::from([("complexity".to_string(), 0.25)]),
             thresholds: BTreeMap::from([("duplication_min_tokens".to_string(), 80.0)]),
-            disabled_rules: vec!["DUP002".to_string()],
+            disabled_rules: vec!["HARD002".to_string()],
+            severity_overrides: BTreeMap::from([("DUP001".to_string(), Severity::High)]),
+            rule_ignores: BTreeMap::from([("RISK001".to_string(), vec!["ADAM.ADSL".to_string()])]),
             no_snippets: false,
         },
     }

@@ -17,6 +17,10 @@ klew-metrics = { workspace = true }
 klew-findings = { workspace = true }
 klew-report = { workspace = true }
 
+serde = { workspace = true }
+thiserror = { workspace = true }
+toml = { version = "0.9", default-features = false, features = ["parse", "serde"] }
+
 [[bin]]
 name = "klew"
 path = "src/main.rs"

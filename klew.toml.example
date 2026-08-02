@@ -1,0 +1,75 @@
+# klew.toml — optional. Place it in the project root; without it Klew uses
+# exactly the values below.
+#
+# Every value here IS the default, so this file is a no-op as written. Copy it,
+# uncomment what you want to change, and delete the rest.
+#
+# Whatever a run actually used is embedded in audit.json under `config`, so a
+# report explains its own scores six months later.
+
+# Risk-score component weights. These are Klew's published starting point, not
+# a validated model — see DECISIONS.md D009. They are shown broken down in
+# every report precisely so you can argue with them.
+#
+# An unrecognised component name is an error, not a silent no-op: a typo here
+# would change every score with no signal.
+[risk.weights]
+complexity        = 0.25
+fan_in            = 0.20
+unresolvable_refs = 0.20
+documentation     = 0.15
+duplication       = 0.10
+staleness         = 0.10
+
+# Rules to skip entirely. Setting this REPLACES the default list rather than
+# adding to it, so listing your own rules re-enables HARD002.
+#
+# HARD002 (hardcoded threshold in derivation logic) ships disabled: it has a
+# high false-positive rate on legitimate clinical code.
+[rules]
+disabled = ["HARD002"]
+
+# Per-rule settings. Numeric keys are thresholds; `severity_override` and
+# `ignore_entities` are recognised on any rule.
+#
+#   severity_override = "info" | "low" | "medium" | "high" | "critical"
+#   ignore_entities   = ["ADAM.ADSL", ...]   entity names the rule must skip
+
+# Duplicated code block: minimum normalized token run to count as a clone.
+# Clinical SAS has heavy boilerplate headers — raise this if the rule is noisy.
+[rules.DUP001]
+min_tokens = 50
+
+# Single point of failure: fan-in above which an entity is flagged. ADSL
+# legitimately has very high fan-in in every study; add it to ignore_entities
+# rather than raising the threshold for everything.
+[rules.RISK001]
+fan_in_threshold = 10
+
+# Complexity hotspot: high complexity AND thin comments together.
+[rules.RISK002]
+complexity_threshold    = 20
+comment_ratio_threshold = 0.05
+
+# Excessive macro parameters.
+[rules.MAINT001]
+max_params = 10
+
+# Deep nesting.
+[rules.MAINT002]
+max_nesting_depth = 5
+
+# Missing program header: how many leading lines are searched for a comment.
+[rules.DOC001]
+header_lines = 20
+
+# Low comment ratio, only on programs above a minimum size.
+[rules.DOC003]
+comment_ratio_threshold = 0.05
+min_loc                 = 50
+
+# Cost estimation. Estimates err low on purpose — an inflated number gets the
+# whole tool dismissed.
+[rules.cost]
+hourly_rate        = 75
+maintenance_factor = 0.05

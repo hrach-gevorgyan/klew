@@ -1,0 +1,4 @@
+//! Logic for the `klew` binary. The binary itself is a thin wrapper so that
+//! everything here is testable without running it.
+
+pub mod config;
