@@ -1187,6 +1187,59 @@ real, and the near-miss test holds them so.
 
 ---
 
+## D032 — Unbounded risk inputs scale logarithmically, not to a hard cap
+**Status:** accepted
+**Date:** 2026-08-03
+
+**Context:** Every risk component normalized linearly and clamped at its
+threshold. On `abc001_study` that produced:
+
+```
+13_adam_adlb.sas   complexity 179, 586 lines, fan-in 26   risk 66.5
+12_adam_advs.sas   complexity  26, 210 lines, fan-in 14   risk 65.7
+```
+
+Both complexities clamp to 1.0, both fan-ins clamp to 1.0, and the single file
+in the study that is genuinely in a different category came out eight tenths of
+a point above an ordinary ADaM program. The ranking carried no information
+exactly where a reader most needed it.
+
+The earlier reasoning — "a program twice as complex as the threshold is not
+twice as risky, both are past what a person can hold in their head" — is true
+about *comprehension* and wrong about *ranking*. Something has to be at the
+top of the list, and it should be the right thing.
+
+**Decision:** Two curves, chosen by what the input measures.
+
+`ratio` stays linear-and-clamped for inputs that are a **bar to clear**:
+comment ratio, duplication share, staleness. Twice the required comments is
+not twice as good.
+
+`unbounded_ratio` is logarithmic and saturates at ten times the threshold, for
+inputs with **no natural ceiling**: complexity, fan-in, unresolvable
+references. Logarithmic because the step from 20 to 40 is real and the step
+from 160 to 180 is not.
+
+**Consequences:** ADLB now scores 45.3 against 25.2 for the next program —
+1.79×, a twenty-point gap. It reads as a different category, which was R27's
+acceptance test.
+
+Absolute scores fall across the board, because reaching a threshold is no
+longer the top of the scale. That is the point, and the score was always a
+ranking device rather than a percentage of anything. Two tests state the new
+meaning directly: 100 requires the saturation point, and sitting exactly at
+every threshold must leave room above it.
+
+Applying the log curve to `comment_ratio` would have been a real regression —
+a program with 20% comments would carry half the documentation penalty instead
+of none. That near miss has its own test.
+
+Chosen by measurement, not preference: linear, soft saturation `v/(v+t)`, and
+log at 10× and 20× were each run over the fixture. Soft saturation gave a
+1.3× gap, log at 20× flattened the mid-range, log at 10× gave 1.79×.
+
+---
+
 ## Template for new entries
 
 ```

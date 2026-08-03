@@ -66,13 +66,13 @@ pub fn score(inputs: &RiskInputs, weights: &RiskWeights, thresholds: &RiskThresh
         (
             "complexity",
             inputs.complexity as f32,
-            ratio(inputs.complexity as f32, thresholds.complexity),
+            unbounded_ratio(inputs.complexity as f32, thresholds.complexity),
             true,
         ),
         (
             "fan_in",
             inputs.fan_in as f32,
-            ratio(inputs.fan_in as f32, thresholds.fan_in),
+            unbounded_ratio(inputs.fan_in as f32, thresholds.fan_in),
             true,
         ),
         (
@@ -91,7 +91,7 @@ pub fn score(inputs: &RiskInputs, weights: &RiskWeights, thresholds: &RiskThresh
         (
             "unresolvable_refs",
             inputs.unresolvable_refs as f32,
-            ratio(
+            unbounded_ratio(
                 inputs.unresolvable_refs as f32,
                 thresholds.unresolvable_refs,
             ),
@@ -149,14 +149,42 @@ pub fn score(inputs: &RiskInputs, weights: &RiskWeights, thresholds: &RiskThresh
     }
 }
 
-/// Linear up to the threshold, flat above it. A program twice as complex as
-/// the threshold is not twice as risky as one at it — both are past the point
-/// where the number stops discriminating.
+/// Linear up to the threshold, flat above it.
+///
+/// For inputs that are a *bar to clear* rather than a quantity where more is
+/// worse: comment ratio, duplication share, staleness. Twice the required
+/// comments is not twice as good, and a file untouched for four years is not
+/// twice the problem of one untouched for two.
 fn ratio(value: f32, threshold: f32) -> f32 {
     if threshold <= 0.0 {
         return 0.0;
     }
     (value / threshold).clamp(0.0, 1.0)
+}
+
+/// The point, as a multiple of the threshold, at which a runaway value counts
+/// as fully risky. Ten times a threshold set at the 90th percentile is far
+/// outside anything a well-run study contains.
+const SATURATION: f32 = 10.0;
+
+/// Logarithmic, saturating at [`SATURATION`] times the threshold.
+///
+/// For inputs with no natural ceiling: complexity, fan-in, unresolvable
+/// references. A hard clamp at the threshold made these useless exactly where
+/// they mattered — a 586-line program at complexity 179 and an ordinary ADaM
+/// program at 26 both normalized to 1.0 and scored within a point of each
+/// other, so the ranking said nothing about the one file in the study that was
+/// genuinely in a different category (D032).
+///
+/// Logarithmic rather than linear because the difference between 20 and 40 is
+/// a real step in how hard something is to read, and the difference between
+/// 160 and 180 is not.
+fn unbounded_ratio(value: f32, threshold: f32) -> f32 {
+    if threshold <= 0.0 {
+        return 0.0;
+    }
+    let scaled = (1.0 + value / threshold).ln() / (1.0 + SATURATION).ln();
+    scaled.clamp(0.0, 1.0)
 }
 
 #[cfg(test)]
@@ -192,13 +220,16 @@ mod tests {
     }
 
     #[test]
-    fn everything_at_or_past_threshold_scores_one_hundred() {
+    fn everything_at_its_saturation_point_scores_one_hundred() {
+        // The unbounded components now saturate at SATURATION times their
+        // threshold rather than at the threshold itself; the bounded ones are
+        // unchanged. A hundred still means "as bad as this scale goes".
         let inputs = RiskInputs {
-            complexity: 40,
-            fan_in: 20,
+            complexity: 200,
+            fan_in: 100,
             comment_ratio: 0.0,
             duplicated_ratio: 1.0,
-            unresolvable_refs: 10,
+            unresolvable_refs: 50,
             age_days: Some(1000.0),
         };
         let score = score(&inputs, &weights(), &RiskThresholds::default());
@@ -206,9 +237,86 @@ mod tests {
     }
 
     #[test]
+    fn reaching_a_threshold_is_no_longer_the_top_of_the_scale() {
+        // What changed, stated directly: a program exactly at every threshold
+        // used to score 100 and leave nowhere for the outliers to go.
+        let inputs = RiskInputs {
+            complexity: 20,
+            fan_in: 10,
+            comment_ratio: 0.0,
+            duplicated_ratio: 1.0,
+            unresolvable_refs: 5,
+            age_days: Some(1000.0),
+        };
+        let score = score(&inputs, &weights(), &RiskThresholds::default());
+        assert!(
+            score.total < 90.0,
+            "room must remain above the threshold: {}",
+            score.total
+        );
+    }
+
+    #[test]
+    fn an_extreme_value_outranks_one_merely_past_the_threshold() {
+        // R27, and the reason the curve changed. A 586-line program with
+        // complexity 179 and a normal ADaM program at 26 both used to
+        // normalize to 1.0 and score within a point of each other, so the
+        // ranking carried no information exactly where it mattered most.
+        let ordinary = RiskInputs {
+            complexity: 26,
+            fan_in: 14,
+            comment_ratio: 0.10,
+            duplicated_ratio: 0.0,
+            unresolvable_refs: 0,
+            age_days: Some(0.0),
+        };
+        let extreme = RiskInputs {
+            complexity: 179,
+            fan_in: 26,
+            ..ordinary
+        };
+
+        let a = score(&ordinary, &weights(), &RiskThresholds::default()).total;
+        let b = score(&extreme, &weights(), &RiskThresholds::default()).total;
+
+        assert!(
+            b > a * 1.4,
+            "the outlier must be visibly apart, not two points up: {a} vs {b}"
+        );
+    }
+
+    #[test]
+    fn meeting_the_comment_bar_still_scores_no_documentation_risk() {
+        // The near miss. Comment ratio is a bar to clear, not a quantity where
+        // more is worse — putting it on the same compressing curve would give
+        // a well-documented program half the documentation penalty.
+        let inputs = RiskInputs {
+            complexity: 0,
+            fan_in: 0,
+            comment_ratio: 0.20,
+            duplicated_ratio: 0.0,
+            unresolvable_refs: 0,
+            age_days: Some(0.0),
+        };
+        let score = score(&inputs, &weights(), &RiskThresholds::default());
+        let documentation = score
+            .components
+            .iter()
+            .find(|c| c.name == "documentation")
+            .expect("always reported");
+
+        assert_eq!(
+            documentation.normalized, 0.0,
+            "well past the 5% bar is zero risk, not partial"
+        );
+    }
+
+    #[test]
     fn a_component_is_weight_times_normalized_times_one_hundred() {
-        // complexity 10 of 20 = 0.5 normalized, weight 0.25 -> 12.5
-        // everything else zero risk.
+        // The identity D009 rests on, asserted as an identity rather than
+        // against a hardcoded normalized value — that number is a property of
+        // whichever curve the component uses, and this test is about the
+        // arithmetic on top of it.
         let inputs = RiskInputs {
             complexity: 10,
             fan_in: 0,
@@ -226,10 +334,18 @@ mod tests {
             .expect("component present");
 
         assert_eq!(complexity.raw_value, 10.0);
-        assert_eq!(complexity.normalized, 0.5);
         assert_eq!(complexity.weight, 0.25);
-        assert!((complexity.contribution - 12.5).abs() < 0.001);
-        assert!((score.total - 12.5).abs() < 0.01);
+        assert!(
+            complexity.normalized > 0.0 && complexity.normalized < 1.0,
+            "half the threshold is partial risk: {}",
+            complexity.normalized
+        );
+        assert!(
+            (complexity.contribution - complexity.weight * complexity.normalized * 100.0).abs()
+                < 0.001
+        );
+        // Everything else is zero risk here, so the total is this component.
+        assert!((score.total - complexity.contribution).abs() < 0.01);
     }
 
     #[test]
