@@ -17,6 +17,12 @@ impl Rule for MissingHeader {
     fn id(&self) -> RuleId {
         RuleId::new("DOC001")
     }
+    fn aggregation(&self) -> crate::rule::Aggregation {
+        crate::rule::Aggregation::PerRule
+    }
+    fn thing(&self) -> &'static str {
+        "programs with no header comment"
+    }
     fn category(&self) -> FindingCategory {
         FindingCategory::Documentation
     }
@@ -52,6 +58,7 @@ impl Rule for MissingHeader {
                         },
                     )
                     .title(format!("{} does not say what it is for", program.path))
+                    .labelled(program.path.to_string())
                     .detail(format!(
                         "There is no comment in the first {searched} lines. Anyone opening this \
                          file — including you in a year — has to read the whole thing to work \
@@ -76,6 +83,12 @@ pub struct UndocumentedMacro;
 impl Rule for UndocumentedMacro {
     fn id(&self) -> RuleId {
         RuleId::new("DOC002")
+    }
+    fn aggregation(&self) -> crate::rule::Aggregation {
+        crate::rule::Aggregation::PerFile
+    }
+    fn thing(&self) -> &'static str {
+        "undocumented macros"
     }
     fn category(&self) -> FindingCategory {
         FindingCategory::Documentation
@@ -131,6 +144,7 @@ impl Rule for UndocumentedMacro {
                         Evidence::UndocumentedMacro { name: name.clone() },
                     )
                     .title(format!("%{name} has no comment explaining it"))
+                    .labelled(format!("%{name}"))
                     .detail(format!(
                         "Defined at line {} of {} and {lines} lines long, with nothing saying \
                          what it does or what to pass it. Every caller has to read the body \
@@ -165,6 +179,12 @@ pub struct LowCommentRatio;
 impl Rule for LowCommentRatio {
     fn id(&self) -> RuleId {
         RuleId::new("DOC003")
+    }
+    fn aggregation(&self) -> crate::rule::Aggregation {
+        crate::rule::Aggregation::PerRule
+    }
+    fn thing(&self) -> &'static str {
+        "long programs with almost no comments"
     }
     fn category(&self) -> FindingCategory {
         FindingCategory::Documentation
@@ -202,6 +222,7 @@ impl Rule for LowCommentRatio {
                         "{} lines of code in {}, almost none of it explained",
                         metrics.loc, program.path
                     ))
+                    .labelled(program.path.to_string())
                     .detail(format!(
                         "{:.0}% of the lines are comments. Length on its own is fine and \
                          comments on their own prove nothing, but a long file that never says \

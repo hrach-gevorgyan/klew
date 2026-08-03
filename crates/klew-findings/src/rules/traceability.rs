@@ -25,6 +25,12 @@ impl Rule for UnresolvableReference {
     fn id(&self) -> RuleId {
         RuleId::new("TRACE001")
     }
+    fn aggregation(&self) -> crate::rule::Aggregation {
+        crate::rule::Aggregation::PerFile
+    }
+    fn thing(&self) -> &'static str {
+        "dataset names Klew could not follow"
+    }
     fn category(&self) -> FindingCategory {
         FindingCategory::Traceability
     }
@@ -64,6 +70,7 @@ impl Rule for UnresolvableReference {
                 .title(format!(
                     "Klew could not work out the dataset name `{raw_text}`"
                 ))
+                .labelled(raw_text.clone())
                 .detail(format!(
                     "Line {} of {file} {direction} `{raw_text}`. {} That is normal SAS and \
                      almost certainly fine — it just means the diagram cannot show what this \
@@ -254,6 +261,12 @@ impl Rule for ExternalInput {
     fn id(&self) -> RuleId {
         RuleId::new("TRACE004")
     }
+    fn aggregation(&self) -> crate::rule::Aggregation {
+        crate::rule::Aggregation::PerRule
+    }
+    fn thing(&self) -> &'static str {
+        "starting inputs to this study"
+    }
     fn category(&self) -> FindingCategory {
         FindingCategory::Traceability
     }
@@ -298,12 +311,14 @@ impl Rule for ExternalInput {
                         "{} is a starting input to this study",
                         dataset.name
                     ))
-                    .detail(format!(
-                        "Some program here reads {}, but nothing here creates it. So it arrives \
-                         from somewhere else — raw data, a transfer, another study area, or a \
-                         library set up before this code runs.",
-                        dataset.name
-                    ))
+                    .labelled(dataset.name.clone())
+                    // Deliberately not naming the dataset: this text heads a
+                    // card that may stand for one input or fourteen, and the
+                    // rows below it carry the names.
+                    .detail(
+                        "Read by this study and created somewhere else — raw data, a transfer, \
+                         another study area, or a library set up before this code runs.",
+                    )
                     .remedy(
                         "Nothing to fix if that is expected. If you thought this study built \
                          this dataset, then the program that builds it is missing from the \

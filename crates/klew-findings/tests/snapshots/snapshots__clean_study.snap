@@ -2,12 +2,8 @@
 source: crates/klew-findings/tests/snapshots.rs
 expression: "render(\"clean_study\")"
 ---
-2 findings
+1 findings
 
-[Limitation/Info] TRACE004 RAW.DEMOG is a starting input to this study @ 13:8
-  Some program here reads RAW.DEMOG, but nothing here creates it. So it arrives from somewhere else — raw data, a transfer, another study area, or a library set up before this code runs.
-  do: Nothing to fix if that is expected. If you thought this study built this dataset, then the program that builds it is missing from the folder you scanned.
-
-[Limitation/Info] TRACE004 RAW.AELOG is a starting input to this study @ 14:8
-  Some program here reads RAW.AELOG, but nothing here creates it. So it arrives from somewhere else — raw data, a transfer, another study area, or a library set up before this code runs.
+[Limitation/Info] TRACE004 2 starting inputs to this study @ 13:8
+  Read by this study and created somewhere else — raw data, a transfer, another study area, or a library set up before this code runs.
   do: Nothing to fix if that is expected. If you thought this study built this dataset, then the program that builds it is missing from the folder you scanned.

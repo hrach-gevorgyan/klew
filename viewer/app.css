@@ -83,7 +83,14 @@ nav.tabs {
   padding: 0 2rem;
   border-bottom: 1px solid var(--hairline);
   background: var(--surface);
+  /* Scroll rather than wrap. Eight tabs in a narrow window wrapped into
+   * multi-line labels that were unreadable and pushed the content off the
+   * fold; a horizontal scroll keeps them legible at any width. */
+  flex-wrap: nowrap;
+  overflow-x: auto;
+  scrollbar-width: thin;
 }
+nav.tabs button { white-space: nowrap; flex: 0 0 auto; }
 nav.tabs button {
   appearance: none;
   border: 0;
@@ -284,6 +291,24 @@ button.mini {
 }
 button.mini:hover { color: var(--ink); border-color: var(--verified); }
 button.mini:focus-visible { outline: 2px solid var(--verified); outline-offset: 1px; }
+
+/* The occurrences an aggregated card stands for. */
+.instances {
+  border-top: 1px solid var(--hairline);
+  margin-top: 0.6rem;
+  padding-top: 0.4rem;
+  max-height: 22rem;
+  overflow-y: auto;
+}
+.instance {
+  display: flex;
+  gap: 0.9rem;
+  align-items: baseline;
+  padding: 0.15rem 0;
+  font-size: 0.84rem;
+}
+.instance .where { flex: 0 0 auto; min-width: 15rem; }
+.instance span:last-child { font-family: var(--mono); font-size: 0.8rem; word-break: break-all; }
 
 details { margin: 0.5rem 0 1rem; }
 summary { cursor: pointer; color: var(--muted); font-size: 0.85rem; padding: 0.3rem 0; }

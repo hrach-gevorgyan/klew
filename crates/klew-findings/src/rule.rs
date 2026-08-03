@@ -15,9 +15,45 @@ use klew_model::{
 
 use crate::context::AnalysisContext;
 
+/// How a rule's findings collapse into cards.
+///
+/// The question is what a reader treats as one decision. Ten hardcoded paths
+/// in one setup file is one afternoon's work and one card; nine programs
+/// missing a header is one convention to agree and one card; two circular
+/// dependencies are two separate problems and two cards.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum Aggregation {
+    /// Each finding stands alone. For rules where every occurrence is its own
+    /// decision — a dependency cycle, a driver ordering fault, a duplicated
+    /// block that already spans its own occurrences.
+    None,
+    /// One card per file. For findings *inside* a file, where the file is what
+    /// someone opens to fix them.
+    PerFile,
+    /// One card for the rule. For findings *about* whole files, where the
+    /// occurrences are the files themselves and listing them separately says
+    /// the same sentence once per program.
+    PerRule,
+}
+
 pub trait Rule: Send + Sync {
     fn id(&self) -> RuleId;
     fn category(&self) -> FindingCategory;
+    /// How this rule's findings collapse. See [`Aggregation`].
+    fn aggregation(&self) -> Aggregation {
+        Aggregation::None
+    }
+    /// The **plural** noun phrase an aggregated card counts: "hardcoded
+    /// paths", "macros nothing calls". Only read when `aggregation()` is not
+    /// `None`, and only for a card standing for more than one occurrence.
+    ///
+    /// Plural rather than singular because these are noun phrases, and adding
+    /// an `s` to one gives "dataset read repeatedlys". English inflects the
+    /// head noun, not the end of the phrase, and no rule of thumb finds the
+    /// head reliably — so the rule states it.
+    fn thing(&self) -> &'static str {
+        ""
+    }
     /// Used unless `klew.toml` overrides it.
     fn default_severity(&self) -> Severity;
     /// Rules the catalog says ship disabled return false.
@@ -42,6 +78,9 @@ pub struct Draft {
     pub title: String,
     pub detail: String,
     pub remedy: Option<String>,
+    /// Short label distinguishing this occurrence when the rule aggregates —
+    /// the path, the macro name, the program. Ignored otherwise.
+    pub instance_label: Option<String>,
     pub locations: Vec<SourceSpan>,
     pub entities: Vec<klew_model::EntityId>,
     pub evidence: Evidence,
@@ -53,6 +92,7 @@ pub struct DraftBuilder {
     title: String,
     detail: String,
     remedy: Option<String>,
+    instance_label: Option<String>,
     locations: Vec<SourceSpan>,
     entities: Vec<klew_model::EntityId>,
     evidence: Evidence,
@@ -67,6 +107,7 @@ impl DraftBuilder {
             title: String::new(),
             detail: String::new(),
             remedy: None,
+            instance_label: None,
             locations: vec![span],
             entities: Vec::new(),
             evidence,
@@ -88,6 +129,12 @@ impl DraftBuilder {
     /// restatement of the problem.
     pub fn remedy(mut self, remedy: impl Into<String>) -> Self {
         self.remedy = Some(remedy.into());
+        self
+    }
+
+    /// The short label this occurrence carries inside an aggregated card.
+    pub fn labelled(mut self, label: impl Into<String>) -> Self {
+        self.instance_label = Some(label.into());
         self
     }
 
@@ -116,6 +163,7 @@ impl DraftBuilder {
             title: self.title,
             detail: self.detail,
             remedy: self.remedy,
+            instance_label: self.instance_label,
             locations: self.locations,
             entities: self.entities,
             evidence: self.evidence,
@@ -148,6 +196,7 @@ pub(crate) fn finalize(
         detail: draft.detail,
         remedy: draft.remedy,
         locations: draft.locations,
+        instances: Vec::new(),
         entities: draft.entities,
         evidence: draft.evidence,
         snippet: None,

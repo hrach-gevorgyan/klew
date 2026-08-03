@@ -232,6 +232,12 @@ impl Rule for UnreachableProgram {
     fn id(&self) -> RuleId {
         RuleId::new("DEAD004")
     }
+    fn aggregation(&self) -> crate::rule::Aggregation {
+        crate::rule::Aggregation::PerRule
+    }
+    fn thing(&self) -> &'static str {
+        "programs nothing runs"
+    }
     fn category(&self) -> FindingCategory {
         FindingCategory::Maintainability
     }
@@ -285,6 +291,7 @@ impl Rule for UnreachableProgram {
                         },
                     )
                     .title(format!("Nothing runs {}", program.path))
+                    .labelled(program.path.to_string())
                     .detail(format!(
                         "{} is not reached from {}, directly or through anything it \
                          includes. So it is not part of the run this study performs. That is \

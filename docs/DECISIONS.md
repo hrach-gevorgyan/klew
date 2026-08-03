@@ -669,6 +669,64 @@ for a third instance.
 
 ---
 
+## D022 — Findings aggregate into cards; the aggregation scope is a property of the rule
+**Status:** accepted
+**Date:** 2026-08-03
+
+**Context:** `KLEW-REBUILD-SPEC.md` R1: ten hardcoded paths in one setup file
+produced ten cards that differed only in a path nobody read twice. The reader's
+unit is the decision, not the occurrence.
+
+R2 asked for de-duplication on `key` as well. There was nothing to de-duplicate
+— 59 findings, 59 distinct keys — and the pair the spec pointed at was two
+genuine hardcoded paths in two different files, both of which have to be fixed.
+Merging them would have hidden one. R2 is therefore closed as not-a-defect, and
+the risk it was reaching for is covered by a test instead: aggregation must not
+produce two cards sharing a key, because a merged card takes the first
+occurrence's title and a collision would silently drop one from the baseline
+and from `--compare`.
+
+**Decision:** `Aggregation` is declared per rule, and the registry does the
+merging so no rule can get the shape subtly different.
+
+- `PerFile` — findings *inside* a file, where the file is what someone opens
+  to fix them. HARD001, DEAD001, DEAD003, EFF001–003, DOC002, MAINT001,
+  TRACE001.
+- `PerRule` — findings *about* whole files, where the occurrences are the
+  files and separate cards say one sentence once per program. DOC001, DOC003,
+  MAINT002, DEAD002, DEAD004, TRACE004.
+- `None` — every occurrence is its own decision: RISK003 (a cycle), RISK006
+  (an ordering fault), RISK001, DUP001 (already spans its occurrences),
+  TRACE002, TRACE003.
+
+`Rule::thing()` returns the **plural** noun phrase. The first cut derived it by
+appending `s` to a singular and produced "3 dataset read repeatedlys" and "7
+dataset created but never useds" — English inflects the head noun, not the end
+of the phrase, and nothing finds the head reliably. The rule states it.
+
+A card standing for one occurrence keeps that occurrence's own title, which is
+more specific than any count.
+
+**Consequences:** On `abc001_study`, 62 problems become 29 cards and 37
+limitations become 7. On `messy_study`, 41 become 20.
+
+Aggregation forced a text change that was overdue. A merged card's detail
+cannot name one occurrence — "2 starting inputs to this study" followed by
+"Some program here reads RAW.DEMOG" is worse than either alone. The detail for
+every aggregating rule is now about the kind of problem, and the specifics live
+in the instance rows, which is also most of what R15 asked for.
+
+Below the spec's target of fifteen cards it is not: 29 on a 31-file study is
+roughly one card per program. Whether that is too many is a calibration
+question (R22) and not an aggregation one — the remaining counts are DEAD001
+across seven macro files and EFF002 across six programs, which are genuinely
+seven and six separate files to open.
+
+Snippets are dropped from aggregated cards. One snippet out of seven would be
+arbitrary, and the rows carry every line to go to.
+
+---
+
 ## Template for new entries
 
 ```

@@ -83,6 +83,20 @@ pub struct Acceptance {
     pub date: String,
 }
 
+/// One occurrence inside an aggregated finding.
+///
+/// Ten hardcoded paths in one setup file is one thing to fix, not ten. The
+/// occurrences still have to be listed — a reader has to be able to go to each
+/// line — but as rows inside a card rather than as ten cards that differ only
+/// in a path nobody reads twice.
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
+pub struct FindingInstance {
+    pub at: SourceSpan,
+    /// What distinguishes this occurrence: the path, the macro name, the
+    /// dataset. Empty where the line number is the whole story.
+    pub label: String,
+}
+
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
 pub struct Finding {
     pub id: FindingId,
@@ -112,6 +126,10 @@ pub struct Finding {
     #[serde(default)]
     pub remedy: Option<String>,
     pub locations: Vec<SourceSpan>,
+    /// The occurrences this finding aggregates. Empty when the finding is a
+    /// single occurrence and `locations` says everything.
+    #[serde(default)]
+    pub instances: Vec<FindingInstance>,
     pub entities: Vec<EntityId>,
     pub evidence: Evidence,
     /// Omitted under `--no-snippets`; the spans remain.

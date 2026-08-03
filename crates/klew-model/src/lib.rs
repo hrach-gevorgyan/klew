@@ -15,7 +15,8 @@ pub use diagnostic::{DiagnosticKind, ParseDiagnostic};
 pub use edge::{Edge, EdgeKind, StepContext, StepKind};
 pub use entity::{Entity, EntityKind, OutputKind};
 pub use finding::{
-    Acceptance, Evidence, Finding, FindingCategory, FindingKind, FindingStatus, Severity,
+    Acceptance, Evidence, Finding, FindingCategory, FindingInstance, FindingKind, FindingStatus,
+    Severity,
 };
 pub use ids::{EntityId, FileId, FindingId, RuleId};
 pub use metrics::{EntityMetrics, ProjectMetrics, RiskComponent, RiskScore};

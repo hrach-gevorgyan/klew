@@ -40,15 +40,20 @@ pub fn evaluate(context: &AnalysisContext) -> Vec<Finding> {
             .copied()
             .unwrap_or_else(|| rule.default_severity());
 
-        for draft in rule.evaluate(context) {
+        let drafts = aggregate(rule.as_ref(), rule.evaluate(context), context);
+
+        for draft in drafts {
             findings.push(finalize(
-                draft,
+                draft.draft,
                 FindingId(next_id),
                 id.clone(),
                 rule.category(),
                 severity,
                 rule.kind(),
             ));
+            if let Some(last) = findings.last_mut() {
+                last.instances = draft.instances;
+            }
             next_id += 1;
         }
     }
@@ -70,6 +75,112 @@ pub fn evaluate(context: &AnalysisContext) -> Vec<Finding> {
     }
 
     findings
+}
+
+/// A draft with the occurrences it stands for.
+struct Aggregated {
+    draft: crate::rule::Draft,
+    instances: Vec<klew_model::FindingInstance>,
+}
+
+/// Collapses a rule's drafts into cards, per its [`Aggregation`].
+///
+/// Done here rather than in each rule so the shape is consistent and a rule
+/// author cannot get it subtly different. The merged card keeps the first
+/// occurrence's detail and remedy — for every aggregating rule these are the
+/// same template with the same values, because what varies between occurrences
+/// is exactly what the instance label carries.
+fn aggregate(
+    rule: &dyn Rule,
+    drafts: Vec<crate::rule::Draft>,
+    context: &AnalysisContext,
+) -> Vec<Aggregated> {
+    use crate::rule::Aggregation;
+
+    let scope = rule.aggregation();
+    if scope == Aggregation::None || drafts.len() < 2 {
+        return drafts
+            .into_iter()
+            .map(|draft| Aggregated {
+                draft,
+                instances: Vec::new(),
+            })
+            .collect();
+    }
+
+    // Group key, and the order groups come out in. `BTreeMap` rather than a
+    // hash: this decides the order of the report (D021).
+    let mut groups: std::collections::BTreeMap<String, Vec<crate::rule::Draft>> =
+        std::collections::BTreeMap::new();
+
+    for draft in drafts {
+        let key = match scope {
+            Aggregation::PerFile => draft
+                .locations
+                .first()
+                .map(|span| context.file_path(span.file).to_string())
+                .unwrap_or_default(),
+            _ => String::new(),
+        };
+        groups.entry(key).or_default().push(draft);
+    }
+
+    groups
+        .into_iter()
+        .map(|(key, members)| merge(rule, key, members, context, scope))
+        .collect()
+}
+
+fn merge(
+    rule: &dyn Rule,
+    key: String,
+    mut members: Vec<crate::rule::Draft>,
+    context: &AnalysisContext,
+    scope: crate::rule::Aggregation,
+) -> Aggregated {
+    use crate::rule::Aggregation;
+
+    // Source order within a card, so the rows read down the file.
+    members.sort_by_key(|d| {
+        d.locations
+            .first()
+            .map(|s| (s.file.0, s.line_start, s.col_start))
+            .unwrap_or_default()
+    });
+
+    let count = members.len();
+    let thing = rule.thing();
+
+    let instances: Vec<klew_model::FindingInstance> = members
+        .iter()
+        .filter_map(|d| {
+            d.locations.first().map(|at| klew_model::FindingInstance {
+                at: *at,
+                label: d.instance_label.clone().unwrap_or_else(|| {
+                    // No label given: the file and line are the whole story.
+                    format!("{}:{}", context.file_path(at.file), at.line_start)
+                }),
+            })
+        })
+        .collect();
+
+    let mut first = members.swap_remove(0);
+
+    // A card standing for one occurrence keeps that occurrence's own title,
+    // which is more specific than any count could be.
+    if count > 1 {
+        first.title = match scope {
+            Aggregation::PerFile => format!("{count} {thing} in {key}"),
+            _ => format!("{count} {thing}"),
+        };
+    }
+
+    first.locations = instances.iter().map(|i| i.at).collect();
+
+    Aggregated {
+        draft: first,
+        instances,
+    }
 }
 
 /// A rule that ships disabled is on only if the user's config mentions it —

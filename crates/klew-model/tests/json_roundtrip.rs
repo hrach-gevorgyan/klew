@@ -378,6 +378,10 @@ fn finding() -> Finding {
         detail: "The input dataset at line 40 is named by &dsn, set at runtime.".to_string(),
         remedy: Some("Nothing to fix; a run log is the only proof available.".to_string()),
         locations: vec![span()],
+        instances: vec![klew_model::FindingInstance {
+            at: span(),
+            label: "&dsn".to_string(),
+        }],
         entities: vec![EntityId(1)],
         evidence: Evidence::UnresolvableReference {
             raw_text: "&dsn".to_string(),

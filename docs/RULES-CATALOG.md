@@ -16,6 +16,14 @@ words a clinical programmer would use. A rule whose author cannot say what to
 do about it has not yet established that it is worth reporting — that is the
 test to apply before adding one, not a field to fill in afterwards.
 
+**Findings aggregate into cards** (D022). Each rule declares an `Aggregation`:
+`PerFile` for findings inside a file, `PerRule` for findings about whole files,
+`None` where every occurrence is its own decision. The registry does the
+merging, so the shape is the same for every rule. A rule that aggregates also
+supplies `thing()` — the **plural** noun phrase a card counts ("hardcoded
+paths", "macros nothing calls") — and its `detail` must describe the kind of
+problem rather than one occurrence, because the card may stand for fourteen.
+
 ---
 
 ## Traceability

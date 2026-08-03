@@ -180,17 +180,33 @@
       );
     }
 
-    if (f.snippet) {
-      card.appendChild(el("pre", { text: f.snippet }));
-    }
-
-    if (f.locations && f.locations.length > 1) {
-      card.appendChild(
-        el("p", {
-          class: "where",
-          text: "Also at: " + f.locations.slice(1).map(where).join(", "),
-        })
-      );
+    /* An aggregated card lists its occurrences as rows. The snippet is
+     * dropped for these: one snippet of seven would be arbitrary, and the
+     * rows already give every line to go to. */
+    var instances = f.instances || [];
+    if (instances.length > 1) {
+      var rows = el("div", { class: "instances" });
+      instances.forEach(function (i) {
+        rows.appendChild(
+          el("div", { class: "instance" }, [
+            el("span", { class: "where", text: where(i.at) }),
+            el("span", { text: i.label || "" }),
+          ])
+        );
+      });
+      card.appendChild(rows);
+    } else {
+      if (f.snippet) {
+        card.appendChild(el("pre", { text: f.snippet }));
+      }
+      if (f.locations && f.locations.length > 1) {
+        card.appendChild(
+          el("p", {
+            class: "where",
+            text: "Also at: " + f.locations.slice(1).map(where).join(", "),
+          })
+        );
+      }
     }
 
     if (accepted && f.acceptance) {

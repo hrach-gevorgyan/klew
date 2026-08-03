@@ -233,3 +233,64 @@ fn every_shipped_rule_has_a_distinct_id_and_a_category() {
         "the registry and RULES-CATALOG.md must list exactly the same rules"
     );
 }
+
+#[test]
+fn aggregation_does_not_collapse_two_findings_into_one_key() {
+    // R2 in the rebuild spec asked for de-duplication on `key`. There was
+    // nothing to de-duplicate — 59 findings, 59 distinct keys — and the pair
+    // it pointed at was two real hardcoded paths in two different files, which
+    // must both be fixed and must not be merged.
+    //
+    // What aggregation *could* break is the opposite: a merged card takes the
+    // first occurrence's title, so two cards of one rule in one file with the
+    // same title would collide and one would silently disappear from the
+    // baseline and from `--compare`.
+    for name in PROJECTS {
+        let project = load(name);
+        let found = findings(&project);
+
+        let mut keys: Vec<String> = found
+            .iter()
+            .map(|f| {
+                let path = f
+                    .locations
+                    .first()
+                    .and_then(|s| project.paths.get(s.file.0 as usize))
+                    .cloned()
+                    .unwrap_or_default();
+                klew_model::Finding::key(f.rule.as_str(), &path, &f.title)
+            })
+            .collect();
+
+        let before = keys.len();
+        keys.sort();
+        keys.dedup();
+        assert_eq!(
+            before,
+            keys.len(),
+            "{name}: two findings share a key, so one would vanish from the baseline"
+        );
+    }
+}
+
+#[test]
+fn an_aggregated_card_accounts_for_every_occurrence() {
+    // A card that says "7 hardcoded paths" and carries five rows has lost two,
+    // which is the silent-omission failure in a new place.
+    for name in PROJECTS {
+        let project = load(name);
+        for finding in findings(&project) {
+            if finding.instances.is_empty() {
+                continue;
+            }
+            assert_eq!(
+                finding.instances.len(),
+                finding.locations.len(),
+                "{name}: {} has {} instances but {} locations",
+                finding.rule.as_str(),
+                finding.instances.len(),
+                finding.locations.len()
+            );
+        }
+    }
+}

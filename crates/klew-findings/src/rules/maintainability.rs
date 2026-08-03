@@ -95,6 +95,12 @@ impl Rule for DeadMacro {
     fn id(&self) -> RuleId {
         RuleId::new("DEAD001")
     }
+    fn aggregation(&self) -> crate::rule::Aggregation {
+        crate::rule::Aggregation::PerFile
+    }
+    fn thing(&self) -> &'static str {
+        "macros nothing calls"
+    }
     fn category(&self) -> FindingCategory {
         FindingCategory::Maintainability
     }
@@ -141,20 +147,18 @@ impl Rule for DeadMacro {
                         },
                     )
                     .title(format!("Nothing here calls %{}", entity.name))
-                    .detail(format!(
-                        "%{} is defined in {} but no program in this folder calls it. Either \
-                         it is left over from a previous version of the study, or it is called \
-                         from somewhere Klew cannot see — a job outside this folder, or through \
-                         a macro variable like %&name.",
-                        entity.name,
-                        context.file_path(span.file),
-                    ))
-                    .remedy(format!(
-                        "Search the wider study area for `%{}` before deleting it. If nothing \
-                         turns up, delete it — an unused macro that still compiles is one more \
-                         thing a reviewer has to read and rule out.",
-                        entity.name
-                    ))
+                    .labelled(format!("%{}", entity.name))
+                    .detail(
+                        "Defined here, and no program in this folder calls it. Either left over \
+                         from a previous version of the study, or called from somewhere Klew \
+                         cannot see — a job outside this folder, or through a macro variable \
+                         like %&name.",
+                    )
+                    .remedy(
+                        "Search the wider study area for each name before deleting it. If \
+                         nothing turns up, delete it — an unused macro that still compiles is \
+                         one more thing a reviewer has to read and rule out.",
+                    )
                     .about(entity.id)
                     .build(),
                 )
@@ -174,6 +178,12 @@ pub struct OrphanedOutput;
 impl Rule for OrphanedOutput {
     fn id(&self) -> RuleId {
         RuleId::new("DEAD002")
+    }
+    fn aggregation(&self) -> crate::rule::Aggregation {
+        crate::rule::Aggregation::PerRule
+    }
+    fn thing(&self) -> &'static str {
+        "datasets created but nothing uses"
     }
     fn category(&self) -> FindingCategory {
         FindingCategory::Maintainability
@@ -226,6 +236,7 @@ impl Rule for OrphanedOutput {
                         "{} is created but nothing here uses it",
                         dataset.name
                     ))
+                    .labelled(dataset.name.clone())
                     .detail(format!(
                         "{} is written at line {} of {} and no other program in this folder \
                          reads it. Normally that means it is a final deliverable, a QC or debug \
@@ -254,6 +265,12 @@ pub struct UnusedMacroVariable;
 impl Rule for UnusedMacroVariable {
     fn id(&self) -> RuleId {
         RuleId::new("DEAD003")
+    }
+    fn aggregation(&self) -> crate::rule::Aggregation {
+        crate::rule::Aggregation::PerFile
+    }
+    fn thing(&self) -> &'static str {
+        "macro variables set and never used"
     }
     fn category(&self) -> FindingCategory {
         FindingCategory::Maintainability
@@ -289,6 +306,7 @@ impl Rule for UnusedMacroVariable {
             .map(|(name, at)| {
                 DraftBuilder::at(at, Evidence::UnusedMacroVariable { name: name.clone() })
                     .title(format!("&{name} is set but never used"))
+                    .labelled(format!("&{name}"))
                     .detail(format!(
                         "Line {} of {} does a %let for &{name}, and nothing in this folder ever \
                          reads it back. Often a leftover from an earlier version; occasionally \
@@ -313,6 +331,12 @@ impl Rule for HardcodedPath {
     fn id(&self) -> RuleId {
         RuleId::new("HARD001")
     }
+    fn aggregation(&self) -> crate::rule::Aggregation {
+        crate::rule::Aggregation::PerFile
+    }
+    fn thing(&self) -> &'static str {
+        "hardcoded paths"
+    }
     fn category(&self) -> FindingCategory {
         FindingCategory::Maintainability
     }
@@ -333,14 +357,13 @@ impl Rule for HardcodedPath {
                             "This path only exists on one machine: {}",
                             short_path(&path)
                         ))
-                        .detail(format!(
-                            "Line {} writes out the full path `{path}`. On anyone else's \
-                             machine, on the validation server, or after a folder is \
-                             reorganised, this line fails or — worse — silently points at the \
-                             wrong data. It is the single most common reason a study will not \
-                             run for the person who inherits it.",
-                            span.line_start
-                        ))
+                        .labelled(path.clone())
+                        .detail(
+                            "On anyone else's machine, on the validation server, or after a \
+                             folder is reorganised, these fail — or worse, silently point at \
+                             the wrong data. The single most common reason a study will not run \
+                             for the person who inherits it.",
+                        )
                         .remedy(
                             "Set the root once in a %let at the top of the study (or in the \
                              autoexec) and build this path from it, so moving the study means \
@@ -364,6 +387,12 @@ pub struct HardcodedThreshold;
 impl Rule for HardcodedThreshold {
     fn id(&self) -> RuleId {
         RuleId::new("HARD002")
+    }
+    fn aggregation(&self) -> crate::rule::Aggregation {
+        crate::rule::Aggregation::PerFile
+    }
+    fn thing(&self) -> &'static str {
+        "hardcoded thresholds"
     }
     fn category(&self) -> FindingCategory {
         FindingCategory::Maintainability
@@ -476,6 +505,12 @@ impl Rule for ExcessiveParameters {
     fn id(&self) -> RuleId {
         RuleId::new("MAINT001")
     }
+    fn aggregation(&self) -> crate::rule::Aggregation {
+        crate::rule::Aggregation::PerFile
+    }
+    fn thing(&self) -> &'static str {
+        "macros with too many parameters"
+    }
     fn category(&self) -> FindingCategory {
         FindingCategory::Maintainability
     }
@@ -530,6 +565,12 @@ impl Rule for DeepNesting {
     fn id(&self) -> RuleId {
         RuleId::new("MAINT002")
     }
+    fn aggregation(&self) -> crate::rule::Aggregation {
+        crate::rule::Aggregation::PerRule
+    }
+    fn thing(&self) -> &'static str {
+        "deeply nested programs"
+    }
     fn category(&self) -> FindingCategory {
         FindingCategory::Maintainability
     }
@@ -562,6 +603,7 @@ impl Rule for DeepNesting {
                         "Logic in {} is nested {} levels deep",
                         program.path, metrics.max_nesting_depth
                     ))
+                    .labelled(program.path.to_string())
                     .detail(format!(
                         "At the deepest point, {} conditions have to all be true before a line \
                          runs. Past about {threshold} levels nobody can hold the full condition \

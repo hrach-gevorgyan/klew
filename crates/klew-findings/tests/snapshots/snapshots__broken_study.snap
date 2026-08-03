@@ -2,10 +2,10 @@
 source: crates/klew-findings/tests/snapshots.rs
 expression: "render(\"broken_study\")"
 ---
-27 findings
+13 findings
 
 [Problem/Medium] HARD001 This path only exists on one machine: /data/shared/global_macros/setup.sas @ 7:10
-  Line 7 writes out the full path `/data/shared/global_macros/setup.sas`. On anyone else's machine, on the validation server, or after a folder is reorganised, this line fails or — worse — silently points at the wrong data. It is the single most common reason a study will not run for the person who inherits it.
+  On anyone else's machine, on the validation server, or after a folder is reorganised, these fail — or worse, silently point at the wrong data. The single most common reason a study will not run for the person who inherits it.
   do: Set the root once in a %let at the top of the study (or in the autoexec) and build this path from it, so moving the study means changing one line.
 
 [Problem/Medium] TRACE002 This study runs code from outside it: "macros/does_not_exist.sas" @ 6:1
@@ -20,48 +20,16 @@ expression: "render(\"broken_study\")"
   Line 13 of programs/missing_include.sas calls %MISSING_MACRO, and Klew found no %macro of that name in the scanned folder. Usually that means an autocall library or a compiled catalog it was not pointed at. Occasionally it means a typo, and SAS will happily run past a misspelled macro call leaving the work half done.
   do: Check whether %MISSING_MACRO is one of your standard macros. If it is, point Klew at that folder too so the rest of the analysis can see through it. If it is not, this is a typo worth fixing.
 
-[Problem/Low] DEAD001 Nothing here calls %DERIVE_FLAGS @ 6:1
-  %DERIVE_FLAGS is defined in programs/missing_mend.sas but no program in this folder calls it. Either it is left over from a previous version of the study, or it is called from somewhere Klew cannot see — a job outside this folder, or through a macro variable like %&name.
-  do: Search the wider study area for `%DERIVE_FLAGS` before deleting it. If nothing turns up, delete it — an unused macro that still compiles is one more thing a reviewer has to read and rule out.
-
-[Problem/Low] DEAD001 Nothing here calls %SECOND_MACRO @ 15:1
-  %SECOND_MACRO is defined in programs/missing_mend.sas but no program in this folder calls it. Either it is left over from a previous version of the study, or it is called from somewhere Klew cannot see — a job outside this folder, or through a macro variable like %&name.
-  do: Search the wider study area for `%SECOND_MACRO` before deleting it. If nothing turns up, delete it — an unused macro that still compiles is one more thing a reviewer has to read and rule out.
+[Problem/Low] DEAD001 2 macros nothing calls in programs/missing_mend.sas @ 6:1
+  Defined here, and no program in this folder calls it. Either left over from a previous version of the study, or called from somewhere Klew cannot see — a job outside this folder, or through a macro variable like %&name.
+  do: Search the wider study area for each name before deleting it. If nothing turns up, delete it — an unused macro that still compiles is one more thing a reviewer has to read and rule out.
 
 [Problem/Low] DOC001 programs/not_really_sas.sas does not say what it is for @ 1:1
   There is no comment in the first 20 lines. Anyone opening this file — including you in a year — has to read the whole thing to work out what it produces and what it needs to run.
   do: Four lines at the top is enough: what it produces, what it reads, which spec or SAP section it implements, and anything surprising about how it does it.
 
-[Problem/Info] DEAD002 WORK.DM_FLAGGED is created but nothing here uses it @ 15:9
+[Problem/Info] DEAD002 8 datasets created but nothing uses @ 15:9
   WORK.DM_FLAGGED is written at line 15 of programs/duplicate_macro_def.sas and no other program in this folder reads it. Normally that means it is a final deliverable, a QC or debug dataset, or something the next study area picks up — all fine.
-  do: Only worth acting on if it is none of those. A leftover work dataset from an earlier version costs run time and invites someone to read it by mistake.
-
-[Problem/Info] DEAD002 WORK.PING_1 is created but nothing here uses it @ 8:9
-  WORK.PING_1 is written at line 8 of programs/infinite_recursion.sas and no other program in this folder reads it. Normally that means it is a final deliverable, a QC or debug dataset, or something the next study area picks up — all fine.
-  do: Only worth acting on if it is none of those. A leftover work dataset from an earlier version costs run time and invites someone to read it by mistake.
-
-[Problem/Info] DEAD002 WORK.PONG_1 is created but nothing here uses it @ 15:9
-  WORK.PONG_1 is written at line 15 of programs/infinite_recursion.sas and no other program in this folder reads it. Normally that means it is a final deliverable, a QC or debug dataset, or something the next study area picks up — all fine.
-  do: Only worth acting on if it is none of those. A leftover work dataset from an earlier version costs run time and invites someone to read it by mistake.
-
-[Problem/Info] DEAD002 WORK.LEGACY_ENCODED is created but nothing here uses it @ 4:6
-  WORK.LEGACY_ENCODED is written at line 4 of programs/latin1_program.sas and no other program in this folder reads it. Normally that means it is a final deliverable, a QC or debug dataset, or something the next study area picks up — all fine.
-  do: Only worth acting on if it is none of those. A leftover work dataset from an earlier version costs run time and invites someone to read it by mistake.
-
-[Problem/Info] DEAD002 WORK.USES_MISSING_MACRO is created but nothing here uses it @ 9:6
-  WORK.USES_MISSING_MACRO is written at line 9 of programs/missing_include.sas and no other program in this folder reads it. Normally that means it is a final deliverable, a QC or debug dataset, or something the next study area picks up — all fine.
-  do: Only worth acting on if it is none of those. A leftover work dataset from an earlier version costs run time and invites someone to read it by mistake.
-
-[Problem/Info] DEAD002 WORK.PARTIAL is created but nothing here uses it @ 6:6
-  WORK.PARTIAL is written at line 6 of programs/truncated.sas and no other program in this folder reads it. Normally that means it is a final deliverable, a QC or debug dataset, or something the next study area picks up — all fine.
-  do: Only worth acting on if it is none of those. A leftover work dataset from an earlier version costs run time and invites someone to read it by mistake.
-
-[Problem/Info] DEAD002 WORK.BEFORE_COMMENT is created but nothing here uses it @ 1:6
-  WORK.BEFORE_COMMENT is written at line 1 of programs/unterminated_comment.sas and no other program in this folder reads it. Normally that means it is a final deliverable, a QC or debug dataset, or something the next study area picks up — all fine.
-  do: Only worth acting on if it is none of those. A leftover work dataset from an earlier version costs run time and invites someone to read it by mistake.
-
-[Problem/Info] DEAD002 WORK.FIRST is created but nothing here uses it @ 6:6
-  WORK.FIRST is written at line 6 of programs/unterminated_string.sas and no other program in this folder reads it. Normally that means it is a final deliverable, a QC or debug dataset, or something the next study area picks up — all fine.
   do: Only worth acting on if it is none of those. A leftover work dataset from an earlier version costs run time and invites someone to read it by mistake.
 
 [Limitation/Medium] RISK005 Klew could not finish reading programs/infinite_recursion.sas @ 7:1
@@ -80,34 +48,10 @@ expression: "render(\"broken_study\")"
   Line 17 of programs/missing_mend.sas reads `&ds`. It needs macro resolution Klew deliberately does not do, such as && or a %do loop index. That is normal SAS and almost certainly fine — it just means the diagram cannot show what this connects to, so treat any lineage running through this line as unproven rather than absent.
   do: Nothing to fix. If someone needs the lineage here proven, the answer is a log from a real run — static analysis cannot supply it.
 
-[Limitation/Info] TRACE001 Klew could not work out the dataset name `&srclib..&target._&stamp` @ 19:9
+[Limitation/Info] TRACE001 3 dataset names Klew could not follow in programs/unresolvable.sas @ 19:9
   Line 19 of programs/unresolvable.sas writes `&srclib..&target._&stamp`. The name is built by %sysfunc or %sysget, so it is only known while the job runs. That is normal SAS and almost certainly fine — it just means the diagram cannot show what this connects to, so treat any lineage running through this line as unproven rather than absent.
   do: Nothing to fix. If someone needs the lineage here proven, the answer is a log from a real run — static analysis cannot supply it.
 
-[Limitation/Info] TRACE001 Klew could not work out the dataset name `&source` @ 20:11
-  Line 20 of programs/unresolvable.sas reads `&source`. The name is set inside a %if, so which value applies depends on how the job is run. That is normal SAS and almost certainly fine — it just means the diagram cannot show what this connects to, so treat any lineage running through this line as unproven rather than absent.
-  do: Nothing to fix. If this study needs documented lineage, note in the program header which value applies to which run.
-
-[Limitation/Info] TRACE001 Klew could not work out the dataset name `&&ds&i` @ 27:8
-  Line 27 of programs/unresolvable.sas reads `&&ds&i`. It needs macro resolution Klew deliberately does not do, such as && or a %do loop index. That is normal SAS and almost certainly fine — it just means the diagram cannot show what this connects to, so treat any lineage running through this line as unproven rather than absent.
-  do: Nothing to fix. If someone needs the lineage here proven, the answer is a log from a real run — static analysis cannot supply it.
-
-[Limitation/Info] TRACE004 SDTM.DM is a starting input to this study @ 16:11
-  Some program here reads SDTM.DM, but nothing here creates it. So it arrives from somewhere else — raw data, a transfer, another study area, or a library set up before this code runs.
-  do: Nothing to fix if that is expected. If you thought this study built this dataset, then the program that builds it is missing from the folder you scanned.
-
-[Limitation/Info] TRACE004 SDTM.AE is a starting input to this study @ 16:11
-  Some program here reads SDTM.AE, but nothing here creates it. So it arrives from somewhere else — raw data, a transfer, another study area, or a library set up before this code runs.
-  do: Nothing to fix if that is expected. If you thought this study built this dataset, then the program that builds it is missing from the folder you scanned.
-
-[Limitation/Info] TRACE004 SDTM.VS is a starting input to this study @ 5:8
-  Some program here reads SDTM.VS, but nothing here creates it. So it arrives from somewhere else — raw data, a transfer, another study area, or a library set up before this code runs.
-  do: Nothing to fix if that is expected. If you thought this study built this dataset, then the program that builds it is missing from the folder you scanned.
-
-[Limitation/Info] TRACE004 ADAM.ADS is a starting input to this study @ 7:8
-  Some program here reads ADAM.ADS, but nothing here creates it. So it arrives from somewhere else — raw data, a transfer, another study area, or a library set up before this code runs.
-  do: Nothing to fix if that is expected. If you thought this study built this dataset, then the program that builds it is missing from the folder you scanned.
-
-[Limitation/Info] TRACE004 CONTROL.RUNLIST is a starting input to this study @ 8:8
-  Some program here reads CONTROL.RUNLIST, but nothing here creates it. So it arrives from somewhere else — raw data, a transfer, another study area, or a library set up before this code runs.
+[Limitation/Info] TRACE004 5 starting inputs to this study @ 16:11
+  Read by this study and created somewhere else — raw data, a transfer, another study area, or a library set up before this code runs.
   do: Nothing to fix if that is expected. If you thought this study built this dataset, then the program that builds it is missing from the folder you scanned.

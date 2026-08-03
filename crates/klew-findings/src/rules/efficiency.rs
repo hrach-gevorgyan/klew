@@ -28,6 +28,12 @@ impl Rule for RedundantSort {
     fn id(&self) -> RuleId {
         RuleId::new("EFF001")
     }
+    fn aggregation(&self) -> crate::rule::Aggregation {
+        crate::rule::Aggregation::PerFile
+    }
+    fn thing(&self) -> &'static str {
+        "redundant sorts"
+    }
     fn category(&self) -> FindingCategory {
         FindingCategory::Efficiency
     }
@@ -67,6 +73,7 @@ impl Rule for RedundantSort {
                             "{} is sorted twice by the same variables",
                             sort.dataset
                         ))
+                        .labelled(sort.dataset.clone())
                         .detail(format!(
                             "Sorted by `{}` at line {}, then by the same variables again at \
                              line {}, and nothing changes the dataset in between. The second \
@@ -198,6 +205,12 @@ impl Rule for RepeatedRead {
     fn id(&self) -> RuleId {
         RuleId::new("EFF002")
     }
+    fn aggregation(&self) -> crate::rule::Aggregation {
+        crate::rule::Aggregation::PerFile
+    }
+    fn thing(&self) -> &'static str {
+        "datasets read repeatedly"
+    }
     fn category(&self) -> FindingCategory {
         FindingCategory::Efficiency
     }
@@ -240,6 +253,7 @@ impl Rule for RepeatedRead {
                         },
                     )
                     .title(format!("{name} is read {count} times in one program"))
+                    .labelled(name.clone())
                     .detail(format!(
                         "{} opens {name} {count} separate times. Sometimes that is the clearest \
                          way to write it and the dataset is small. On a big one it is {count} \
@@ -267,6 +281,12 @@ pub struct UnsubsettedRead;
 impl Rule for UnsubsettedRead {
     fn id(&self) -> RuleId {
         RuleId::new("EFF003")
+    }
+    fn aggregation(&self) -> crate::rule::Aggregation {
+        crate::rule::Aggregation::PerFile
+    }
+    fn thing(&self) -> &'static str {
+        "datasets read in full then discarded"
     }
     fn category(&self) -> FindingCategory {
         FindingCategory::Efficiency
@@ -306,6 +326,7 @@ impl Rule for UnsubsettedRead {
                 drafts.push(
                     DraftBuilder::at(span, Evidence::UnsubsettedRead { dataset: entity.id })
                         .title(format!("{normalized} is read in full, then thrown away"))
+                        .labelled(normalized.clone())
                         .detail(format!(
                             "Line {} reads every row of {normalized} and the next line drops \
                              most of them with a subsetting if. SAS still had to read them all \
