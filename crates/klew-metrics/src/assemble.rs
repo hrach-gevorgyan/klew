@@ -257,8 +257,15 @@ fn macro_blocks(blocks: &[Block]) -> Vec<&Block> {
     out
 }
 
+/// Counts what a person would count. Placeholders Klew invented for
+/// unresolvable references are excluded — they are graph machinery, and
+/// counting them reported 176 datasets in a study that has about sixty (D031).
 fn count_kind(graph: &ProjectGraph, kind: EntityKind) -> u32 {
-    graph.entities().iter().filter(|e| e.kind == kind).count() as u32
+    graph
+        .entities()
+        .iter()
+        .filter(|e| e.kind == kind && !e.is_synthetic)
+        .count() as u32
 }
 
 fn ratio_of(part: usize, whole: usize) -> f32 {

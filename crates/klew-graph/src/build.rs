@@ -82,21 +82,27 @@ pub fn build(programs: &[ProgramInput]) -> ProjectGraph {
                     // them would draw an edge between unrelated programs —
                     // a fabricated claim, which is worse than a missing one.
                     // Reports show `raw_name`; this is only the identity.
-                    let name = match &dataset.resolution {
-                        Resolution::Unresolvable { .. } => format!(
+                    // Fabricating the identity is what makes it synthetic, so
+                    // the flag is set here rather than inferred from the
+                    // resolution later — the two could drift apart.
+                    let fabricated = matches!(dataset.resolution, Resolution::Unresolvable { .. });
+                    let name = if fabricated {
+                        format!(
                             "{}@{}:{}",
                             dataset.name,
                             normalize_path(program.path),
                             at.line_start
-                        ),
-                        _ => dataset.name.clone(),
+                        )
+                    } else {
+                        dataset.name.clone()
                     };
 
-                    let dataset_id = registry.intern(
+                    let dataset_id = registry.intern_as(
                         EntityKind::Dataset,
                         &name,
                         &dataset.raw,
                         dataset.resolution.clone(),
+                        fabricated,
                     );
                     let kind = if matches!(fact, Fact::Reads { .. }) {
                         EdgeKind::Reads

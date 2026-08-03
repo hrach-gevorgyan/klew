@@ -1057,3 +1057,70 @@ fn a_whole_chain_carries_no_break_point() {
     assert!(rtf.traceable);
     assert_eq!(rtf.break_point, None);
 }
+
+// ------------------------------------------- R26: synthetic entities are marked
+
+#[test]
+fn a_fabricated_placeholder_is_marked_synthetic() {
+    // `&outds` in two macros is two nodes, because merging them would draw an
+    // edge between unrelated programs. Necessary, and not a dataset anyone
+    // has — so it must be findable and excludable.
+    let graph = graph_of(&[
+        (
+            "a.sas",
+            "%macro one(outds=);\n   data &outds; set sdtm.dm; run;\n%mend one;\n",
+        ),
+        (
+            "b.sas",
+            "%macro two(outds=);\n   data &outds; set sdtm.ae; run;\n%mend two;\n",
+        ),
+    ]);
+
+    let synthetic: Vec<&str> = graph
+        .entities()
+        .iter()
+        .filter(|e| e.is_synthetic)
+        .map(|e| e.name.as_str())
+        .collect();
+
+    assert_eq!(synthetic.len(), 2, "one per site: {synthetic:?}");
+    assert!(
+        synthetic.iter().all(|n| n.contains('@')),
+        "keyed by where they appear: {synthetic:?}"
+    );
+}
+
+#[test]
+fn a_real_dataset_is_never_synthetic() {
+    // The near miss. A resolvable name is a dataset that exists, and marking
+    // it synthetic would delete it from every count in the report.
+    let graph = graph_of(&[("a.sas", "data adam.adsl; set sdtm.dm; run;\n")]);
+
+    for entity in graph.entities() {
+        assert!(!entity.is_synthetic, "{} resolved and is real", entity.name);
+    }
+}
+
+#[test]
+fn a_partly_resolved_name_is_not_synthetic() {
+    // `&out.__ls` keeps its known part as its identity — that is a real name
+    // Klew read from the source, only incompletely.
+    let graph = graph_of(&[("a.sas", "data &out.__ls; set sdtm.dm; run;\n")]);
+
+    let partly: Vec<&klew_model::Entity> = graph
+        .entities()
+        .iter()
+        .filter(|e| {
+            matches!(
+                e.resolution,
+                klew_model::Resolution::PartiallyResolved { .. }
+            )
+        })
+        .collect();
+
+    assert!(!partly.is_empty(), "the fixture produces one");
+    assert!(
+        partly.iter().all(|e| !e.is_synthetic),
+        "a partly known name is still a name from the source"
+    );
+}

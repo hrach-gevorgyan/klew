@@ -195,6 +195,9 @@ fn impact_command(args: &[String]) -> Result<(), String> {
             .iter()
             .filter_map(|id| graph.entity(*id))
             .filter(|e| e.kind == kind)
+            // The walk goes through placeholders; naming one as something to
+            // re-run does not help anyone filling in a change-control form.
+            .filter(|e| !e.is_synthetic)
             .map(|e| e.name.clone())
             .collect();
         out.sort();
@@ -519,10 +522,26 @@ fn report_summary(audit: &klew_model::AuditResult, include_snippets: bool) {
             format!("{n} {word}s")
         }
     };
+    // Split rather than totalled. A lead knows roughly how many datasets
+    // their study has, and that number is the permanent ones — `WORK` scratch
+    // outnumbers them four to one here. One total covering both is a figure
+    // nobody recognises, and a figure nobody recognises makes every other
+    // number on the page suspect (D031).
+    let permanent = audit
+        .entities
+        .iter()
+        .filter(|e| {
+            e.kind == klew_model::EntityKind::Dataset
+                && !e.is_synthetic
+                && !e.name.starts_with("WORK.")
+                && e.name.contains('.')
+        })
+        .count() as u32;
     eprintln!(
-        "\n{} read, {}",
+        "\n{} read, {} in libraries, {} in WORK",
         plural(metrics.program_count, "program"),
-        plural(metrics.dataset_count, "dataset")
+        plural(permanent, "dataset"),
+        metrics.dataset_count.saturating_sub(permanent)
     );
     eprintln!("{} to fix", plural(problems.len() as u32, "thing"));
 

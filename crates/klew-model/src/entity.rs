@@ -144,6 +144,19 @@ pub struct Entity {
     pub defined_at: Option<SourceSpan>,
     /// Outside the project boundary.
     pub is_external: bool,
+    /// This entity's *identity* was fabricated by Klew, not read from source.
+    ///
+    /// An unresolvable reference is keyed by where it appears — `&OUT` in two
+    /// macros is two nodes, because merging them would draw an edge between
+    /// unrelated programs. Necessary for the graph, and not a dataset anyone
+    /// has: counting these as datasets put 176 on a page where a lead knows
+    /// there are about sixty, and one visibly wrong number makes every other
+    /// number on the page suspect.
+    ///
+    /// Kept in the graph, excluded from counts and from every list a person
+    /// reads. They are reported once, as a count, under coverage.
+    #[serde(default)]
+    pub is_synthetic: bool,
     /// What this program is for. `None` for anything that is not a program.
     #[serde(default)]
     pub role: Option<ProgramRole>,

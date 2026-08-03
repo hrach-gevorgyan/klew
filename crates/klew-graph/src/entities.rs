@@ -43,6 +43,18 @@ impl EntityRegistry {
         raw_name: &str,
         resolution: Resolution,
     ) -> EntityId {
+        self.intern_as(kind, name, raw_name, resolution, false)
+    }
+
+    /// As `intern`, but marks an entity whose identity Klew fabricated.
+    pub fn intern_as(
+        &mut self,
+        kind: EntityKind,
+        name: &str,
+        raw_name: &str,
+        resolution: Resolution,
+        is_synthetic: bool,
+    ) -> EntityId {
         let key = (kind, name.to_string());
 
         if let Some(id) = self.index.get(&key) {
@@ -64,6 +76,7 @@ impl EntityRegistry {
             resolution,
             defined_at: None,
             is_external: false,
+            is_synthetic,
             metrics: None,
         });
         self.index.insert(key, id);

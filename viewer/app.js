@@ -1613,6 +1613,12 @@
 
       var nodes = (DATA.entities || [])
         .filter(function (n) { return connected[n.id]; })
+        /* Placeholders Klew invented for unresolvable references are graph
+         * machinery, not datasets. Drawn by default they add a node per
+         * unfollowable reference — twenty-three boxes labelled `&OUT@...`
+         * that no one can act on. The break is already reported as a
+         * finding; `showAll` puts them back for anyone debugging. */
+        .filter(function (n) { return showAll || !n.is_synthetic; })
         .filter(function (n) {
           return (
             showAll ||

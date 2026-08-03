@@ -386,10 +386,20 @@ pub fn impact(graph: &ProjectGraph) -> Vec<Impact> {
             let mut datasets = Vec::new();
 
             for id in downstream {
-                match graph.entity(id).map(|e| e.kind) {
-                    Some(EntityKind::Program) => programs.push(id),
-                    Some(EntityKind::Output) => outputs.push(id),
-                    Some(EntityKind::Dataset) => datasets.push(id),
+                let Some(target) = graph.entity(id) else {
+                    continue;
+                };
+                // A placeholder is a real link in the traversal — the walk
+                // goes *through* it — but naming it as a thing that would
+                // have to be re-run is nonsense. It is not a dataset anyone
+                // has.
+                if target.is_synthetic {
+                    continue;
+                }
+                match target.kind {
+                    EntityKind::Program => programs.push(id),
+                    EntityKind::Output => outputs.push(id),
+                    EntityKind::Dataset => datasets.push(id),
                     _ => {}
                 }
             }

@@ -1146,6 +1146,47 @@ itself a test, and one the fixture corpus could not perform on itself.
 
 ---
 
+## D031 — Entities Klew invented are marked, and never counted
+**Status:** accepted
+**Date:** 2026-08-03
+
+**Context:** An unresolvable reference is keyed by where it appears, so `&OUT`
+in two macro bodies becomes two nodes (D0xx, `build.rs`). That is deliberate
+and load-bearing: merging them would draw an edge between unrelated programs,
+which is a fabricated claim and worse than a missing one.
+
+They were also being counted. `dataset_count` read 176 on `abc001_study`, of
+which 23 were names like `&OUT@MACROS/M_CORE.SAS:42`. A study lead knows
+roughly how many datasets their study has; a visibly wrong number makes every
+other number on the page suspect, which is a disproportionate cost for a
+figure nobody needed.
+
+**Decision:** `Entity.is_synthetic`, set at intern time by the code that
+fabricates the name rather than inferred from the resolution later — the two
+could otherwise drift. Synthetic entities stay in the graph, and are excluded
+from `dataset_count`, from `impact` sets, from `klew impact` output, and from
+the graph diagram unless `--all` is passed.
+
+They are not hidden: each is already reported as a TRACE001 occurrence with
+its file and line, and the header states how many dataset names could not be
+followed. Reported once, as a count, rather than as forty-odd fake datasets.
+
+**Consequences:** `dataset_count` falls 176 → 153 on `abc001_study`. That is
+still not a number a lead recognises, and excluding more would be wrong: the
+remaining 124 are `WORK` intermediates, which genuinely exist.
+
+So the CLI stopped reporting one total. It now says "29 datasets in libraries,
+124 in WORK" — two figures that are each defensible, instead of one that is
+accurate and unrecognisable. The permanent count is the one that matches what
+someone believes about their own study.
+
+`is_synthetic` is a fact about provenance, not about resolution.
+`PartiallyResolved` names like `&out.__ls` keep their known part as their
+identity — Klew read that from the source, only incompletely — so they are
+real, and the near-miss test holds them so.
+
+---
+
 ## Template for new entries
 
 ```
