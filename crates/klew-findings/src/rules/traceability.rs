@@ -63,14 +63,15 @@ impl Rule for UnresolvableReference {
                 .title(format!(
                     "The dataset name `{raw_text}` is built while the job runs"
                 ))
-                .labelled(raw_text.clone())
-                // No line number: the card shows the locations, and this text
-                // heads a card that may stand for one reference or nine.
-                .detail(format!(
-                    "{} Lineage stops here: the flow is real, it just cannot be traced from \
-                     the source.",
-                    explain(*reason),
-                ))
+                // The reason goes on the row. References on one card break for
+                // different reasons — a %do index, a CALL SYMPUT, a variable
+                // never set — and heading them all with the first one's
+                // explanation is wrong for the rest (D035).
+                .labelled(format!("{raw_text} — {}", short_reason(*reason)))
+                .detail(
+                    "The name is only known while the job runs. Lineage stops here: the flow \
+                     is real, it just cannot be traced from the source.",
+                )
                 .remedy(remedy_for(*reason))
                 .about(edge.to)
                 .build(),
@@ -81,25 +82,20 @@ impl Rule for UnresolvableReference {
     }
 }
 
-fn explain(reason: UnresolvableReason) -> &'static str {
+/// The reason in a few words, for the row it belongs to.
+///
+/// Replaces a full-sentence explanation that used to head the card. On an
+/// aggregated card that sentence described the first reference and was simply
+/// wrong about the others — `broken_study` has four on one card with four
+/// different reasons (D035).
+fn short_reason(reason: UnresolvableReason) -> &'static str {
     match reason {
-        UnresolvableReason::CallSymput => {
-            "The name comes from a `call symput`, so its value is in the data, not in the code."
-        }
-        UnresolvableReason::SysfuncComputed => {
-            "The name is built by %sysfunc or %sysget, so it is only known while the job runs."
-        }
-        UnresolvableReason::ConditionalAssignment => {
-            "The name is set inside a %if, so which value applies depends on how the job is run."
-        }
-        UnresolvableReason::UnknownMacroVariable => {
-            "It uses a macro variable that is never given a value anywhere in the scanned code."
-        }
-        UnresolvableReason::RuntimeMacroVariable => {
-            "It needs macro resolution that is deliberately out of scope, such as && or a \
-             %do loop index."
-        }
-        _ => "The name cannot be resolved from the source alone.",
+        UnresolvableReason::CallSymput => "set by call symput",
+        UnresolvableReason::SysfuncComputed => "computed by %sysfunc",
+        UnresolvableReason::ConditionalAssignment => "depends on a branch",
+        UnresolvableReason::UnknownMacroVariable => "never given a value",
+        UnresolvableReason::RuntimeMacroVariable => "built at run time",
+        _ => "not resolvable from source",
     }
 }
 

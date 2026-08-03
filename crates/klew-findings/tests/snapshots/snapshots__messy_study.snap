@@ -10,7 +10,7 @@ expression: "render(\"messy_study\")"
   do: Find the one link that closes the loop and break it. Usually that means moving the shared thing — the %let block, the format, the lookup dataset — into its own file that both sides include, so neither has to reach into the other.
 
 [Problem/Medium] DUP001 The same ~23 lines of code appear in 2 places @ 15:36
-  When a spec changes, all 2 copies have to be edited. The one that gets missed is the most common source of two outputs that disagree.
+  When a spec changes, every copy has to be edited. The one that gets missed is the most common source of two outputs that disagree.
   do: Pull the block into one macro and call it from each place. If the copies already differ slightly, the differences are the parameters.
 
 [Problem/Medium] HARD001 10 hardcoded paths @ 14:17
@@ -70,10 +70,10 @@ expression: "render(\"messy_study\")"
   - WORK.AE_LISTING @ programs/13_listing_ae.sas:9
 
 [Problem/Low] EFF002 2 datasets read repeatedly @ 33:16
-  programs/02_sdtm_ae.sas opens SDTM.AE 3 separate times. Sometimes that is the clearest way to write it and the dataset is small. On a big one it is 3 full passes where one might do.
-  do: Only worth changing if this dataset is large. If it is, see whether a single pass with by-group processing, or one summary step feeding the rest, would replace the repeats. Clear code beats a marginal saving.
-  - SDTM.AE @ programs/02_sdtm_ae.sas:33
-  - WORK.AE_LISTING @ programs/13_listing_ae.sas:9
+  Opening a dataset several times in one program is several full passes where one might do. Often it is the clearest way to write it, and on a small dataset it costs nothing.
+  do: Only worth changing where the dataset is large. Where it is, see whether one pass with by-group processing would replace the repeats. Clear code beats a marginal saving.
+  - SDTM.AE — 3 times @ programs/02_sdtm_ae.sas:33
+  - WORK.AE_LISTING — 3 times @ programs/13_listing_ae.sas:9
 
 [Problem/Info] DEAD002 4 datasets created but nothing uses @ 7:9
   Created here and read by nothing else. Normally a final deliverable, a QC or debug dataset, or something the next study area picks up — all fine.
@@ -84,7 +84,7 @@ expression: "render(\"messy_study\")"
   - WORK.DEV_FLAGGED @ programs/18_import_external.sas:27
 
 [Problem/Info] EFF003 4 datasets read in full then discarded @ 12:4
-  Line 12 reads every row of ADAM.ADAE and the next line drops most of them with a subsetting if. SAS still had to read them all first.
+  The step reads every row, then a subsetting if drops most of them. SAS still had to read them all first.
   do: Move the condition onto the set statement as `where=(...)` so the rows never get read. Only worth it on a large dataset — and note that where and a subsetting if are not always interchangeable if the condition uses a variable created in the step.
   - ADAM.ADAE @ programs/11_tlf_ae_summary.sas:12
   - ADAM.ADAE @ programs/13_listing_ae.sas:5
@@ -92,14 +92,14 @@ expression: "render(\"messy_study\")"
   - ADAM.ADAE @ programs/16_adhoc_20240115.sas:5
 
 [Limitation/Info] TRACE001 6 dataset names that could not be followed @ 12:9
-  It needs macro resolution that is deliberately out of scope, such as && or a %do loop index. Lineage stops here: the flow is real, it just cannot be traced from the source.
+  The name is only known while the job runs. Lineage stops here: the flow is real, it just cannot be traced from the source.
   do: Nothing to fix. If someone needs the lineage here proven, the answer is a log from a real run — static analysis cannot supply it.
-  - &outds @ macros/m_unused_legacy.sas:12
-  - &inds @ macros/m_unused_legacy.sas:13
-  - &evtsrc @ programs/09_adam_adtte.sas:15
-  - &ttelib..&ttends @ programs/09_adam_adtte.sas:26
-  - &tgt @ programs/17_driver_call_execute.sas:20
-  - &src @ programs/17_driver_call_execute.sas:21
+  - &outds — built at run time @ macros/m_unused_legacy.sas:12
+  - &inds — built at run time @ macros/m_unused_legacy.sas:13
+  - &evtsrc — set by call symput @ programs/09_adam_adtte.sas:15
+  - &ttelib..&ttends — set by call symput @ programs/09_adam_adtte.sas:26
+  - &tgt — built at run time @ programs/17_driver_call_execute.sas:20
+  - &src — built at run time @ programs/17_driver_call_execute.sas:21
 
 [Limitation/Info] TRACE004 12 starting inputs to this study @ 11:16
   Read by this study and created somewhere else — raw data, a transfer, another study area, or a library set up before this code runs.

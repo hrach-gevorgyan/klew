@@ -1327,6 +1327,53 @@ them impossible to ignore.
 
 ---
 
+## D035 — An aggregated card's text may not quote one occurrence
+**Status:** accepted
+**Date:** 2026-08-03
+
+**Context:** D02x made rules aggregate project-wide and rewrote the *title*
+accordingly. The detail and remedy were left as they were, and a merged card
+keeps the first draft's. So every aggregated card carried a sentence that was
+true of one occurrence and asserted of all of them:
+
+```
+4 blocks of duplicated code      "all 2 copies have to be edited"
+8 datasets read repeatedly       "programs/14_adam_adtte.sas opens WORK.ADTTE_PRE"
+2 deeply nested programs         "at the deepest point 7 conditions"   (the other is 8)
+7 macro variables set and never used   "was meant to use &COMPOUND"
+3 long programs with almost no comments   "3% of the lines are comments"
+```
+
+`broken_study` is the clearest case: four unresolvable references on one card,
+four different reasons, and the card explained all four as "`&&` or a `%do`
+loop index".
+
+Every one of these is a statement a reader can check against the rows
+directly beneath it and find false. That is worse than vagueness — it is the
+report being wrong about its own evidence.
+
+**Decision:** Where a rule aggregates, the detail and remedy describe the
+class and the specifics move to the row label. `WORK.AE_OCC — 6 times`,
+`programs/21_tlf_ae_summary.sas — 8 levels deep`, `&source — depends on a
+branch`. Nothing is lost: the rows already existed and already carried the
+locations.
+
+**Consequences:** Cards now read as four parts — what, where, why, fix —
+which is what R32 asked for, and the brevity came from removing false
+precision rather than from cutting explanation.
+
+`explain()` in `traceability.rs` was deleted. It produced a full-sentence
+reason for the card head, which is exactly the text that could not be correct
+once a card stood for more than one reference; `short_reason()` replaces it on
+the row.
+
+The general shape of this bug is worth remembering: aggregation changed what
+a card *stands for*, and every piece of text attached to it had to be
+re-checked against the new meaning. The title was, at the time. The rest was
+not.
+
+---
+
 ## Template for new entries
 
 ```

@@ -253,17 +253,20 @@ impl Rule for RepeatedRead {
                         },
                     )
                     .title(format!("{name} is read {count} times in one program"))
-                    .labelled(name.clone())
-                    .detail(format!(
-                        "{} opens {name} {count} separate times. Sometimes that is the clearest \
-                         way to write it and the dataset is small. On a big one it is {count} \
-                         full passes where one might do.",
-                        program.path
-                    ))
+                    // Program, dataset and count go on the row. Naming one of
+                    // them here stated it of every other row on the card
+                    // (D035).
+                    // Not the program: the row already carries its location.
+                    .labelled(format!("{name} — {count} times"))
+                    .detail(
+                        "Opening a dataset several times in one program is several full passes \
+                         where one might do. Often it is the clearest way to write it, and on a \
+                         small dataset it costs nothing.",
+                    )
                     .remedy(
-                        "Only worth changing if this dataset is large. If it is, see whether a \
-                         single pass with by-group processing, or one summary step feeding the \
-                         rest, would replace the repeats. Clear code beats a marginal saving.",
+                        "Only worth changing where the dataset is large. Where it is, see \
+                         whether one pass with by-group processing would replace the repeats. \
+                         Clear code beats a marginal saving.",
                     )
                     .about(entity.id)
                     .build(),
@@ -327,12 +330,10 @@ impl Rule for UnsubsettedRead {
                     DraftBuilder::at(span, Evidence::UnsubsettedRead { dataset: entity.id })
                         .title(format!("{normalized} is read in full, then thrown away"))
                         .labelled(normalized.clone())
-                        .detail(format!(
-                            "Line {} reads every row of {normalized} and the next line drops \
-                             most of them with a subsetting if. SAS still had to read them all \
-                             first.",
-                            span.line_start
-                        ))
+                        .detail(
+                            "The step reads every row, then a subsetting if drops most of them. \
+                             SAS still had to read them all first.",
+                        )
                         .remedy(
                             "Move the condition onto the set statement as `where=(...)` so the \
                              rows never get read. Only worth it on a large dataset — and note \

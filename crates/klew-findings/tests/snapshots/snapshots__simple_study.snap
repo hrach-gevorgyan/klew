@@ -16,7 +16,7 @@ expression: "render(\"simple_study\")"
 
 [Problem/Info] DEAD003 2 macro variables set and never used @ 7:1
   Set with a %let and never read back. Often a leftover; occasionally the place that should use it has a typo in the name.
-  do: Check whether something nearby was meant to use &STUDYID. If not, delete the %let.
+  do: Check whether something nearby was meant to use each one. If not, delete the %let.
   - &STUDYID @ programs/01_setup.sas:7
   - &CUTOFF @ programs/01_setup.sas:8
 

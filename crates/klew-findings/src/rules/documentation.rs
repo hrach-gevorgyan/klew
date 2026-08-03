@@ -221,12 +221,18 @@ impl Rule for LowCommentRatio {
                         "{} lines of code in {}, almost none of it explained",
                         metrics.loc, program.path
                     ))
-                    .labelled(program.path.to_string())
-                    .detail(format!(
-                        "{:.0}% of the lines are comments. A long file that never says why it \
-                         does what it does gets rewritten rather than changed.",
-                        metrics.comment_ratio * 100.0,
+                    // The percentage goes on the row: this card covers every
+                    // thinly-commented program, and one program's figure is
+                    // not true of the rest (D035).
+                    .labelled(format!(
+                        "{} — {:.0}% comments",
+                        program.path,
+                        metrics.comment_ratio * 100.0
                     ))
+                    .detail(
+                        "A long file that never says why it does what it does gets rewritten \
+                         rather than changed.",
+                    )
                     .remedy(
                         "Not a call to comment every line. Mark the two or three places where \
                          the code does something a reader would not predict from the spec.",

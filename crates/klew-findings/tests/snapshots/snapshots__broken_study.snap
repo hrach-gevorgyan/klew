@@ -57,12 +57,12 @@ expression: "render(\"broken_study\")"
   do: If SAS runs this file without complaint, this is a Klew bug worth reporting. If SAS also complains, the file has an unclosed quote or comment worth fixing regardless.
 
 [Limitation/Info] TRACE001 4 dataset names that could not be followed @ 17:19
-  It needs macro resolution that is deliberately out of scope, such as && or a %do loop index. Lineage stops here: the flow is real, it just cannot be traced from the source.
+  The name is only known while the job runs. Lineage stops here: the flow is real, it just cannot be traced from the source.
   do: Nothing to fix. If someone needs the lineage here proven, the answer is a log from a real run — static analysis cannot supply it.
-  - &ds @ programs/missing_mend.sas:17
-  - &srclib..&target._&stamp @ programs/unresolvable.sas:19
-  - &source @ programs/unresolvable.sas:20
-  - &&ds&i @ programs/unresolvable.sas:27
+  - &ds — built at run time @ programs/missing_mend.sas:17
+  - &srclib..&target._&stamp — computed by %sysfunc @ programs/unresolvable.sas:19
+  - &source — depends on a branch @ programs/unresolvable.sas:20
+  - &&ds&i — built at run time @ programs/unresolvable.sas:27
 
 [Limitation/Info] TRACE004 5 starting inputs to this study @ 16:11
   Read by this study and created somewhere else — raw data, a transfer, another study area, or a library set up before this code runs.

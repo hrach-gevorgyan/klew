@@ -68,11 +68,13 @@ impl Rule for DuplicatedBlock {
                     "The same ~{lines} lines of code appear in {} places",
                     group.occurrences.len()
                 ))
-                .detail(format!(
-                    "When a spec changes, all {} copies have to be edited. The one that gets \
+                // Generic. This card stands for every clone group in the
+                // study, so a count taken from one of them is wrong on the
+                // others — the per-group counts are the rows (D035).
+                .detail(
+                    "When a spec changes, every copy has to be edited. The one that gets \
                      missed is the most common source of two outputs that disagree.",
-                    group.occurrences.len()
-                ))
+                )
                 .remedy(
                     "Pull the block into one macro and call it from each place. If the copies \
                      already differ slightly, the differences are the parameters.",
@@ -360,10 +362,12 @@ impl Rule for UnusedMacroVariable {
                          the place that should use it has a typo in the name.{}",
                         "",
                     ))
-                    .remedy(format!(
-                        "Check whether something nearby was meant to use &{name}. If not, \
-                         delete the %let."
-                    ))
+                    // Named generically: the card covers every unused macro
+                    // variable, and each row already names its own (D035).
+                    .remedy(
+                        "Check whether something nearby was meant to use each one. If not, \
+                         delete the %let.",
+                    )
                     .build()
             })
             .collect()
@@ -647,12 +651,16 @@ impl Rule for DeepNesting {
                         "Logic in {} is nested {} levels deep",
                         program.path, metrics.max_nesting_depth
                     ))
-                    .labelled(program.path.to_string())
+                    .labelled(format!(
+                        "{} — {} levels deep",
+                        program.path, metrics.max_nesting_depth
+                    ))
+                    // The depth belongs on the row, not here: this card
+                    // covers every deeply nested program and quoting one
+                    // program's depth states it of all of them (D035).
                     .detail(format!(
-                        "At the deepest point {} conditions must all hold before a line runs. \
-                         Past about {threshold} levels it is hard to say which records reach \
-                         the bottom.",
-                        metrics.max_nesting_depth
+                        "Past about {threshold} levels of nesting it is hard to say which \
+                         records reach the bottom."
                     ))
                     .remedy(
                         "The usual fix is to leave early instead of nesting further: subset \
