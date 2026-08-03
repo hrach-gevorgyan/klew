@@ -2097,6 +2097,99 @@
     return holder;
   }
 
+  // -------------------------------------------------------------- charts
+
+  /* A ratio against its whole. The fraction is spelled out beside the bar,
+   * so the bar is a second reading of a number already present rather than
+   * the only way to get it. */
+  function meter(name, detail, ratio, poor) {
+    // Nothing measured draws no track. An empty track reads as zero percent,
+    // which is a claim — "no logs were provided" and "every log failed" are
+    // not the same statement.
+    if (ratio === null) {
+      return el("div", { class: "meter unmeasured" }, [
+        el("div", { class: "meter-name", text: name }),
+        el("div", { class: "meter-detail-inline", text: detail }),
+      ]);
+    }
+
+    var pct = Math.round(ratio * 100);
+    var fill = el("div", { class: "meter-fill" + (poor ? " poor" : "") });
+    fill.style.width = pct + "%";
+
+    return el("div", { class: "meter" }, [
+      el("div", { class: "meter-name", text: name }),
+      el("div", { class: "meter-track" }, [fill]),
+      el("div", { class: "meter-value", text: pct + "%" }),
+      el("div", { class: "meter-detail", text: detail }),
+    ]);
+  }
+
+  /* Magnitude, one hue, longest first. `rows` is [label, value] pairs.
+   * `tone` optionally maps a row to a severity step. */
+  function barChart(rows, tone) {
+    var max = rows.reduce(function (m, r) { return Math.max(m, r[1]); }, 0) || 1;
+    var host = el("div", { class: "bars" });
+
+    rows.forEach(function (row) {
+      var fill = el("div", {
+        class: "bar-fill" + (tone ? " " + tone(row[0]) : ""),
+      });
+      // Percentage width, so the chart reflows with the window instead of
+      // being pinned to whatever size it was drawn at.
+      fill.style.width = Math.max(1, Math.round((row[1] / max) * 100)) + "%";
+
+      host.appendChild(
+        el("div", { class: "bar-row" }, [
+          el("div", { class: "bar-label", text: row[0] }),
+          el("div", { class: "bar-track" }, [fill]),
+          el("div", { class: "bar-value", text: String(row[1]) }),
+        ])
+      );
+    });
+    return host;
+  }
+
+  var SEVERITY_ORDER = ["Critical", "High", "Medium", "Low", "Info"];
+  var SEVERITY_STEP = {
+    Critical: "s5",
+    High: "s4",
+    Medium: "s3",
+    Low: "s2",
+    Info: "s1",
+  };
+
+  /* Findings by severity as one strip. Ordered worst-first, each segment
+   * keyed by word and count beneath — the strip shows proportion, the key
+   * carries the identity. */
+  function severityStrip(findings) {
+    var counts = {};
+    findings.forEach(function (f) {
+      counts[f.severity] = (counts[f.severity] || 0) + 1;
+    });
+    var present = SEVERITY_ORDER.filter(function (s) { return counts[s]; });
+    if (!present.length) return null;
+
+    var total = present.reduce(function (n, s) { return n + counts[s]; }, 0);
+    var strip = el("div", { class: "strip" });
+    var key = el("div", { class: "strip-key" });
+
+    present.forEach(function (severity) {
+      var seg = el("span", {});
+      seg.style.width = (counts[severity] / total) * 100 + "%";
+      seg.style.background = "var(--sev-" + SEVERITY_STEP[severity].slice(1) + ")";
+      strip.appendChild(seg);
+
+      var swatch = el("i", {});
+      swatch.style.background = "var(--sev-" + SEVERITY_STEP[severity].slice(1) + ")";
+      key.appendChild(
+        el("span", {}, [swatch, el("span", { text: severity + " " + counts[severity] })])
+      );
+    });
+
+    return el("div", {}, [strip, key]);
+  }
+
   // ------------------------------------------------------------- overview
 
   /* Four fractions, every one with a visible denominator.
@@ -2139,7 +2232,7 @@
       // output validation is modelled. Stated as a real fraction rather than
       // omitted: nought of five is the finding.
       rows.push({
-        name: "",
+        name: "Output QC",
         detail: outputQcCount() + " / " + outputs.length + " output programs validated",
         of: outputQcCount() / outputs.length,
         view: "qc",
@@ -2188,20 +2281,21 @@
     renderVerdict(root);
 
     root.appendChild(el("h3", { text: "Health" }));
-    var table = el("table");
-    var body = el("tbody");
+    var meters = el("div", { class: "meters" });
     healthRows().forEach(function (row) {
-      var pct = row.of === null ? "—" : Math.round(row.of * 100) + "%";
-      body.appendChild(
-        el("tr", {}, [
-          el("td", { class: "hname", text: row.name }),
-          el("td", { text: row.detail }),
-          el("td", { class: "hpct", text: pct }),
-        ])
+      // Under half is coloured as a problem. The detail line always states
+      // the fraction, so the colour is never the only thing saying so.
+      meters.appendChild(
+        meter(row.name, row.detail, row.of, row.of !== null && row.of < 0.5)
       );
     });
-    table.appendChild(body);
-    root.appendChild(table);
+    root.appendChild(meters);
+
+    var strip = severityStrip(OPEN);
+    if (strip) {
+      root.appendChild(el("h3", { text: "What was found" }));
+      root.appendChild(strip);
+    }
 
     root.appendChild(el("h3", { text: "Project" }));
     var m = DATA.metrics || {};
@@ -2374,18 +2468,16 @@
       return;
     }
 
-    var table = el("table");
-    var body = el("tbody");
-    entries.forEach(function (row) {
-      body.appendChild(
-        el("tr", {}, [
-          el("td", { class: "rule", text: row[0] }),
-          el("td", { class: "hpct", text: String(row[1]) }),
-        ])
-      );
-    });
-    table.appendChild(body);
-    root.appendChild(table);
+    root.appendChild(
+      el("p", {
+        text:
+          plural(
+            entries.reduce(function (n, r) { return n + r[1]; }, 0),
+            "step"
+          ) + " across " + plural(entries.length, "kind") + ".",
+      })
+    );
+    root.appendChild(barChart(entries));
   }
 
   function renderInventory(root) {
@@ -3136,100 +3228,6 @@
       })
     );
 
-    renderVerdict(head);
-
-    var stats = document.getElementById("klew-stats");
-
-    /* Each figure carries a second line saying what it means for the reader.
-     * A bare count answers "how many", and the question anyone opens an audit
-     * with is "should I worry" — which a count alone cannot answer. Seven
-     * deliverables is neither good nor bad; seven of which three do not trace
-     * back to raw data is the finding. */
-    function stat(value, label, note, warn) {
-      stats.appendChild(
-        el("div", { class: "stat" + (warn ? " warn" : "") }, [
-          el("b", { text: value }),
-          el("span", { text: label }),
-          el("i", { text: note }),
-        ])
-      );
-    }
-
-    var deliverables = DATA.deliverables || [];
-    var traceable = deliverables.filter(function (d) {
-      return d.traceable;
-    }).length;
-    stat(
-      String(deliverables.length),
-      // Counts deliverables, so it must not say "programs" — six programs
-      // produce these seven things, and the label claimed the wrong noun for
-      // the number beside it.
-      "things this study produces",
-      deliverables.length === 0
-        ? "none found — check the output macros in klew.toml"
-        : traceable === deliverables.length
-          ? "all trace cleanly back to raw data"
-          : traceable + " of them trace cleanly to raw data",
-      deliverables.length > 0 && traceable < deliverables.length
-    );
-
-    var serious = OPEN.filter(function (f) {
-      return f.severity === "Critical" || f.severity === "High";
-    });
-    stat(
-      String(serious.length),
-      serious.length === 1 ? "serious problem" : "serious problems",
-      serious.length === 0
-        ? "nothing at this level"
-        : shorten(serious[0].title) +
-            (serious.length > 1
-              ? " (+" + (serious.length - 1) + " more)"
-              : ""),
-      serious.length > 0
-    );
-
-    /* Distinct dataset *names* Klew could not follow, which is not the same
-     * denominator as the coverage figure in the footer — that one is over
-     * references. Both are labelled to say which, so the two numbers are not
-     * read as a contradiction. */
-    var unfollowed = (DATA.entities || []).filter(function (e) {
-      return e.kind === "Dataset" && !isVerified(e.resolution);
-    });
-    stat(
-      String(unfollowed.length),
-      "dataset names Klew could not follow",
-      unfollowed.length === 0
-        ? "every reference resolved"
-        : commonReason(unfollowed),
-      unfollowed.length > 0
-    );
-
-    var unreached = 0;
-    OPEN.concat(ACCEPTED).forEach(function (f) {
-      if (f.rule === "DEAD004") unreached += (f.instances || []).length || 1;
-    });
-    stat(
-      String(unreached),
-      "programs nothing calls",
-      unreached === 0 ? "every program is reachable" : "possible dead weight",
-      false
-    );
-
-    if (ACCEPTED.length) {
-      stat(
-        String(ACCEPTED.length),
-        "reviewed and accepted",
-        "signed off in klew-baseline.toml"
-      );
-    }
-    if (DATA.comparison) {
-      stat(
-        String(DATA.comparison.fixed.length),
-        "fixed since last run",
-        plural((DATA.comparison.added || []).length, "new one") + " since"
-      );
-    }
-
     /* Which code this describes. Without it the document cannot be evidence:
      * the first question anyone asks of an audit artifact is how they know it
      * describes the version they are looking at. */
@@ -3312,8 +3310,28 @@
       }
     }
 
+    /* A count beside each view, so the rail says what the report contains
+     * before anything is clicked. Only where a count means something —
+     * a number next to "Overview" would be noise. */
+    var counts = {
+      inventory: (DATA.entities || []).filter(function (e) {
+        return e.kind === "Program";
+      }).length,
+      traceability: (DATA.deliverables || []).length,
+      qc: (DATA.qc_coverage || []).length,
+      macros: (DATA.entities || []).filter(function (e) {
+        return e.kind === "Macro" && !e.is_external;
+      }).length,
+      checks: OPEN.length,
+    };
+
     tabs.forEach(function (tab, index) {
-      var button = el("button", { type: "button", text: tab.label, role: "tab" });
+      var button = el("button", { type: "button", role: "tab" }, [
+        el("span", { text: tab.label }),
+      ]);
+      if (counts[tab.id]) {
+        button.appendChild(el("span", { class: "badge", text: String(counts[tab.id]) }));
+      }
       var panel = el("section", { id: "panel-" + tab.id, role: "tabpanel" });
       if (index !== 0) panel.setAttribute("hidden", "hidden");
 

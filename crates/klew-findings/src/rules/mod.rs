@@ -4,6 +4,7 @@
 pub mod documentation;
 pub mod driver;
 pub mod efficiency;
+pub mod formats;
 pub mod maintainability;
 pub mod risk;
 pub mod traceability;
@@ -38,5 +39,7 @@ pub fn all() -> Vec<Box<dyn Rule>> {
         Box::new(documentation::MissingHeader),
         Box::new(documentation::UndocumentedMacro),
         Box::new(documentation::LowCommentRatio),
+        Box::new(formats::DuplicateFormat),
+        Box::new(formats::UndefinedFormat),
     ]
 }

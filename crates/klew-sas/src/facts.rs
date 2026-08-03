@@ -85,6 +85,13 @@ pub enum Fact {
     },
     /// A format defined by `proc format`.
     DefinesFormat { name: String, at: SourceSpan },
+    /// A format applied in a `FORMAT` statement.
+    ///
+    /// Only user-defined names: SAS ships hundreds of formats, and reporting
+    /// `best.` or `yymmdd10.` as an external dependency would bury the one
+    /// case that matters — a study-specific format defined in a catalog
+    /// nobody versioned.
+    UsesFormat { name: String, at: SourceSpan },
     /// A deliverable leaving SAS: an ODS destination with a `file=`, a
     /// `PROC EXPORT`, or a configured output macro.
     ///
@@ -115,6 +122,7 @@ impl Fact {
             | Fact::AssignsMacroVar { at, .. }
             | Fact::UsesMacroVar { at, .. }
             | Fact::DefinesFormat { at, .. }
+            | Fact::UsesFormat { at, .. }
             | Fact::ProducesOutput { at, .. } => *at,
         }
     }

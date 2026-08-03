@@ -95,7 +95,11 @@
     { "from": "PROGRAMS/07_LISTING_DM.SAS", "kind": "Writes", "to": "WORK.DM_LISTING", "resolution": "Literal" },
     { "from": "PROGRAMS/07_LISTING_DM.SAS", "kind": "Reads", "to": "ADAM.ADSL", "resolution": "Literal" },
     { "from": "PROGRAMS/07_LISTING_DM.SAS", "kind": "Reads", "to": "WORK.DM_LISTING", "resolution": "Literal" },
-    { "from": "PROGRAMS/07_LISTING_DM.SAS", "kind": "Writes", "to": "L_SUBJECTS.RTF", "resolution": "Literal" }
+    { "from": "PROGRAMS/07_LISTING_DM.SAS", "kind": "Writes", "to": "L_SUBJECTS.RTF", "resolution": "Literal" },
+
+    { "from": "PROGRAMS/07_LISTING_DM.SAS", "kind": "UsesFormat", "to": "$SEXF", "resolution": "Literal" },
+    { "from": "PROGRAMS/07_LISTING_DM.SAS", "kind": "UsesFormat", "to": "$AGEGR1F", "resolution": "Literal" },
+    { "from": "PROGRAMS/07_LISTING_DM.SAS", "kind": "UsesFormat", "to": "$TRTF", "resolution": "Literal" }
   ],
 
   "properties": {

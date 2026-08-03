@@ -99,6 +99,12 @@ impl EntityRegistry {
         self.entities.get(id.0 as usize)
     }
 
+    /// Read-only view, for passes that decide something about every entity
+    /// once all the facts are in.
+    pub fn entities(&self) -> &[Entity] {
+        &self.entities
+    }
+
     pub fn into_entities(self) -> Vec<Entity> {
         self.entities
     }

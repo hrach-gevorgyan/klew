@@ -242,6 +242,19 @@ pub fn build(programs: &[ProgramInput]) -> ProjectGraph {
                     });
                 }
 
+                Fact::UsesFormat { name, at } => {
+                    let format_id =
+                        registry.intern(EntityKind::Format, name, name, Resolution::Literal);
+                    edges.push(Edge {
+                        from: *program_id,
+                        to: format_id,
+                        kind: EdgeKind::UsesFormat,
+                        at: *at,
+                        resolution: Resolution::Literal,
+                        context: None,
+                    });
+                }
+
                 // A deliverable. Modelled as a `Writes` edge to an `Output`
                 // entity so every existing lineage traversal reaches it
                 // without a special case — walking forward from a dataset now
@@ -278,6 +291,20 @@ pub fn build(programs: &[ProgramInput]) -> ProjectGraph {
                 }),
             }
         }
+    }
+
+    // A format applied but never defined here comes from a site catalog or an
+    // autoexec. Decided after every fact is in, not when the use is seen: the
+    // definition may live in a file that is walked later, and marking on first
+    // use would call a locally-defined format external half the time.
+    let external_formats: Vec<klew_model::EntityId> = registry
+        .entities()
+        .iter()
+        .filter(|e| e.kind == EntityKind::Format && e.defined_at.is_none())
+        .map(|e| e.id)
+        .collect();
+    for id in external_formats {
+        registry.mark_external(id);
     }
 
     ProjectGraph::assemble(registry.into_entities(), edges, diagnostics)

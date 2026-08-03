@@ -17,6 +17,12 @@ pub enum EdgeKind {
     Defines,
     /// Program or macro → macro variable.
     UsesMacroVar,
+    /// A format applied in a `FORMAT` statement.
+    ///
+    /// Its own kind rather than `Reads`: lineage walks reads and writes, and a
+    /// format arriving on that walk would put `$SEXF` in the chain between a
+    /// table and its raw data, which is not where a reader expects to find it.
+    UsesFormat,
     /// Program → library.
     AssignsLibref,
 }

@@ -190,6 +190,19 @@ Fan-in relative to the project's own distribution was considered instead of a fi
 
 ---
 
+## Formats
+
+### FMT001 — Format defined more than once
+**Severity:** High
+**Detects:** One format name with more than one `PROC FORMAT` definition anywhere in the project.
+**Evidence:** the name, and every definition site
+**Why it matters:** Whichever definition runs last decides what a table says, so the output depends on run order rather than on the spec. Each file reads correctly on its own, which is what makes this hard to find by reading — only the pair is wrong. If the value lists differ, outputs built with each are labelled differently.
+
+### FMT002 — Format used but not defined here
+**Severity:** Info · reported as a **limitation**, not a defect
+**Detects:** A format applied in a `FORMAT` statement with no definition in the scanned code.
+**Why it matters:** It comes from a site-wide catalog or an autoexec, which is normal. It is reported so the dependency is stated: whoever owns that catalog can change what this study's outputs say without touching this code.
+
 ## Design rules for all findings
 
 1. **Deterministic text.** `detail` is generated from a template over structured `evidence`. Never free prose, never AI-generated. The same input always produces the same string.

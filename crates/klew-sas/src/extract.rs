@@ -1025,6 +1025,57 @@ impl<'a> Extractor<'a> {
         });
     }
 
+    /// `format sex $sexf. age 3.;` — every user-defined format applied here.
+    ///
+    /// A format reference is a word followed by `.`, optionally `$`-prefixed
+    /// and optionally carrying a width (`$racecd8.`). Built-in names are
+    /// dropped: a study applies dozens of them and none is a dependency
+    /// anybody has to manage.
+    fn extract_format_uses(&mut self, from: usize, to: usize) {
+        if !self.word_at(from).eq_ignore_ascii_case("format") {
+            return;
+        }
+
+        let mut index = from + 1;
+        while index < to {
+            if self.text_at(index) != "." {
+                index += 1;
+                continue;
+            }
+
+            // Walk back over the width digits to the name itself.
+            let Some(word) = self.previous_significant(index, from) else {
+                index += 1;
+                continue;
+            };
+            let raw = self.text_at(word).to_string();
+            let name = raw
+                .trim_end_matches(|c: char| c.is_ascii_digit())
+                .to_string();
+            if name.is_empty() {
+                index += 1;
+                continue;
+            }
+
+            let dollar = self
+                .previous_significant(word, from)
+                .is_some_and(|i| self.text_at(i) == "$");
+            let full = if dollar {
+                format!("${name}")
+            } else {
+                name.clone()
+            };
+
+            if !is_builtin_format(&full) {
+                self.facts.push(Fact::UsesFormat {
+                    name: full.to_ascii_uppercase(),
+                    at: self.span_of(word),
+                });
+            }
+            index += 1;
+        }
+    }
+
     /// PROC DATASETS names members in statements, not options. Until those are
     /// modelled, every one of them must be reported rather than vanish.
     fn diagnose_datasets_statement(&mut self, from: usize, to: usize) {
@@ -1184,6 +1235,10 @@ impl<'a> Extractor<'a> {
     /// Constructs that matter wherever they appear: runtime code generation,
     /// `call symput`, and macro calls.
     fn scan_statement_for_side_effects(&mut self, from: usize, to: usize, _context: &StepContext) {
+        // A `format` statement is legal in a data step and in most procs, so
+        // it is picked up here rather than only under PROC FORMAT.
+        self.extract_format_uses(from, to);
+
         let mut i = from;
         while i <= to && i < self.tokens.len() {
             let token = &self.tokens[i];
@@ -1762,4 +1817,34 @@ impl CallArgs {
         }
         None
     }
+}
+
+/// SAS's own formats, which are not a dependency anyone manages.
+///
+/// Deliberately generous rather than exhaustive: a built-in wrongly treated as
+/// user-defined produces a false finding, while a user format wrongly treated
+/// as built-in produces a missing one. Neither is good, but the first fires on
+/// every study and would get the whole check switched off — and the names here
+/// are the ones that actually appear in clinical code.
+///
+/// Anything matching `w.d` — a bare numeric like `8.2` — never reaches this
+/// function, because it has no leading word.
+fn is_builtin_format(name: &str) -> bool {
+    let lower = name.to_ascii_lowercase();
+    let bare = lower.trim_start_matches('$');
+
+    matches!(
+        bare,
+        // Character
+        "char" | "quote" | "upcase" | "hex" | "binary" | "octal" | "varying" | "ascii" | "ebcdic"
+        // Numeric
+        | "best" | "comma" | "commax" | "dollar" | "dollarx" | "e" | "float" | "frac"
+        | "percent" | "percentn" | "negparen" | "words" | "wordf" | "z" | "ssn" | "zd"
+        // Date and time
+        | "date" | "datetime" | "day" | "ddmmyy" | "ddmmyyx" | "downame" | "dtdate"
+        | "dtmonyy" | "dtyear" | "hhmm" | "hour" | "julian" | "juldate" | "mmddyy"
+        | "mmddyyx" | "mmyy" | "monname" | "month" | "monyy" | "nldate" | "nltime"
+        | "qtr" | "time" | "timeampm" | "tod" | "weekdate" | "weekday" | "worddate"
+        | "year" | "yymmdd" | "yymmddx" | "yymm" | "yymon" | "yyq" | "yyqr"
+    ) || bare.starts_with("nl")
 }

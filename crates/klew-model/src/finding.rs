@@ -200,6 +200,17 @@ pub enum Evidence {
     ExternalInclude {
         target: String,
     },
+    /// FMT001 — one format name, several `PROC FORMAT` definitions. Every
+    /// definition is carried, because the finding is the disagreement between
+    /// them rather than any one of them.
+    DuplicateFormat {
+        name: String,
+        definitions: Vec<SourceSpan>,
+    },
+    /// FMT002 — a format applied but defined outside the scanned code.
+    UndefinedFormat {
+        name: String,
+    },
     /// TRACE003 — `%name(...)` with no definition anywhere in the project.
     UndefinedMacro {
         name: String,

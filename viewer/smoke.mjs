@@ -77,7 +77,7 @@ function run(path) {
   const data = JSON.parse(readFileSync(path, "utf8"));
 
   const slots = new Map();
-  for (const id of ["klew-header", "klew-stats", "klew-tabs", "klew-main", "klew-coverage"]) {
+  for (const id of ["klew-header", "klew-tabs", "klew-main", "klew-coverage"]) {
     slots.set(id, element("div"));
   }
 
@@ -142,7 +142,7 @@ function run(path) {
   // `raw_name` is what the programmer typed. Anywhere the uppercase form
   // reaches the page is a rendering that reached for the wrong field, and
   // checking it by reading the source missed one for months.
-  const rendered = JSON.stringify([main, slots.get("klew-stats")].map((n) => n));
+  const rendered = JSON.stringify(main);
   const shouted = [...new Set(rendered.match(/[A-Z0-9_]+\/[A-Z0-9_]+\.SAS/g) ?? [])];
   if (shouted.length) {
     failures.push(
@@ -154,14 +154,15 @@ function run(path) {
   // nonsense qualifier under it reads as broken. KLEW_SMOKE_HEADER=1 prints
   // it so the wording can be checked against a real project.
   if (process.env.KLEW_SMOKE_HEADER) {
-    for (const node of slots.get("klew-header").children) {
-      if (node.className === "verdict-box") {
-        for (const line of node.children) console.log("   " + line.textContent);
+    // The verdict moved into Overview when the header stopped repeating it.
+    const walk = (n) => {
+      if (n.className === "verdict-box") {
+        for (const line of n.children) console.log("   " + line.textContent);
+        return;
       }
-    }
-    for (const stat of slots.get("klew-stats").children) {
-      console.log("   " + stat.children.map((c) => c.textContent).join("  |  "));
-    }
+      for (const c of n.children ?? []) walk(c);
+    };
+    walk(main);
     for (const node of slots.get("klew-coverage").children) {
       console.log("   footer: " + (node.children[0]?.textContent ?? ""));
     }
