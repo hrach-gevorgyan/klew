@@ -1296,8 +1296,21 @@
     }
 
     push("Setup", band("Setup"));
-    push("Macro libraries", band("MacroLibrary"));
-    push("Driver", band("Driver"));
+
+    /* Collapsed to a count. Eleven filenames is noise on a screen answering
+     * "what runs when" — macro libraries are loaded, not run, and which file
+     * a macro lives in is a question for the Programs list. */
+    var libFiles = band("MacroLibrary");
+    if (libFiles.length) {
+      var macroCount = (DATA.entities || []).filter(function (e) {
+        return e.kind === "Macro" && !e.is_external;
+      }).length;
+      lines.push("Macro library");
+      lines.push(
+        "    " + plural(libFiles.length, "file") + ", " + plural(macroCount, "macro")
+      );
+      lines.push("");
+    }
 
     // Waves over the analysis programs only.
     var wave = 0;
@@ -1311,8 +1324,49 @@
       push("Wave " + wave, production);
     });
 
-    push("QC", band("QC"));
     push("Outputs", band("Output"));
+    push("QC", band("QC"));
+
+    /* The driver goes last, not first. It has no data dependencies, so a
+     * topological sort puts it in wave 0 alongside the programs it runs —
+     * true and backwards. What a reader wants from it is coverage: how much
+     * of the study above does one command actually run. */
+    var drivers = (DATA.entities || []).filter(function (e) {
+      return e.kind === "Program" && e.role === "Driver";
+    });
+    drivers.forEach(function (driver) {
+      var runs = {};
+      (DATA.edges || []).forEach(function (edge) {
+        var target = entityById[edge.to];
+        if (edge.from === driver.id && target && target.kind === "Program") {
+          runs[edge.to] = true;
+        }
+      });
+      /* Counted against the programs actually listed above — macro libraries
+       * are collapsed to a count and are loaded rather than run, so including
+       * them makes the driver look like it misses twelve programs when it
+       * misses one. This number has to agree with the "Not reached" band
+       * directly below it. */
+      var programs = (DATA.entities || []).filter(function (e) {
+        return (
+          e.kind === "Program" &&
+          e.role !== "Driver" &&
+          e.role !== "MacroLibrary"
+        );
+      }).length;
+      lines.push("Driver");
+      lines.push(
+        "    " +
+          shortName(driver) +
+          " — runs " +
+          Object.keys(runs).length +
+          " of the " +
+          programs +
+          " above"
+      );
+      lines.push("");
+    });
+
     push("Not reached by any driver", band("Adhoc"));
     push("Unclassified — Klew could not tell", band("Unclassified"));
 
