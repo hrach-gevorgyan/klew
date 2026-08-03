@@ -7,6 +7,8 @@ pub mod efficiency;
 pub mod formats;
 pub mod maintainability;
 pub mod risk;
+pub mod safeguards;
+pub mod statements;
 pub mod traceability;
 
 use crate::rule::Rule;
@@ -39,6 +41,11 @@ pub fn all() -> Vec<Box<dyn Rule>> {
         Box::new(documentation::MissingHeader),
         Box::new(documentation::UndocumentedMacro),
         Box::new(documentation::LowCommentRatio),
+        Box::new(safeguards::SourceOverwritten),
+        Box::new(safeguards::MultipleWriters),
+        Box::new(safeguards::MergeWithoutBy),
+        Box::new(safeguards::MergeWithoutIn),
+        Box::new(safeguards::QcIndependence),
         Box::new(formats::DuplicateFormat),
         Box::new(formats::UndefinedFormat),
     ]

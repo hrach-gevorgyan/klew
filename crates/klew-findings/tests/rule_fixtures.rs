@@ -84,6 +84,31 @@ const CASES: &[Case] = &[
         age_seconds: 0,
     },
     Case {
+        rule: "SAFE001",
+        thresholds: &[],
+        age_seconds: 0,
+    },
+    Case {
+        rule: "SAFE002",
+        thresholds: &[],
+        age_seconds: 0,
+    },
+    Case {
+        rule: "SAFE010",
+        thresholds: &[],
+        age_seconds: 0,
+    },
+    Case {
+        rule: "SAFE011",
+        thresholds: &[],
+        age_seconds: 0,
+    },
+    Case {
+        rule: "QC010",
+        thresholds: &[],
+        age_seconds: 0,
+    },
+    Case {
         rule: "FMT001",
         thresholds: &[],
         age_seconds: 0,

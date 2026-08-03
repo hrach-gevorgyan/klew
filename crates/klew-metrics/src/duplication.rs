@@ -342,3 +342,50 @@ fn hash_token(token: &Token, source: &str) -> u64 {
     }
     hash
 }
+
+/// How much of two programs is the same code, 0.0–1.0.
+///
+/// The measure behind QC010. Double programming only validates anything if
+/// the two implementations are independent; if the QC programmer started from
+/// a copy of the DEV program, `PROC COMPARE` passes and proves nothing. No
+/// other tool looks for this, and it reaches regulators.
+///
+/// Jaccard overlap of normalized k-token shingles. Normalized, so renaming a
+/// variable or changing a threshold does not disguise a copy; shingles rather
+/// than a token bag, so two programs that use the same vocabulary in a
+/// different order do not look alike.
+///
+/// Returns `None` when either program is too short to shingle, which is not
+/// the same as "independent" and must not be reported as such.
+pub fn similarity(a: &LexResult, b: &LexResult, k: usize) -> Option<f32> {
+    let left = shingles(a, k);
+    let right = shingles(b, k);
+    if left.is_empty() || right.is_empty() {
+        return None;
+    }
+
+    let shared = left.intersection(&right).count();
+    let total = left.union(&right).count();
+    if total == 0 {
+        return None;
+    }
+    Some(shared as f32 / total as f32)
+}
+
+/// Hashes of every window of `k` consecutive normalized tokens.
+fn shingles(lexed: &LexResult, k: usize) -> std::collections::HashSet<u64> {
+    let tokens = normalize(lexed);
+    let mut out = std::collections::HashSet::new();
+    if tokens.len() < k || k == 0 {
+        return out;
+    }
+    for window in tokens.windows(k) {
+        let mut hash: u64 = 0xcbf2_9ce4_8422_2325;
+        for token in window {
+            hash ^= token.hash;
+            hash = hash.wrapping_mul(0x1000_0000_01b3);
+        }
+        out.insert(hash);
+    }
+    out
+}

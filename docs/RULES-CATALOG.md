@@ -190,6 +190,42 @@ Fan-in relative to the project's own distribution was considered instead of a fi
 
 ---
 
+## Safeguards
+
+Operations where the code compiles, the log is clean, and the result is wrong or unrecoverable. That is why these outrank style.
+
+### SAFE001 — Source dataset overwritten
+**Severity:** High
+**Detects:** A step that reads a permanent dataset and writes the same name.
+**Evidence:** the dataset
+**Why it matters:** `data sdtm.ae; set sdtm.ae;` destroys its own input. There is no prior version to compare against and no way back short of re-running everything upstream — which in a locked study can mean asking for a data transfer again.
+
+### SAFE002 — Permanent dataset written by more than one program
+**Severity:** High
+**Detects:** Two or more programs writing the same permanent dataset.
+**Evidence:** the dataset and every writer
+**Why it matters:** Which version survives depends on which program ran last, and nothing in either file says so. A rerun in a different order silently changes what ships.
+
+### SAFE010 — MERGE without BY
+**Severity:** High
+**Detects:** A `MERGE` in a data step with no `BY` statement.
+**Why it matters:** SAS then joins record 1 to record 1, record 2 to record 2. Correct only if both inputs are already sorted identically and have exactly the same rows, and nothing checks that.
+
+### QC010 — QC program resembles the code it checks
+**Severity:** High above the review threshold, Medium above the notable one
+**Detects:** A program running `PROC COMPARE` whose code is substantially the same as a program producing a dataset it reads.
+**Evidence:** both program paths and the similarity ratio
+**Method:** Jaccard overlap of normalised 5-token shingles. Normalised, so renaming a variable or changing a threshold does not disguise a copy; shingles rather than a token bag, so two programs with the same vocabulary in a different order do not look alike.
+**Thresholds:** `QC010.notable_ratio` (0.25), `QC010.review_ratio` (0.50), `QC010.shingle_tokens` (5).
+**Why it matters:** Double programming proves something only when the two implementations are independent. Where the QC program began as a copy, `PROC COMPARE` passes because the same mistake is on both sides — and nothing else in this space looks for it.
+
+**Always phrased as "review", never as an accusation.** Shared boilerplate is real: a house header, a libname block, the same `%include` list. The finding is a prompt to look at what the shared code actually is.
+
+### SAFE011 — MERGE without IN= on every contributor
+**Severity:** Medium
+**Detects:** A `MERGE` with `BY` where fewer contributors carry `IN=` than there are datasets.
+**Why it matters:** A subject present in only one input still produces a row, with the other side's variables missing. That is how someone outside the population ends up counted.
+
 ## Formats
 
 ### FMT001 — Format defined more than once

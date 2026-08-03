@@ -207,6 +207,27 @@ pub enum Evidence {
         name: String,
         definitions: Vec<SourceSpan>,
     },
+    /// SAFE001 — a step whose input and output are the same dataset.
+    SourceOverwritten {
+        dataset: String,
+    },
+    /// SAFE002 — one permanent dataset, several programs writing it.
+    MultipleWriters {
+        dataset: String,
+        writers: Vec<EntityId>,
+    },
+    /// SAFE010 / SAFE011 — a MERGE that will join the wrong records.
+    UnsafeMerge {
+        datasets: Vec<String>,
+        reason: String,
+    },
+    /// QC010 — how much of a QC program is the same code as the program it
+    /// checks. `ratio` is 0.0–1.0.
+    QcSimilarity {
+        qc_program: String,
+        dev_program: String,
+        ratio: f32,
+    },
     /// FMT002 — a format applied but defined outside the scanned code.
     UndefinedFormat {
         name: String,

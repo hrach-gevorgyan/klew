@@ -330,3 +330,50 @@ fn permanent_and_work_datasets_are_counted_apart() {
         "the two must account for every dataset, with none double-counted"
     );
 }
+
+// ------------------------------------------------------ QC010's similarity
+
+fn lexed_of(source: &str) -> LexResult {
+    lex(FileId(0), source.as_bytes())
+}
+
+#[test]
+fn a_program_is_identical_to_itself() {
+    let text = "data adam.adsl;\n   set sdtm.dm;\n   saffl = \"Y\";\n   if age >= 18;\nrun;\n";
+    let s =
+        klew_metrics::similarity(&lexed_of(text), &lexed_of(text), 5).expect("both long enough");
+    assert!((s - 1.0).abs() < 0.001, "identical code is 1.0, got {s}");
+}
+
+#[test]
+fn a_renamed_copy_is_still_recognised_as_a_copy() {
+    // The case QC010 exists for. A QC programmer who copied the DEV program
+    // and renamed the output has not independently reimplemented anything,
+    // and normalization is what stops the rename hiding it.
+    let dev = "data adam.adsl;\n   set sdtm.dm;\n   saffl = \"Y\";\n   if age >= 18;\n   agegr1 = \"ADULT\";\nrun;\n";
+    let qc = "data qc.adsl;\n   set sdtm.dm;\n   saffl = \"Y\";\n   if age >= 21;\n   agegr1 = \"ADULT\";\nrun;\n";
+    let s = klew_metrics::similarity(&lexed_of(dev), &lexed_of(qc), 5).expect("long enough");
+    assert!(s > 0.5, "a renamed copy must read as similar, got {s}");
+}
+
+#[test]
+fn two_independent_implementations_are_not_similar() {
+    // The near miss, and the one that decides whether the check is usable. Two
+    // people solving the same problem their own way must not be accused.
+    let dev = "data adam.adsl;\n   set sdtm.dm;\n   saffl = \"Y\";\n   if age >= 18;\nrun;\n";
+    let qc = "proc sql;\n   create table qc.adsl as\n   select usubjid, age, \"Y\" as saffl\n     from sdtm.dm\n    where age ge 18;\nquit;\n";
+    let s = klew_metrics::similarity(&lexed_of(dev), &lexed_of(qc), 5).expect("long enough");
+    assert!(
+        s < 0.25,
+        "independent work must read as independent, got {s}"
+    );
+}
+
+#[test]
+fn a_program_too_short_to_shingle_reports_nothing() {
+    // Not zero. "Too short to judge" and "independent" are different answers.
+    assert_eq!(
+        klew_metrics::similarity(&lexed_of("run;\n"), &lexed_of("run;\n"), 20),
+        None
+    );
+}
