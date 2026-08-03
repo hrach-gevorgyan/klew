@@ -120,3 +120,36 @@ fn simple_study_raises_nothing_serious() {
         serious.join("\n")
     );
 }
+
+#[test]
+fn adsl_feeding_every_table_is_not_a_finding() {
+    // R28. ADSL is read by ten programs in abc001_study because that is what
+    // ADSL is for — every study of this design looks like this. Firing High
+    // here teaches a reader that High is noise, which then hides the circular
+    // dependency that is real.
+    let project = load("abc001_study");
+    let hubs = only(&findings(&project), "RISK001");
+
+    for finding in &hubs {
+        assert!(
+            !finding.title.contains("ADSL"),
+            "ADSL doing its job is not a single point of failure: {}",
+            finding.title
+        );
+    }
+}
+
+#[test]
+fn a_utility_macro_everything_calls_is_still_a_finding() {
+    // The trigger half, and the line the exclusion must not cross.
+    // %ASSERT_EXISTS breaks twelve places if it is wrong, and nothing about
+    // the study's design requires that.
+    let project = load("abc001_study");
+    let hubs = only(&findings(&project), "RISK001");
+
+    assert!(
+        hubs.iter().any(|f| f.title.contains("ASSERT_EXISTS")),
+        "a widely-called utility macro is a real single point of failure: {:?}",
+        hubs.iter().map(|f| &f.title).collect::<Vec<_>>()
+    );
+}

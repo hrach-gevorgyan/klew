@@ -31,6 +31,7 @@ impl Rule for SinglePointOfFailure {
             .iter()
             .filter(|entity| matches!(entity.kind, EntityKind::Macro | EntityKind::Dataset))
             .filter(|entity| !context.is_ignored("RISK001", &entity.name))
+            .filter(|entity| !is_expected_hub(entity))
             .filter_map(|entity| {
                 let fan_in = context.graph.fan_in(entity.id);
                 if fan_in < threshold {
@@ -88,6 +89,26 @@ impl Rule for SinglePointOfFailure {
             })
             .collect()
     }
+}
+
+/// Datasets whose high fan-in is the study's design working, not a risk.
+///
+/// ADSL is read by every table in every study built this way — that is what a
+/// subject-level dataset is for. Reporting it as a single point of failure is
+/// true in the narrow sense and useless: it fires on every study on earth, and
+/// a High that fires everywhere teaches a reader to skip Highs, which then
+/// hides the ones that are real.
+///
+/// Matched on the member name, so `ADAM.ADSL` and a shop's own library prefix
+/// both count. Shops with other structural hubs add them under
+/// `[rules.RISK001] ignore_entities`; this is the shipped default, not the
+/// whole list.
+fn is_expected_hub(entity: &klew_model::Entity) -> bool {
+    if entity.kind != EntityKind::Dataset {
+        return false;
+    }
+    let member = entity.name.rsplit('.').next().unwrap_or(&entity.name);
+    matches!(member, "ADSL")
 }
 
 /// RISK002 — complex *and* undocumented. Either alone is usually fine.

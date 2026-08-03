@@ -1,3 +1,3 @@
 data work.r12;
-   set adam.adsl;
+   set adam.adeff;
 run;

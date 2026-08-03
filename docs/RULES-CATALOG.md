@@ -67,7 +67,10 @@ problem rather than one occurrence, because the card may stand for fourteen.
 **Detects:** A macro or dataset with fan-in above threshold (default 10).
 **Evidence:** dependent entity list, fan-in count
 **Why it matters:** The clearest translation of engineering structure into business risk. "If this one macro is wrong, 23 programs produce wrong output."
-**Threshold:** configurable; note that ADSL will legitimately have very high fan-in in every study — consider a dataset-specific threshold or an allowlist so the rule doesn't cry wolf.
+**Threshold:** configurable (`RISK001.fan_in_threshold`, default 10).
+**Shipped exclusion:** datasets whose member name is `ADSL`, in any library. ADSL is read by every table in every study built this way, so flagging it fires on every study on earth — and a High that always fires teaches readers to skip Highs, which then hides the ones that are real. Add other structural hubs under `[rules.RISK001] ignore_entities`.
+
+Fan-in relative to the project's own distribution was considered instead of a fixed threshold and rejected: on `abc001_study` it selects the same entities, and it would make a finding appear or vanish because an unrelated program was added to the folder.
 
 ### RISK002 — Complexity hotspot
 **Severity:** Medium–High

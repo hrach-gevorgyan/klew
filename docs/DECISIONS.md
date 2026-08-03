@@ -1240,6 +1240,48 @@ log at 10× and 20× were each run over the fixture. Soft saturation gave a
 
 ---
 
+## D033 — RISK001 ships with ADSL excluded
+**Status:** accepted
+**Date:** 2026-08-03
+
+**Context:** RISK001 fired High on `ADAM.ADSL` for having ten dependents.
+`RULES-CATALOG.md` predicted this when the rule was written and deferred it.
+
+ADSL feeding every table is the study design working. The finding is true in
+the narrow sense and fires on every study built this way, and a High that
+always fires trains a reader to skip Highs — which then hides the circular
+macro dependency sitting next to it, which is real.
+
+**Decision:** Datasets whose member name is `ADSL`, in any library, are
+excluded from RISK001 outright rather than given a higher threshold. Shops
+with their own structural hubs add them under `[rules.RISK001]
+ignore_entities`; this is a shipped default, not the whole list.
+
+Fan-in relative to the project's own distribution was the spec's alternative
+suggestion. Rejected after measuring: it selects the same entities on
+`abc001_study`, and it would make a finding appear or disappear because an
+unrelated program was added to the folder — the same input producing a
+different verdict depending on what else is in the directory.
+
+**Consequences:** Two Highs remain on `abc001_study`, and both survive the
+test the spec set — would a lead escalate this? `%ASSERT_EXISTS` breaks twelve
+places if it is wrong and nothing about the design requires that, and the
+circular macro pair has no correct run order.
+
+Both RISK001 fixtures moved from ADSL to ADEFF. The trigger had to, since it
+was built on the newly excluded dataset and was failing. The near-miss did not
+have to — it would have passed either way, and that was the reason to change
+it. A near-miss that passes because of the exclusion *and* because it is under
+the threshold tests neither.
+
+Problem cards on `abc001_study` land at 13 against the spec's target of 12,
+of which 9 are above Info. The remaining cards are each a distinct kind of
+decision, and no two could be merged without hiding one of them. Raising a
+threshold to reach a round number would suppress real findings, so the count
+stands and the thresholds stay where D029 calibrated them.
+
+---
+
 ## Template for new entries
 
 ```
