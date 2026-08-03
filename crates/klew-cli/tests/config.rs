@@ -63,8 +63,6 @@ fn default_thresholds_match_the_rules_catalog() {
         ("MAINT001.max_params", 10.0),
         ("MAINT002.max_nesting_depth", 5.0),
         ("DOC001.header_lines", 20.0),
-        ("cost.hourly_rate", 75.0),
-        ("cost.maintenance_factor", 0.05),
     ] {
         assert_eq!(
             config.thresholds.get(key).copied(),

@@ -44,8 +44,6 @@ const DEFAULT_THRESHOLDS: &[(&str, f32)] = &[
     // reaches full risk in the composite score.
     ("risk.staleness_days", 365.0),
     ("risk.unresolvable_refs", 5.0),
-    ("cost.hourly_rate", 75.0),
-    ("cost.maintenance_factor", 0.05),
 ];
 
 /// HARD002 has high false-positive risk and ships disabled per
@@ -101,7 +99,7 @@ pub enum ConfigError {
 #[derive(Debug, Clone, PartialEq)]
 pub struct Config {
     pub risk_weights: BTreeMap<String, f32>,
-    /// Keyed `RULE.key` or `cost.key`.
+    /// Keyed `RULE.key` or `risk.key`.
     pub thresholds: BTreeMap<String, f32>,
     pub disabled_rules: Vec<String>,
     pub severity_overrides: BTreeMap<String, Severity>,

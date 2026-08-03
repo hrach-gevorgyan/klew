@@ -95,7 +95,7 @@ test to apply before adding one, not a field to fill in afterwards.
 **Severity:** Medium–High (scales with size × occurrences)
 **Detects:** Normalized token sequences of ≥ N tokens (default 50) appearing in more than one location.
 **Evidence:** clone group ID, token count, all occurrence spans
-**Cost formula:** `duplicated_lines × (occurrences - 1) × maintenance_factor` (default 0.05 hours/line)
+**Size in the title:** the block's line count, because "the same ~23 lines" is recognisable in a list where "the same 187 tokens" is not.
 **Tuning note:** clinical SAS has heavy boilerplate headers. Normalization must strip comments, and the threshold needs calibration against real fixtures or this rule will produce nothing but noise.
 
 ### DEAD001 — Macro defined but never called
@@ -180,7 +180,7 @@ test to apply before adding one, not a field to fill in afterwards.
 3. **Acknowledge uncertainty.** Where a rule is heuristic (DEAD001, EFF002, HARD002), the text says so. Overclaiming destroys trust faster than missing a finding.
 4. **No individual attribution.** Per D010 — findings describe code, never people.
 5. **Suppressible.** Every rule can be disabled or have its severity overridden in `klew.toml`. Users know their codebase better than the defaults do.
-6. **Conservative cost estimates.** Where `estimated_cost_hours` is produced, err low. An inflated number gets the whole tool dismissed.
+6. **No number nobody believes.** Cost estimation was removed in D019: `1.15 hours of technical debt for an entire codebase` is not credible, and one disbelieved number on a page takes the rest of the page with it. A rule may say a thing is expensive; it may not put an hour figure on it without calibration that does not yet exist.
 
 ## Configuration
 
@@ -195,10 +195,6 @@ severity_override = "high"
 [rules.RISK001]
 fan_in_threshold = 10
 ignore_entities = ["WORK.ADSL"]
-
-[cost]
-hourly_rate = 75
-maintenance_factor = 0.05
 ```
 
 ## Adding a rule

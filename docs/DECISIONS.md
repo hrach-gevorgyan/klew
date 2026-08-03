@@ -528,6 +528,54 @@ drift in either direction unnoticed. It now reads the catalog headings.
 
 ---
 
+## D019 — Cost estimation is removed
+**Status:** accepted
+**Date:** 2026-08-03
+**Schema:** 0.2.0 → 0.3.0 (breaking — a field is removed)
+
+**Context:** An external review of the first full report (`KLEW-REBUILD-SPEC.md`,
+R6) put it plainly: `total_estimated_cost_hours: 1.15` tells a study lead their
+entire codebase carries seventy-five minutes of technical debt. Nobody believes
+that, and once one number on a page is disbelieved the rest goes with it.
+
+The estimate was never calibrated. `duplicated_lines × (occurrences − 1) ×
+0.05 hours` is a plausible-looking formula with no evidence behind either
+constant, and the fixture it was tuned against averages thirty lines per
+program. It produced a number precise to two decimal places and accurate to
+nothing.
+
+It was also answering a question nobody asked. A lead does not need to know how
+many hours it would take to tidy the code; they need to know what will bite them
+before database lock.
+
+**Decision:** Removed entirely — `Finding::estimated_cost_hours`,
+`ProjectMetrics::total_estimated_cost_hours`, `DraftBuilder::cost_hours`,
+`registry::total_cost_hours`, `AnalysisContext::hourly_rate` and
+`maintenance_factor`, and the `[cost]` config block.
+
+DUP001 keeps the line count it used to compute cost from, because "the same ~23
+lines appear in 3 places" is what makes that finding recognisable in a list.
+That is a description, not an estimate.
+
+The rules catalog's sixth writing principle changes from "conservative cost
+estimates" to "no number nobody believes". A rule may say a thing is expensive;
+it may not attach an hour figure without calibration that does not exist.
+
+**Consequences:** Breaking, hence 0.3.0. Removing a field cannot be papered
+over with `#[serde(default)]` the way the 0.2.0 additions were, so a 0.2.0
+report will not deserialize — which the `--compare` guard already refuses on
+the minor version, for exactly this reason.
+
+Cost estimation can return in a paid tier with real calibration behind it:
+timing data from actual remediation, not a constant someone picked. Until then
+its absence is more honest than its presence.
+
+Rejected: keeping the field in `audit.json` while hiding it from the HTML. That
+leaves a number we do not believe in the public contract, where someone else
+will build on it.
+
+---
+
 ## Template for new entries
 
 ```

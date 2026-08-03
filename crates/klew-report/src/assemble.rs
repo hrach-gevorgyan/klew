@@ -85,7 +85,6 @@ pub fn build(input: ReportInput) -> AuditResult {
         })
         .cloned()
         .collect();
-    metrics.total_estimated_cost_hours = klew_findings::total_cost_hours(&open);
     metrics.open_problem_count = open.len() as u32;
     metrics.accepted_count = findings
         .iter()

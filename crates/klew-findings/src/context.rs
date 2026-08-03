@@ -49,9 +49,6 @@ pub struct AnalysisContext<'a> {
     pub severity_overrides: BTreeMap<String, Severity>,
     /// Entity names a rule was told to ignore, by rule ID.
     pub ignores: BTreeMap<String, Vec<String>>,
-    /// Hourly rate and maintenance factor for cost estimates.
-    pub hourly_rate: f32,
-    pub maintenance_factor: f32,
     /// Passed in rather than read from the clock, so a run is reproducible.
     pub now: i64,
 }

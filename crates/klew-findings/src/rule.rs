@@ -45,7 +45,6 @@ pub struct Draft {
     pub locations: Vec<SourceSpan>,
     pub entities: Vec<klew_model::EntityId>,
     pub evidence: Evidence,
-    pub estimated_cost_hours: Option<f32>,
     /// Overrides the rule's default, for rules whose severity scales.
     pub severity: Option<Severity>,
 }
@@ -57,7 +56,6 @@ pub struct DraftBuilder {
     locations: Vec<SourceSpan>,
     entities: Vec<klew_model::EntityId>,
     evidence: Evidence,
-    cost: Option<f32>,
     severity: Option<Severity>,
 }
 
@@ -72,7 +70,6 @@ impl DraftBuilder {
             locations: vec![span],
             entities: Vec::new(),
             evidence,
-            cost: None,
             severity: None,
         }
     }
@@ -109,11 +106,6 @@ impl DraftBuilder {
         self
     }
 
-    pub fn cost_hours(mut self, hours: f32) -> Self {
-        self.cost = Some(hours);
-        self
-    }
-
     pub fn severity(mut self, severity: Severity) -> Self {
         self.severity = Some(severity);
         self
@@ -127,7 +119,6 @@ impl DraftBuilder {
             locations: self.locations,
             entities: self.entities,
             evidence: self.evidence,
-            estimated_cost_hours: self.cost,
             severity: self.severity,
         }
     }
@@ -159,7 +150,6 @@ pub(crate) fn finalize(
         locations: draft.locations,
         entities: draft.entities,
         evidence: draft.evidence,
-        estimated_cost_hours: draft.estimated_cost_hours,
         snippet: None,
     }
 }

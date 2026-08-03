@@ -144,7 +144,6 @@ fn sample_findings() -> Vec<klew_model::Finding> {
         evidence: Evidence::HardcodedPath {
             path: "C:\\studies\\abc001\\raw".to_string(),
         },
-        estimated_cost_hours: None,
         snippet: None,
     }]
 }

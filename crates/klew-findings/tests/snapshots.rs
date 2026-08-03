@@ -23,17 +23,13 @@ fn render(name: &str) -> String {
         // actually acts on, so it needs the same protection against a careless
         // edit as the detail text.
         out.push_str(&format!(
-            "\n[{:?}/{:?}] {} {} @ {where_}\n  {}\n  do: {}\n  {}\n",
+            "\n[{:?}/{:?}] {} {} @ {where_}\n  {}\n  do: {}\n",
             finding.kind,
             finding.severity,
             finding.rule.as_str(),
             finding.title,
             finding.detail,
             finding.remedy.as_deref().unwrap_or("—"),
-            finding
-                .estimated_cost_hours
-                .map(|h| format!("cost: {h:.2}h"))
-                .unwrap_or_else(|| "cost: —".to_string()),
         ));
     }
     out

@@ -114,7 +114,6 @@ pub struct Finding {
     pub locations: Vec<SourceSpan>,
     pub entities: Vec<EntityId>,
     pub evidence: Evidence,
-    pub estimated_cost_hours: Option<f32>,
     /// Omitted under `--no-snippets`; the spans remain.
     pub snippet: Option<String>,
 }

@@ -85,12 +85,6 @@ fn user_enabled(context: &AnalysisContext, name: &str) -> bool {
             .any(|key| key.to_ascii_uppercase().starts_with(&format!("{name}.")))
 }
 
-/// Total estimated remediation cost, where rules produced one.
-pub fn total_cost_hours(findings: &[Finding]) -> Option<f32> {
-    let total: f32 = findings.iter().filter_map(|f| f.estimated_cost_hours).sum();
-    (total > 0.0).then_some(total)
-}
-
 /// Counts by severity, for the project summary.
 pub fn count_by_severity(findings: &[Finding]) -> std::collections::BTreeMap<Severity, u32> {
     let mut counts = std::collections::BTreeMap::new();

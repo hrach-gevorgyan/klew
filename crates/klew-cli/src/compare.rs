@@ -175,7 +175,6 @@ mod tests {
             evidence: Evidence::HardcodedPath {
                 path: "p".to_string(),
             },
-            estimated_cost_hours: None,
             snippet: None,
         }
     }
@@ -210,7 +209,6 @@ mod tests {
                 avg_complexity: 0.0,
                 duplication_ratio: 0.0,
                 resolution_coverage: 0.0,
-                total_estimated_cost_hours: None,
             },
             run_order: Default::default(),
             comparison: None,
@@ -300,7 +298,7 @@ mod tests {
             "metrics":{{"total_loc":0,"program_count":0,"macro_count":0,"dataset_count":0,
             "findings_by_severity":{{}},"findings_by_category":{{}},"avg_complexity":0.0,
             "duplication_ratio":0.0,"resolution_coverage":0.0,
-            "total_estimated_cost_hours":null}},"diagnostics":[],
+            "limitation_count":0}},"diagnostics":[],
             "config":{{"risk_weights":{{}},"thresholds":{{}},"disabled_rules":[],
             "severity_overrides":{{}},"rule_ignores":{{}},"no_snippets":false}}}}"#
         )

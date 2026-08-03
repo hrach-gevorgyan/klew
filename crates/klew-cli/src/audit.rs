@@ -114,16 +114,6 @@ pub fn run(
         disabled: config.disabled_rules.clone(),
         severity_overrides: config.severity_overrides.clone(),
         ignores: config.rule_ignores.clone(),
-        hourly_rate: config
-            .thresholds
-            .get("cost.hourly_rate")
-            .copied()
-            .unwrap_or(75.0),
-        maintenance_factor: config
-            .thresholds
-            .get("cost.maintenance_factor")
-            .copied()
-            .unwrap_or(0.05),
         now: options.now,
     };
     let mut findings = klew_findings::evaluate(&context);

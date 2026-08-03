@@ -158,8 +158,6 @@ pub fn context_for<'a>(
         disabled,
         severity_overrides: Default::default(),
         ignores: Default::default(),
-        hourly_rate: 75.0,
-        maintenance_factor: 0.05,
         now: project.now,
     }
 }

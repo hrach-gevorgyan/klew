@@ -164,7 +164,6 @@ pub fn analyse(
         avg_complexity: average(&complexities),
         duplication_ratio: ratio_of(duplicated_total, total_tokens),
         resolution_coverage: graph.resolution_coverage().unwrap_or(0.0),
-        total_estimated_cost_hours: None,
     };
 
     ProjectAnalysis {

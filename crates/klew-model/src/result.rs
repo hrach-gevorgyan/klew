@@ -12,7 +12,7 @@ use crate::{
 };
 
 /// Semver. Breaking changes require a bump and a `DECISIONS.md` entry (D005).
-pub const SCHEMA_VERSION: &str = "0.2.0";
+pub const SCHEMA_VERSION: &str = "0.3.0";
 
 /// The root of `audit.json` — a versioned public contract (`CONSTRAINTS.md` C9).
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
@@ -127,7 +127,7 @@ pub struct ConfigSnapshot {
     /// Risk-score component weights by component name.
     pub risk_weights: BTreeMap<String, f32>,
     /// Effective thresholds, keyed `RULE.key` (`"DUP001.min_tokens"`) or
-    /// `cost.key`. Flat because a new threshold must not be a schema change.
+    /// `risk.key`. Flat because a new threshold must not be a schema change.
     pub thresholds: BTreeMap<String, f32>,
     /// Rule IDs disabled for this run.
     pub disabled_rules: Vec<String>,

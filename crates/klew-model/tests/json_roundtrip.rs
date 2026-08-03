@@ -280,7 +280,6 @@ fn finding_roundtrips_with_and_without_optionals() {
     let finding = finding();
     roundtrip(finding.clone());
     roundtrip(Finding {
-        estimated_cost_hours: None,
         snippet: None,
         ..finding
     });
@@ -324,11 +323,11 @@ fn audit_result_roundtrips() {
 }
 
 #[test]
-fn schema_version_is_0_2_0() {
+fn schema_version_is_0_3_0() {
     // Pinned deliberately: a bump has to be a decision someone made and wrote
     // down (D013), never something that drifted in with an unrelated change.
-    assert_eq!(SCHEMA_VERSION, "0.2.0");
-    assert_eq!(audit_result().schema_version, "0.2.0");
+    assert_eq!(SCHEMA_VERSION, "0.3.0");
+    assert_eq!(audit_result().schema_version, "0.3.0");
 }
 
 #[test]
@@ -345,7 +344,6 @@ fn a_finding_written_before_kind_and_remedy_existed_still_reads() {
         "locations": [],
         "entities": [],
         "evidence": { "kind": "HardcodedPath", "path": "C:\\studies" },
-        "estimated_cost_hours": null,
         "snippet": null
     }"#;
 
@@ -385,7 +383,6 @@ fn finding() -> Finding {
             raw_text: "&dsn".to_string(),
             reason: UnresolvableReason::CallSymput,
         },
-        estimated_cost_hours: Some(1.5),
         snippet: Some("set &dsn;".to_string()),
     }
 }
@@ -410,7 +407,6 @@ fn project_metrics() -> ProjectMetrics {
         avg_complexity: 7.25,
         duplication_ratio: 0.125,
         resolution_coverage: 0.875,
-        total_estimated_cost_hours: Some(12.5),
     }
 }
 

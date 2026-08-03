@@ -75,12 +75,6 @@ min_loc                 = 50
 staleness_days    = 365
 unresolvable_refs = 5
 
-# Cost estimation. Estimates err low on purpose — an inflated number gets the
-# whole tool dismissed.
-[rules.cost]
-hourly_rate        = 75
-maintenance_factor = 0.05
-
 # ---------------------------------------------------------------------------
 # Deliverables
 #

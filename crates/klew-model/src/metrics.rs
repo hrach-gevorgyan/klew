@@ -70,5 +70,4 @@ pub struct ProjectMetrics {
     /// Share of references that are `Literal` or `ResolvedMacroVar` — the
     /// headline honesty metric.
     pub resolution_coverage: f32,
-    pub total_estimated_cost_hours: Option<f32>,
 }

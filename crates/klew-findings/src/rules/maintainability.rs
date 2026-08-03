@@ -38,16 +38,15 @@ impl Rule for DuplicatedBlock {
                     .map(|o| format!("{}:{}", context.file_path(o.file), o.span.line_start))
                     .collect();
 
-                // Cost formula from RULES-CATALOG, deliberately conservative:
-                // only the copies beyond the first are avoidable work.
+                // Kept after cost estimation was removed (D019): "the same ~23
+                // lines" is what makes the finding recognisable in a list.
+                // "the same 187 tokens" is not.
                 let lines: u32 = group
                     .occurrences
                     .iter()
                     .map(|o| o.span.line_end.saturating_sub(o.span.line_start) + 1)
                     .max()
                     .unwrap_or(0);
-                let copies = group.occurrences.len().saturating_sub(1) as f32;
-                let cost = lines as f32 * copies * context.maintenance_factor;
 
                 let mut draft = DraftBuilder::at(
                     first.span,
@@ -72,7 +71,6 @@ impl Rule for DuplicatedBlock {
                     "Pull the block into one macro and call it from each place. If the copies \
                      already differ slightly, the differences are the parameters.",
                 )
-                .cost_hours(cost)
                 .severity(
                     if group.occurrences.len() > 2 || group.token_count > 150 {
                         Severity::High
