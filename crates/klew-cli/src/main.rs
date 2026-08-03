@@ -20,7 +20,15 @@ const USAGE: &str = "\
 klew — local-first static analysis for clinical programming codebases
 
 USAGE:
+    klew audit <project-directory> [OPTIONS]
     klew graph <project-directory> [OPTIONS]
+
+AUDIT OPTIONS:
+    --output-dir <dir>  where to write audit.json and audit.html (default: .)
+    --no-snippets       omit source text from the report, keeping spans, for
+                        when the report travels under looser controls than
+                        the code it describes
+    --now <unix>        fix the clock, for a reproducible run
 
 OPTIONS:
     --output <file>     write the diagram to a file instead of stdout
@@ -48,6 +56,13 @@ fn main() -> ExitCode {
     }
 
     match args[0].as_str() {
+        "audit" => match audit_command(&args[1..]) {
+            Ok(()) => ExitCode::SUCCESS,
+            Err(message) => {
+                eprintln!("error: {message}");
+                ExitCode::FAILURE
+            }
+        },
         "graph" => match graph_command(&args[1..]) {
             Ok(()) => ExitCode::SUCCESS,
             Err(message) => {
@@ -199,5 +214,107 @@ fn summarize(graph: &klew_graph::ProjectGraph, file_count: usize, omitted: usize
             "{omitted} node(s) left out of the diagram by --max-nodes; \
              the busiest were kept"
         );
+    }
+}
+
+fn audit_command(args: &[String]) -> Result<(), String> {
+    let mut root: Option<PathBuf> = None;
+    let mut output = PathBuf::from(".");
+    let mut include_snippets = true;
+    let mut now = 0i64;
+
+    let mut i = 0;
+    while i < args.len() {
+        match args[i].as_str() {
+            "--no-snippets" => include_snippets = false,
+            "--output-dir" => {
+                i += 1;
+                output = PathBuf::from(args.get(i).ok_or("--output-dir needs a path")?);
+            }
+            "--now" => {
+                i += 1;
+                now = args
+                    .get(i)
+                    .ok_or("--now needs a unix timestamp")?
+                    .parse()
+                    .map_err(|_| "--now needs a unix timestamp")?;
+            }
+            other if other.starts_with('-') => return Err(format!("unknown option `{other}`")),
+            other => root = Some(PathBuf::from(other)),
+        }
+        i += 1;
+    }
+
+    // The first of the only two fatal errors (ARCHITECTURE.md).
+    let root = root.ok_or("no project directory given")?;
+    if !root.is_dir() {
+        return Err(format!("{} is not a directory", root.display()));
+    }
+
+    let config =
+        klew_cli::config::Config::load_from_project(&root).map_err(|error| error.to_string())?;
+
+    let (files, notes) = discover(&root);
+    for note in &notes {
+        eprintln!("skipped: {note}");
+    }
+    if files.is_empty() {
+        return Err(format!("no .sas files under {}", root.display()));
+    }
+
+    let audit = klew_cli::audit::run(
+        &root,
+        &files,
+        &config,
+        &klew_cli::audit::AuditOptions {
+            include_snippets,
+            now,
+        },
+    );
+
+    let json = klew_report::render_json(&audit).map_err(|e| format!("cannot write JSON: {e}"))?;
+    let html = klew_report::render_html(&audit).map_err(|e| format!("cannot write HTML: {e}"))?;
+
+    std::fs::create_dir_all(&output)
+        .map_err(|e| format!("cannot create {}: {e}", output.display()))?;
+
+    // The second fatal error.
+    let json_path = output.join("audit.json");
+    let html_path = output.join("audit.html");
+    std::fs::write(&json_path, &json)
+        .map_err(|e| format!("cannot write {}: {e}", json_path.display()))?;
+    std::fs::write(&html_path, &html)
+        .map_err(|e| format!("cannot write {}: {e}", html_path.display()))?;
+
+    eprintln!("wrote {}", json_path.display());
+    eprintln!("wrote {}", html_path.display());
+    report_summary(&audit, include_snippets);
+    Ok(())
+}
+
+fn report_summary(audit: &klew_model::AuditResult, include_snippets: bool) {
+    let metrics = &audit.metrics;
+    eprintln!(
+        "\n{} programs, {} datasets, {} findings",
+        metrics.program_count,
+        metrics.dataset_count,
+        audit.findings.len()
+    );
+    eprintln!(
+        "resolution coverage: {:.1}% of dataset references could be verified",
+        metrics.resolution_coverage * 100.0
+    );
+
+    for (severity, count) in metrics.findings_by_severity.iter().rev() {
+        eprintln!("  {count:>4} {severity:?}");
+    }
+    if !audit.diagnostics.is_empty() {
+        eprintln!(
+            "{} diagnostic(s) — things Klew could not fully interpret",
+            audit.diagnostics.len()
+        );
+    }
+    if !include_snippets {
+        eprintln!("source snippets omitted (--no-snippets); spans are retained");
     }
 }

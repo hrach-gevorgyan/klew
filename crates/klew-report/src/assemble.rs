@@ -1,0 +1,108 @@
+//! Assembling `AuditResult` — the versioned contract (`CONSTRAINTS.md` C9).
+
+use std::collections::HashMap;
+
+use klew_graph::ProjectGraph;
+use klew_metrics::ProjectAnalysis;
+use klew_model::{
+    AuditResult, ConfigSnapshot, Entity, FileEntry, FileId, Finding, ProjectMeta, ProjectMetrics,
+    SCHEMA_VERSION,
+};
+
+pub struct ReportInput<'a> {
+    pub project_root: String,
+    pub project_name: String,
+    /// Unix seconds. Passed in rather than read from the clock so a run is
+    /// reproducible and a test can pin it.
+    pub generated_at: i64,
+    pub files: Vec<FileEntry>,
+    pub graph: &'a ProjectGraph,
+    pub analysis: &'a ProjectAnalysis,
+    pub findings: Vec<Finding>,
+    pub config: ConfigSnapshot,
+    /// Decoded source per file, for snippets.
+    pub sources: HashMap<FileId, String>,
+    /// False under `--no-snippets`: spans are kept, source text is not, so the
+    /// report can travel under looser controls than the code it describes.
+    pub include_snippets: bool,
+}
+
+/// Lines of context either side of a finding's location.
+const SNIPPET_CONTEXT: u32 = 2;
+
+pub fn build(input: ReportInput) -> AuditResult {
+    let metrics_by_entity: HashMap<_, _> = input
+        .analysis
+        .entity_metrics
+        .iter()
+        .cloned()
+        .collect::<HashMap<_, _>>();
+
+    let entities: Vec<Entity> = input
+        .graph
+        .entities()
+        .iter()
+        .map(|entity| {
+            let mut entity = entity.clone();
+            entity.metrics = metrics_by_entity.get(&entity.id).cloned();
+            entity
+        })
+        .collect();
+
+    let findings: Vec<Finding> = input
+        .findings
+        .into_iter()
+        .map(|mut finding| {
+            finding.snippet = input
+                .include_snippets
+                .then(|| snippet_for(&finding, &input.sources))
+                .flatten();
+            finding
+        })
+        .collect();
+
+    let mut metrics: ProjectMetrics = input.analysis.project.clone();
+    metrics.findings_by_severity = klew_findings::count_by_severity(&findings);
+    metrics.findings_by_category = klew_findings::count_by_category(&findings);
+    metrics.total_estimated_cost_hours = klew_findings::total_cost_hours(&findings);
+
+    AuditResult {
+        schema_version: SCHEMA_VERSION.to_string(),
+        klew_version: env!("CARGO_PKG_VERSION").to_string(),
+        generated_at: input.generated_at,
+        project: ProjectMeta {
+            root: input.project_root,
+            name: input.project_name,
+            file_count: input.files.len() as u32,
+            scanned_at: input.generated_at,
+        },
+        files: input.files,
+        entities,
+        edges: input.graph.edges().to_vec(),
+        findings,
+        metrics,
+        diagnostics: input.graph.diagnostics().to_vec(),
+        config: input.config,
+    }
+}
+
+/// The lines around a finding, for a reader who cannot open the file.
+fn snippet_for(finding: &Finding, sources: &HashMap<FileId, String>) -> Option<String> {
+    let span = finding.locations.first()?;
+    let source = sources.get(&span.file)?;
+
+    let first = span.line_start.saturating_sub(SNIPPET_CONTEXT).max(1);
+    let last = span.line_end.saturating_add(SNIPPET_CONTEXT);
+
+    let lines: Vec<String> = source
+        .lines()
+        .enumerate()
+        .filter(|(index, _)| {
+            let line = *index as u32 + 1;
+            line >= first && line <= last
+        })
+        .map(|(index, text)| format!("{:>5} | {text}", index as u32 + 1))
+        .collect();
+
+    (!lines.is_empty()).then(|| lines.join("\n"))
+}

@@ -1,0 +1,156 @@
+//! `klew audit` — the whole pipeline, end to end.
+
+use std::{collections::HashMap, path::Path};
+
+use klew_findings::{AnalysisContext, ProgramView, Thresholds};
+use klew_graph::build as build_graph;
+use klew_lexer::{lex, LexResult};
+use klew_metrics::{analyse, modified_seconds};
+use klew_model::{AuditResult, FileEntry, FileId};
+use klew_report::{build as build_report, ReportInput};
+use klew_sas::{parse_project, ParsedFile, SourceFile};
+
+use crate::{config::Config, discover::DiscoveredFile};
+
+pub struct AuditOptions {
+    pub include_snippets: bool,
+    /// Unix seconds. Passed in so a run is reproducible and testable.
+    pub now: i64,
+}
+
+/// Runs every phase over the discovered files and returns the report.
+///
+/// There are only two fatal errors in Klew and neither is here: by this point
+/// the files have been read, and everything that follows produces a partial
+/// result rather than failing.
+pub fn run(
+    root: &Path,
+    files: &[DiscoveredFile],
+    config: &Config,
+    options: &AuditOptions,
+) -> AuditResult {
+    let lexed: Vec<LexResult> = files
+        .iter()
+        .enumerate()
+        .map(|(index, file)| lex(FileId(index as u32), &file.bytes))
+        .collect();
+
+    let sources: Vec<SourceFile> = files
+        .iter()
+        .zip(&lexed)
+        .enumerate()
+        .map(|(index, (file, lexed))| SourceFile {
+            file: FileId(index as u32),
+            path: &file.path,
+            lexed,
+        })
+        .collect();
+
+    let parsed: Vec<ParsedFile> = parse_project(&sources);
+
+    let graph_inputs: Vec<klew_graph::ProgramInput> = sources
+        .iter()
+        .zip(&parsed)
+        .map(|(source, parsed)| klew_graph::ProgramInput {
+            file: source.file,
+            path: source.path,
+            parsed,
+        })
+        .collect();
+    let graph = build_graph(&graph_inputs);
+
+    let metrics_config = config.metrics_config(options.now);
+    let metric_inputs: Vec<klew_metrics::ProgramInput> = files
+        .iter()
+        .zip(&lexed)
+        .zip(&parsed)
+        .enumerate()
+        .map(
+            |(index, ((file, lexed), parsed))| klew_metrics::ProgramInput {
+                file: FileId(index as u32),
+                path: &file.path,
+                lexed,
+                parsed,
+                // No date is not a failure: staleness is optional (C8).
+                last_modified: modified_seconds(&root.join(&file.path)),
+            },
+        )
+        .collect();
+    let analysis = analyse(&metric_inputs, &graph, &metrics_config);
+
+    let program_views: Vec<ProgramView> = files
+        .iter()
+        .zip(&lexed)
+        .zip(&parsed)
+        .enumerate()
+        .filter_map(|(index, ((file, lexed), parsed))| {
+            let entity = graph.find(
+                klew_model::EntityKind::Program,
+                &klew_sas::normalize_path(&file.path),
+            )?;
+            Some(ProgramView {
+                file: FileId(index as u32),
+                path: &file.path,
+                lexed,
+                parsed,
+                entity: entity.id,
+            })
+        })
+        .collect();
+
+    let context = AnalysisContext {
+        graph: &graph,
+        programs: program_views,
+        metrics: analysis.entity_metrics.iter().cloned().collect(),
+        clones: &analysis.clones,
+        thresholds: Thresholds(config.thresholds.clone()),
+        disabled: config.disabled_rules.clone(),
+        severity_overrides: config.severity_overrides.clone(),
+        ignores: config.rule_ignores.clone(),
+        hourly_rate: config
+            .thresholds
+            .get("cost.hourly_rate")
+            .copied()
+            .unwrap_or(75.0),
+        maintenance_factor: config
+            .thresholds
+            .get("cost.maintenance_factor")
+            .copied()
+            .unwrap_or(0.05),
+        now: options.now,
+    };
+    let findings = klew_findings::evaluate(&context);
+
+    let file_entries: Vec<FileEntry> = files
+        .iter()
+        .enumerate()
+        .map(|(index, file)| FileEntry {
+            id: FileId(index as u32),
+            path: file.path.clone(),
+        })
+        .collect();
+
+    let source_text: HashMap<FileId, String> = lexed
+        .iter()
+        .enumerate()
+        .map(|(index, lexed)| (FileId(index as u32), lexed.source.clone()))
+        .collect();
+
+    let name = root
+        .file_name()
+        .map(|n| n.to_string_lossy().to_string())
+        .unwrap_or_else(|| "project".to_string());
+
+    build_report(ReportInput {
+        project_root: root.to_string_lossy().replace('\\', "/"),
+        project_name: name,
+        generated_at: options.now,
+        files: file_entries,
+        graph: &graph,
+        analysis: &analysis,
+        findings,
+        config: config.to_snapshot(!options.include_snippets),
+        sources: source_text,
+        include_snippets: options.include_snippets,
+    })
+}

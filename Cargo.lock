@@ -240,7 +240,12 @@ name = "klew-report"
 version = "0.1.0"
 dependencies = [
  "klew-findings",
+ "klew-graph",
+ "klew-lexer",
+ "klew-metrics",
  "klew-model",
+ "klew-sas",
+ "serde_json",
 ]
 
 [[package]]
