@@ -1232,8 +1232,18 @@
     (DATA.edges || []).forEach(function (e) {
       if (e.kind === "Writes") written[e.to] = true;
     });
+    /* Verified, permanent datasets only. Without the resolution check this
+     * listed `&data` four times — placeholder names from macro bodies nothing
+     * calls, presented to a data manager as things the study depends on
+     * arriving. Without the WORK check it listed scratch. */
     var inputs = (DATA.entities || []).filter(function (e) {
-      return e.kind === "Dataset" && !written[e.id];
+      return (
+        e.kind === "Dataset" &&
+        !written[e.id] &&
+        isVerified(e.resolution) &&
+        e.name.indexOf(".") > 0 &&
+        e.name.indexOf("WORK.") !== 0
+      );
     });
 
     root.appendChild(el("h3", { text: "What this study takes as given" }));
@@ -1877,6 +1887,266 @@
 
   // ------------------------------------------------------------------ shell
 
+  // ------------------------------------------------------------- the views
+
+  /* Three views, not nine tabs.
+   *
+   * Nine was what happened when each capability arrived as its own tab, and
+   * the labels wrapped into three lines at a normal window width. The shape
+   * that answers a lead's questions is: what is this study (Study Map), what
+   * should worry me (Risk), and everything else (Findings). Impact stays
+   * separate because it is a query rather than a view, and "what changed"
+   * appears only when there is a previous run to compare against. */
+
+  /// A collapsible section inside a view. Open by default unless told
+  /// otherwise — a section a reader has to discover may as well not exist.
+  function section(title, build, open) {
+    var holder = el("details", {});
+    if (open !== false) holder.setAttribute("open", "open");
+    holder.appendChild(el("summary", { class: "section", text: title }));
+
+    var body = el("div", { class: "section-body" });
+    try {
+      build(body);
+    } catch (error) {
+      body.appendChild(
+        el("p", { class: "empty", text: "This section could not be drawn." })
+      );
+    }
+    holder.appendChild(body);
+    return holder;
+  }
+
+  function renderStudyMap(root) {
+    root.appendChild(
+      el("p", {
+        class: "subtitle",
+        text:
+          "What this study is: what it produces, what it runs, in what order, " +
+          "and what is checked.",
+      })
+    );
+
+    root.appendChild(section("What this study produces", renderDeliverables));
+    root.appendChild(section("Execution order", renderRunOrder));
+    root.appendChild(section("QC coverage", renderQcCoverage));
+    root.appendChild(section("Every program", renderPrograms, false));
+    root.appendChild(section("Data flow", renderGraph, false));
+  }
+
+  /* Rules whose findings threaten the *output*, not the tidiness of the code.
+   * A missing header is worth fixing and is not a risk; a driver that runs a
+   * program before its input exists is. Keeping this list short is what makes
+   * the view worth opening. */
+  var RISK_RULES = ["RISK001", "RISK003", "RISK005", "RISK006"];
+
+  function renderRisk(root) {
+    root.appendChild(
+      el("p", {
+        class: "subtitle",
+        text:
+          "Only things that threaten the output: numbers that could be wrong, " +
+          "lineage that cannot be shown, results nobody has checked. Missing " +
+          "headers and hardcoded paths are real work and are not risks — they " +
+          "are under Findings.",
+      })
+    );
+
+    var serious = ALL.filter(function (f) {
+      return RISK_RULES.indexOf(f.rule) !== -1 && f.status !== "Accepted";
+    });
+
+    var untraceable = (DATA.deliverables || []).filter(function (d) {
+      return !d.traceable;
+    });
+    var unchecked = (DATA.qc_coverage || []).filter(function (c) {
+      return !c.qc_programs.length;
+    });
+
+    if (!serious.length && !untraceable.length && !unchecked.length) {
+      root.appendChild(
+        el("div", { class: "callout" }, [
+          el("p", {
+            text:
+              "Nothing here threatens the output. Every deliverable traces " +
+              "back to raw data, every produced dataset has independent " +
+              "checking, and no structural problem was found.",
+          }),
+          el("p", {
+            class: "facts",
+            text:
+              "An empty risk view is a real result, not a gap. Findings still " +
+              "lists the maintenance work.",
+          }),
+        ])
+      );
+      return;
+    }
+
+    if (untraceable.length) {
+      root.appendChild(
+        el("h3", { text: plural(untraceable.length, "deliverable") + " that cannot be traced to raw data" })
+      );
+      root.appendChild(
+        el("p", {
+          text:
+            "The chain runs through a name built while the job runs. The data " +
+            "flow is real; it cannot be shown from the source alone, so a " +
+            "reviewer asking where these numbers came from needs a run log.",
+        })
+      );
+      var body = el("tbody");
+      untraceable.forEach(function (d) {
+        var e = entityById[d.entity];
+        body.appendChild(
+          el("tr", {}, [
+            el("td", { class: "where", text: e ? e.name : "?" }),
+            el("td", {
+              text: (d.programs || [])
+                .map(function (id) { return shortName(entityById[id]); })
+                .join(", "),
+            }),
+          ])
+        );
+      });
+      root.appendChild(
+        el("table", {}, [
+          el("thead", {}, [
+            el("tr", {}, [
+              el("th", { text: "Deliverable" }),
+              el("th", { text: "Built by" }),
+            ]),
+          ]),
+          body,
+        ])
+      );
+    }
+
+    if (unchecked.length) {
+      root.appendChild(
+        el("h3", { text: plural(unchecked.length, "produced dataset") + " with no independent check" })
+      );
+      root.appendChild(
+        el("p", {
+          text:
+            "No QC program builds its own version of these. Whether that is " +
+            "acceptable is a decision for the study, not for Klew — but it " +
+            "should be a decision rather than an oversight.",
+        })
+      );
+      root.appendChild(
+        el("p", {
+          class: "facts",
+          text: unchecked
+            .map(function (c) { return shortName(entityById[c.dataset]); })
+            .join(", "),
+        })
+      );
+    }
+
+    if (serious.length) {
+      root.appendChild(el("h3", { text: "Structural problems" }));
+      serious.forEach(function (f) {
+        root.appendChild(problemCard(f));
+      });
+    }
+  }
+
+  /* Everything that is not a risk. Grouped by program by default, because a
+   * programmer fixes a file rather than a rule — with a switch to group by
+   * rule, which is what a cleanup sprint wants. */
+  function renderFindings(root) {
+    var rest = OPEN.filter(function (f) {
+      return RISK_RULES.indexOf(f.rule) === -1;
+    });
+
+    root.appendChild(
+      el("p", {
+        class: "subtitle",
+        text:
+          "Maintenance work: real, worth doing, and none of it threatens the " +
+          "numbers. Grouped by program, because that is what someone opens to " +
+          "fix it.",
+      })
+    );
+
+    if (!rest.length) {
+      root.appendChild(
+        el("p", { class: "empty", text: "Nothing to fix outside the Risk view." })
+      );
+      return;
+    }
+
+    var byRule = el("input", { type: "checkbox", id: "byrule" });
+    var count = el("span", { class: "rule" });
+    root.appendChild(
+      el("div", { class: "filters" }, [
+        el("label", { text: "Group by rule instead of by program" }, [byRule]),
+        count,
+      ])
+    );
+
+    var host = el("div");
+    root.appendChild(host);
+
+    function draw() {
+      host.textContent = "";
+      count.textContent = plural(rest.length, "card");
+
+      var groups = {};
+      rest.forEach(function (f) {
+        var key = byRule.checked
+          ? f.rule
+          : fileById[(f.locations[0] || {}).file] || "elsewhere";
+        (groups[key] = groups[key] || []).push(f);
+      });
+
+      Object.keys(groups)
+        .sort()
+        .forEach(function (key) {
+          var members = groups[key];
+          var wrap = el("div");
+          members.forEach(function (f) {
+            wrap.appendChild(problemCard(f));
+          });
+          host.appendChild(
+            el("details", {}, [
+              el("summary", {
+                text: key + "  —  " + plural(members.length, "card"),
+              }),
+              wrap,
+            ])
+          );
+        });
+    }
+
+    byRule.addEventListener("change", draw);
+    draw();
+  }
+
+  /* The coverage panel sits below every view rather than being a tab of its
+   * own: always reachable, never in the way, and never counted in a total. */
+  function renderCoverageFooter() {
+    var host = document.getElementById("klew-coverage");
+    if (!host) return;
+
+    var holder = el("details", { class: "coverage" });
+    holder.appendChild(
+      el("summary", {
+        text:
+          plural(LIMITS.length, "thing") +
+          " could not be followed, and " +
+          plural((DATA.diagnostics || []).length, "note") +
+          " from reading the files",
+      })
+    );
+
+    var body = el("div", { class: "section-body" });
+    renderBlindSpots(body);
+    holder.appendChild(body);
+    host.appendChild(holder);
+  }
+
   function renderHeader() {
     var head = document.getElementById("klew-header");
     var m = DATA.metrics || {};
@@ -1961,20 +2231,18 @@
 
   function renderTabs() {
     var tabs = [
-      { id: "deliverables", label: "Deliverables", render: renderDeliverables },
-      { id: "qc", label: "QC coverage", render: renderQcCoverage },
-      { id: "programs", label: "Your programs", render: renderPrograms },
-      {
-        id: "changes",
-        label: DATA.comparison ? "What changed" : "What changed (not compared)",
-        render: renderChanges,
-      },
-      { id: "impact", label: "Impact & provenance", render: renderImpact },
-      { id: "runorder", label: "Run order & inputs", render: renderRunOrder },
-      { id: "problems", label: "All problems", render: renderProblems },
-      { id: "graph", label: "Data flow", render: renderGraph },
-      { id: "blind", label: "What Klew could not follow", render: renderBlindSpots },
+      { id: "map", label: "Study map", render: renderStudyMap },
+      { id: "risk", label: "Risk", render: renderRisk },
+      { id: "findings", label: "Findings", render: renderFindings },
+      // A query rather than a view: you come here with a name in mind.
+      { id: "impact", label: "Impact", render: renderImpact },
     ];
+
+    // Only when there is something to compare against. A tab reading "What
+    // changed (not compared)" is a tab that wastes a click on every first run.
+    if (DATA.comparison) {
+      tabs.push({ id: "changes", label: "What changed", render: renderChanges });
+    }
 
     var nav = document.getElementById("klew-tabs");
     var main = document.getElementById("klew-main");
@@ -2037,4 +2305,5 @@
 
   renderHeader();
   renderTabs();
+  renderCoverageFooter();
 })();

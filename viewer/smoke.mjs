@@ -121,6 +121,10 @@ function run(path) {
     }
   }
 
+  // Both guards that swallow a throw into the page. A `try/catch` that turns a
+  // crash into a polite message is right for the reader and invisible to a
+  // test unless the test looks for the message — which is how the last bug
+  // survived.
   for (const panel of main.children) {
     const text = JSON.stringify(panel);
     if (text.includes("This view could not be drawn")) {
@@ -128,6 +132,9 @@ function run(path) {
       failures.push(
         `${panel.attributes.id ?? "?"} threw: ${detail ? detail[1] : "see report"}`
       );
+    }
+    if (text.includes("This section could not be drawn")) {
+      failures.push(`${panel.attributes.id ?? "?"} has a section that threw`);
     }
   }
 

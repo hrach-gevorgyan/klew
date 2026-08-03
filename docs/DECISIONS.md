@@ -944,6 +944,67 @@ twice.
 
 ---
 
+## D027 — Three views, not nine tabs
+**Status:** accepted
+**Date:** 2026-08-03
+
+**Context:** `KLEW-REBUILD-SPEC.md` §6. Nine tabs was what happened when each
+capability arrived as its own: Deliverables, QC coverage, Your programs, What
+changed, Impact, Run order, All problems, Data flow, What Klew could not
+follow. The labels wrapped into three lines at an ordinary window width, and
+nothing said where to start.
+
+**Decision:**
+
+- **Study map** (opens here) — what the study produces, execution order by
+  role, QC coverage, every program, data flow. Sections rather than tabs, so
+  the whole shape of the study is one scroll.
+- **Risk** — only what threatens the output.
+- **Findings** — everything else.
+- **Impact** — kept separate because it is a *query*, not a view: you arrive
+  with a name in mind.
+- **What changed** — appears only when `--compare` was used. A tab reading
+  "What changed (not compared)" wastes a click on every first run.
+- **Coverage** — a collapsed footer under every view, per the spec. Always
+  reachable, never in the way, never counted in a total.
+
+**What qualifies as Risk** is a short, explicit list — RISK001, RISK003,
+RISK005, RISK006 — plus two things that are not findings at all: deliverables
+that cannot be traced to raw data, and produced datasets with no independent
+check. Missing headers and hardcoded paths are real work and are not risks.
+Keeping the list short is the whole value; a Risk view that fills up is a
+Findings list with a different name.
+
+**An empty Risk view is a result**, and says so rather than showing nothing.
+
+**One deviation, flagged rather than taken silently:** the spec says Findings
+should be grouped by rule. An earlier decision in this project — made by the
+project owner when asked directly — organised the report around *programs*,
+because that is what someone opens to fix something. Rather than overriding
+either, Findings groups by program by default with a switch to group by rule,
+which is what a cleanup sprint wants.
+
+**Consequences:** Four tabs on a first run, five with a comparison. On
+`abc001_study` the Risk view holds three structural findings, three untraceable
+deliverables and eight unchecked datasets — rendered as three sections, not
+fourteen cards. `clean_study` shows five, all genuine: it deliberately QCs only
+part of what it produces.
+
+Two things fixed while doing it:
+
+The study-inputs table listed `&data` four times — placeholder names from macro
+bodies nothing calls, shown to a data manager as things the study depends on
+arriving. The same resolution check that fixed deliverables in D024 was never
+applied here. 29 rows became 14, every one a genuine `RAW.`, `DICT.` or `REF.`
+input.
+
+`section()` swallows a throw into "This section could not be drawn", which is
+right for the reader and invisible to a test — the exact trap that let D025's
+bug through. The smoke test now looks for that message as well as the view-level
+one, and was verified by breaking a section deliberately.
+
+---
+
 ## Template for new entries
 
 ```
