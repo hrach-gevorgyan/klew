@@ -427,30 +427,179 @@
     return inLibrary(key);
   }
 
-  function flowStrip() {
-    var host = el("div", { class: "flow" });
-    STAGES.forEach(function (stage) {
-      var members = stageMembers(stage.key);
-      var list = el("ul");
-      members
-        .slice()
-        .sort(function (a, b) { return label(a).localeCompare(label(b)); })
-        .slice(0, 8)
-        .forEach(function (e) {
-          list.appendChild(el("li", { text: label(e) }));
+  // ------------------------------------------------------- dependency graph
+
+  function svg(tag, attrs) {
+    var node = document.createElementNS("http://www.w3.org/2000/svg", tag);
+    Object.keys(attrs || {}).forEach(function (k) { node.setAttribute(k, attrs[k]); });
+    return node;
+  }
+
+  /* Which stage a dataset belongs to. Position in the diagram *is* the stage,
+   * so nothing needs to be colour-coded to say so. */
+  function stageOf(entity) {
+    if (!entity) return -1;
+    if (entity.kind === "Output") return 3;
+    var name = String(entity.name);
+    if (name.indexOf("ADAM.") === 0) return 2;
+    if (name.indexOf("SDTM.") === 0) return 1;
+    var written = (edgesTo[entity.id] || []).some(function (e) { return e.kind === "Writes"; });
+    return written ? -1 : 0;
+  }
+
+  /* Dataset-to-dataset dependencies, with the program as the transformation.
+   *
+   * Everything a program reads is linked to everything it writes. That is the
+   * right granularity: the WORK datasets in between are how one milestone
+   * becomes the next, not steps anyone traces. */
+  function dependencyEdges() {
+    var links = {};
+    entitiesOf("Program").forEach(function (program) {
+      var reads = [], writes = [];
+      (edgesFrom[program.id] || []).forEach(function (e) {
+        var target = byId[e.to];
+        if (!target || target.is_synthetic) return;
+        if (target.kind !== "Dataset" && target.kind !== "Output") return;
+        if (target.kind === "Dataset" && String(target.name).indexOf("WORK.") === 0) return;
+        if (e.kind === "Reads") reads.push(target);
+        if (e.kind === "Writes") writes.push(target);
+      });
+      reads.forEach(function (from) {
+        writes.forEach(function (to) {
+          if (from.id === to.id) return;
+          var key = from.id + ">" + to.id;
+          if (!links[key]) links[key] = { from: from, to: to, via: program, broken: false };
+          if (!verified(from.resolution) || !verified(to.resolution)) links[key].broken = true;
         });
-      if (members.length > 8) {
-        list.appendChild(el("li", { class: "dim", text: "+ " + (members.length - 8) + " more" }));
+      });
+    });
+    return Object.keys(links).map(function (k) { return links[k]; });
+  }
+
+  /* The pipeline as a layered graph.
+   *
+   * Columns are stages, so left-to-right is the direction data moves and no
+   * colour is needed to say which stage a node is in. Only a link Klew could
+   * not verify is drawn differently — dashed and in the warn ink — because
+   * that is the one distinction a reader has to act on. */
+  function dependencyGraph() {
+    var links = dependencyEdges();
+    var columns = [[], [], [], []];
+
+    var placed = {};
+    function place(entity) {
+      if (!entity || placed[entity.id]) return;
+      var stage = stageOf(entity);
+      if (stage < 0) return;
+      placed[entity.id] = true;
+      columns[stage].push(entity);
+    }
+    STAGES.forEach(function (stage, index) {
+      stageMembers(stage.key).forEach(function (e) {
+        if (stageOf(e) === index) place(e);
+      });
+    });
+    links.forEach(function (l) { place(l.from); place(l.to); });
+
+    columns.forEach(function (col) {
+      col.sort(function (a, b) { return label(a).localeCompare(label(b)); });
+    });
+
+    var COL_W = 210;
+    var ROW_H = 21;
+    var PAD_Y = 26;
+    var BOX_W = 150;
+    var tallest = columns.reduce(function (m, c) { return Math.max(m, c.length); }, 0);
+    var width = COL_W * 4;
+    var height = PAD_Y + tallest * ROW_H + 14;
+
+    var at = {};
+    columns.forEach(function (col, ci) {
+      col.forEach(function (entity, ri) {
+        at[entity.id] = { x: ci * COL_W, y: PAD_Y + ri * ROW_H + 8, col: ci };
+      });
+    });
+
+    var root = svg("svg", {
+      viewBox: "0 0 " + width + " " + height,
+      width: "100%",
+      role: "img",
+      "aria-label": "Dependency graph from study inputs through SDTM and ADaM to outputs",
+    });
+    root.style.maxWidth = width + "px";
+    root.style.overflow = "visible";
+
+    STAGES.forEach(function (stage, index) {
+      var head = svg("text", { x: index * COL_W, y: 12, class: "g-head" });
+      head.textContent = stage.label.toUpperCase();
+      root.appendChild(head);
+    });
+
+    // Links first, so labels always sit above the lines.
+    var lines = svg("g", {});
+    links.forEach(function (link) {
+      var a = at[link.from.id], b = at[link.to.id];
+      if (!a || !b) return;
+      var x1 = a.x + BOX_W - 4;
+      var y1 = a.y - 3;
+      var x2 = b.x - 4;
+      var y2 = b.y - 3;
+      var path;
+      if (b.col === a.col) {
+        // Same stage — ADSL feeding ADAE. Bowed out to the left so it does
+        // not sit under the column it belongs to.
+        path = "M" + (a.x - 5) + "," + y1 + " C" + (a.x - 26) + "," + y1 +
+          " " + (a.x - 26) + "," + y2 + " " + (b.x - 5) + "," + y2;
+      } else {
+        var mid = (x1 + x2) / 2;
+        path = "M" + x1 + "," + y1 + " C" + mid + "," + y1 + " " + mid + "," + y2 + " " + x2 + "," + y2;
       }
-      host.appendChild(
-        el("div", { class: "stage" }, [
-          el("h4", { text: stage.label }),
-          el("span", { class: "n", text: String(members.length) }),
-          el("span", { class: "unit", text: stage.key === "outputs" ? "files" : "datasets" }),
-          list,
-        ])
+      lines.appendChild(
+        svg("path", {
+          d: path,
+          class: "g-link" + (link.broken ? " broken" : ""),
+          fill: "none",
+        })
       );
     });
+    root.appendChild(lines);
+
+    columns.forEach(function (col) {
+      col.forEach(function (entity) {
+        var pos = at[entity.id];
+        var group = svg("g", {});
+        var text = svg("text", { x: pos.x, y: pos.y, class: "g-node" });
+        var name = label(entity);
+        text.textContent = name.length > 22 ? name.slice(0, 21) + "…" : name;
+        if (!verified(entity.resolution)) text.setAttribute("class", "g-node broken");
+
+        var title = svg("title", {});
+        var feeds = links
+          .filter(function (l) { return l.from.id === entity.id; })
+          .map(function (l) { return label(l.to); });
+        title.textContent =
+          name + (feeds.length ? "\nfeeds " + feeds.join(", ") : "\nnothing downstream");
+        group.appendChild(title);
+        group.appendChild(text);
+        root.appendChild(group);
+      });
+    });
+
+    var host = el("div", { class: "graph" });
+    host.appendChild(root);
+
+    var broken = links.filter(function (l) { return l.broken; }).length;
+    host.appendChild(
+      el("p", {
+        class: "note",
+        text:
+          plural(links.length, "dependency", "dependencies") + " between " +
+          plural(Object.keys(at).length, "dataset") + ". " +
+          (broken
+            ? plural(broken, "link") + " dashed — Klew could not verify the name at one end."
+            : "Every link resolved."),
+      })
+    );
     return host;
   }
 
@@ -584,9 +733,14 @@
       {
         label: "Flow",
         build: function (body) {
-          body.appendChild(el("p", { class: "lede", text: "What this study takes in, what it derives, and what it ships." }));
-          body.appendChild(flowStrip());
-          body.appendChild(el("h3", { text: "Every chain, end to end" }));
+          body.appendChild(el("p", { class: "lede", text: "What this study takes in, what it derives, and what it ships. Left to right is the direction the data moves." }));
+          body.appendChild(dependencyGraph());
+        },
+      },
+      {
+        label: "Chains",
+        build: function (body) {
+          body.appendChild(el("p", { class: "lede", text: "Every deliverable, all the way back to the study's inputs." }));
           body.appendChild(chains());
         },
       },

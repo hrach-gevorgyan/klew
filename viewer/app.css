@@ -329,3 +329,45 @@ footer {
 .error { color: var(--warn); }
 
 @media (prefers-reduced-motion: reduce) { * { transition: none !important; } }
+
+/* --------------------------------------------------------------- graph */
+
+/* The pipeline as a layered DAG. Columns are stages, so left-to-right is
+   the direction data moves and position carries the stage — no node needs
+   a colour to say which column it is in.
+
+   Only one distinction is drawn: a link Klew could not verify is dashed and
+   in the warn ink, because that is the single thing on this picture a reader
+   has to act on. Everything else is one quiet weight. */
+.graph { overflow-x: auto; padding: 0.2rem 0 0.6rem; }
+.graph svg { display: block; }
+
+.g-head {
+  font-family: var(--sans);
+  font-size: 9px;
+  font-weight: 600;
+  letter-spacing: 0.12em;
+  fill: var(--muted);
+}
+.g-node {
+  font-family: var(--mono);
+  font-size: 10.5px;
+  fill: var(--ink-2);
+}
+.g-node.broken { fill: var(--warn); }
+.g-link {
+  /* Recessive, but not invisible: the hairline token is tuned for a 1px
+     rule against a flat background, and a long curve at that weight reads as
+     nothing. */
+  stroke: var(--muted);
+  stroke-width: 1;
+  opacity: 0.35;
+}
+.g-link.broken {
+  stroke: var(--warn);
+  stroke-dasharray: 3 3;
+  stroke-width: 1.2;
+}
+/* A node is worth pointing at, so it says so on hover — but everything it
+   says is also in the tables below. Nothing lives only here. */
+.graph g:hover .g-node { fill: var(--ink); font-weight: 600; }
