@@ -68,6 +68,13 @@ header_lines = 20
 comment_ratio_threshold = 0.05
 min_loc                 = 50
 
+# Risk-score scaling. These are not tied to a rule: they are where a
+# component reaches full risk in the composite score, and they are the
+# numbers to change if a score argues with your judgement.
+[rules.risk]
+staleness_days    = 365
+unresolvable_refs = 5
+
 # Cost estimation. Estimates err low on purpose — an inflated number gets the
 # whole tool dismissed.
 [rules.cost]

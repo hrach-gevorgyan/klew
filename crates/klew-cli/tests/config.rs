@@ -286,3 +286,41 @@ fn shipped_example_config_parses_and_equals_the_defaults() {
     let config = load_with("cfg_example", &example).expect("example config parses");
     assert_eq!(config, Config::default());
 }
+
+#[test]
+fn metrics_config_comes_from_the_file_not_from_constants() {
+    // D009: the weights that produced a score must be the ones the user set,
+    // and must be visible in the report afterwards.
+    let config = load_with(
+        "cfg_metrics",
+        r#"
+[risk.weights]
+complexity = 0.50
+
+[rules.DUP001]
+min_tokens = 80
+
+[rules.RISK002]
+complexity_threshold = 30
+"#,
+    )
+    .expect("valid config");
+
+    let metrics = config.metrics_config(1_700_000_000);
+
+    assert_eq!(metrics.weights.get("complexity").copied(), Some(0.50));
+    assert_eq!(metrics.duplication_min_tokens, 80);
+    assert_eq!(metrics.thresholds.complexity, 30.0);
+    assert_eq!(
+        metrics.thresholds.fan_in, 10.0,
+        "untouched thresholds keep their documented default"
+    );
+    assert_eq!(metrics.now, 1_700_000_000);
+}
+
+#[test]
+fn the_risk_scaling_thresholds_have_documented_defaults() {
+    let metrics = Config::default().metrics_config(0);
+    assert_eq!(metrics.thresholds.staleness_days, 365.0);
+    assert_eq!(metrics.thresholds.unresolvable_refs, 5.0);
+}

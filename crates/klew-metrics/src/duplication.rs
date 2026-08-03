@@ -1,0 +1,303 @@
+//! Clone detection over normalized token windows.
+//!
+//! `RULES-CATALOG.md` warns that clinical SAS is full of boilerplate headers,
+//! and that without care DUP001 produces nothing but noise. Two decisions
+//! follow from that:
+//!
+//!   - **Comments are stripped before hashing.** The headers every program in
+//!     a study shares are comments, so they cannot form a clone group at all.
+//!     This is the single most important normalization step.
+//!   - **Literals are normalized, identifiers are not.** A block copied and
+//!     retuned — same derivation, different cut-off — is a real clone worth
+//!     reporting. A block that merely has the same *shape* while working on
+//!     different variables is not, and normalizing identifiers away would
+//!     collapse the two.
+
+use std::collections::HashMap;
+
+use klew_lexer::{LexResult, Token, TokenKind};
+use klew_model::{FileId, SourceSpan};
+
+/// One occurrence of a duplicated run.
+#[derive(Debug, Clone, PartialEq)]
+pub struct CloneOccurrence {
+    pub file: FileId,
+    pub span: SourceSpan,
+    /// Position within the file's significant-token sequence, for merging.
+    pub start: usize,
+    pub length: usize,
+}
+
+#[derive(Debug, Clone, PartialEq)]
+pub struct CloneGroup {
+    pub id: u32,
+    /// Length of the duplicated run, in normalized tokens.
+    pub token_count: u32,
+    pub occurrences: Vec<CloneOccurrence>,
+}
+
+/// A file to search for clones.
+#[derive(Debug, Clone, Copy)]
+pub struct CloneUnit<'a> {
+    pub file: FileId,
+    pub lexed: &'a LexResult,
+}
+
+/// Finds runs of at least `min_tokens` normalized tokens appearing in more
+/// than one place.
+///
+/// Overlapping windows in one file are merged, so a 90-token copy is reported
+/// once at its true length rather than forty times at the window size.
+pub fn find_clones(units: &[CloneUnit], min_tokens: usize) -> Vec<CloneGroup> {
+    if min_tokens == 0 {
+        return Vec::new();
+    }
+
+    let normalized: Vec<(FileId, Vec<NormalizedToken>)> = units
+        .iter()
+        .map(|unit| (unit.file, normalize(unit.lexed)))
+        .collect();
+
+    // Window signature -> the places it occurs. The signature is the sequence
+    // itself rather than a hash, so a hash collision cannot invent a clone.
+    let mut windows: HashMap<Vec<u64>, Vec<(usize, usize)>> = HashMap::new();
+
+    for (file_index, (_, tokens)) in normalized.iter().enumerate() {
+        if tokens.len() < min_tokens {
+            continue;
+        }
+        for start in 0..=(tokens.len() - min_tokens) {
+            let signature: Vec<u64> = tokens[start..start + min_tokens]
+                .iter()
+                .map(|t| t.hash)
+                .collect();
+            windows
+                .entry(signature)
+                .or_default()
+                .push((file_index, start));
+        }
+    }
+
+    // Consecutive windows have *different* signatures, so a long copy shows up
+    // as a chain of one-position-apart matches rather than one long one.
+    // Grouping matched pairs by their diagonal — the constant offset between
+    // the two copies — and merging along it recovers the true length. Without
+    // this every clone is reported at exactly the window size, which
+    // understates a 200-token copy by an order of magnitude and makes the
+    // DUP001 cost estimate meaningless.
+    let mut diagonals: HashMap<(usize, usize, isize), Vec<usize>> = HashMap::new();
+
+    for places in windows.values() {
+        if places.len() < 2 {
+            continue;
+        }
+        for (i, (left_file, left_start)) in places.iter().enumerate() {
+            for (right_file, right_start) in places.iter().skip(i + 1) {
+                let delta = *left_start as isize - *right_start as isize;
+                if *left_file == *right_file && delta == 0 {
+                    continue;
+                }
+                diagonals
+                    .entry((*left_file, *right_file, delta))
+                    .or_default()
+                    .push(*left_start);
+            }
+        }
+    }
+
+    // Each run is a matched pair of regions; a block copied three times shows
+    // up as three runs that share regions, and the union below rejoins them.
+    let mut regions: Vec<(usize, usize, usize)> = Vec::new();
+    let mut links: Vec<(usize, usize)> = Vec::new();
+
+    for ((left_file, right_file, delta), mut starts) in diagonals {
+        starts.sort_unstable();
+        starts.dedup();
+
+        let mut index = 0;
+        while index < starts.len() {
+            let first = starts[index];
+            let mut last = first;
+            while index + 1 < starts.len() && starts[index + 1] <= last + 1 {
+                index += 1;
+                last = starts[index];
+            }
+            index += 1;
+
+            let length = last - first + min_tokens;
+            let right_start = (first as isize - delta).max(0) as usize;
+
+            let left_region = intern_region(&mut regions, (left_file, first, length));
+            let right_region = intern_region(&mut regions, (right_file, right_start, length));
+            links.push((left_region, right_region));
+        }
+    }
+
+    let components = connected_components(regions.len(), &links);
+    let mut by_component: HashMap<usize, Vec<usize>> = HashMap::new();
+    for (region, component) in components.iter().enumerate() {
+        by_component.entry(*component).or_default().push(region);
+    }
+
+    let mut groups: Vec<CloneGroup> = Vec::new();
+
+    for members in by_component.values() {
+        let mut occurrences: Vec<CloneOccurrence> = members
+            .iter()
+            .filter_map(|region| {
+                let (file_index, start, length) = regions[*region];
+                let (file, tokens) = normalized.get(file_index)?;
+                let first = tokens.get(start)?;
+                let last = tokens.get(start + length - 1)?;
+                Some(CloneOccurrence {
+                    file: *file,
+                    span: SourceSpan {
+                        file: *file,
+                        line_start: first.span.line_start,
+                        line_end: last.span.line_end,
+                        col_start: first.span.col_start,
+                        col_end: last.span.col_end,
+                    },
+                    start,
+                    length,
+                })
+            })
+            .collect();
+
+        if occurrences.len() < 2 {
+            continue;
+        }
+        occurrences.sort_by_key(|o| (o.file.0, o.start));
+
+        let token_count = occurrences
+            .iter()
+            .map(|o| o.length)
+            .min()
+            .unwrap_or(min_tokens) as u32;
+
+        groups.push(CloneGroup {
+            id: 0,
+            token_count,
+            occurrences,
+        });
+    }
+
+    // Keep the longest clone covering a given location and drop the rest, so
+    // one copied block is one finding rather than a family of nested ones.
+    groups.sort_by(|a, b| {
+        b.token_count
+            .cmp(&a.token_count)
+            .then_with(|| a.occurrences.len().cmp(&b.occurrences.len()))
+    });
+
+    let mut kept: Vec<CloneGroup> = Vec::new();
+    for group in groups {
+        let overlaps_kept = group.occurrences.iter().any(|occurrence| {
+            kept.iter().any(|existing| {
+                existing.occurrences.iter().any(|other| {
+                    other.file == occurrence.file
+                        && occurrence.start < other.start + other.length
+                        && other.start < occurrence.start + occurrence.length
+                })
+            })
+        });
+        if !overlaps_kept {
+            kept.push(group);
+        }
+    }
+
+    for (index, group) in kept.iter_mut().enumerate() {
+        group.id = index as u32;
+    }
+    kept.sort_by_key(|g| g.id);
+    kept
+}
+
+/// Total duplicated tokens per file, for the risk score.
+pub fn duplicated_tokens(groups: &[CloneGroup]) -> HashMap<FileId, usize> {
+    let mut out: HashMap<FileId, usize> = HashMap::new();
+    for group in groups {
+        for occurrence in &group.occurrences {
+            *out.entry(occurrence.file).or_default() += occurrence.length;
+        }
+    }
+    out
+}
+
+/// Reuses an identical or containing region rather than adding a duplicate,
+/// so a block copied three times yields three regions and not six.
+fn intern_region(
+    regions: &mut Vec<(usize, usize, usize)>,
+    candidate: (usize, usize, usize),
+) -> usize {
+    if let Some(index) = regions.iter().position(|existing| {
+        existing.0 == candidate.0
+            && existing.1 <= candidate.1
+            && candidate.1 + candidate.2 <= existing.1 + existing.2
+    }) {
+        return index;
+    }
+    regions.push(candidate);
+    regions.len() - 1
+}
+
+/// Union-find over region links, so the copies of one block end up in one
+/// group however many pairs the diagonal scan produced.
+fn connected_components(count: usize, links: &[(usize, usize)]) -> Vec<usize> {
+    let mut parent: Vec<usize> = (0..count).collect();
+
+    fn find(parent: &mut [usize], mut node: usize) -> usize {
+        while parent[node] != node {
+            parent[node] = parent[parent[node]];
+            node = parent[node];
+        }
+        node
+    }
+
+    for (left, right) in links {
+        let (a, b) = (find(&mut parent, *left), find(&mut parent, *right));
+        if a != b {
+            parent[a] = b;
+        }
+    }
+
+    (0..count).map(|node| find(&mut parent, node)).collect()
+}
+
+struct NormalizedToken {
+    hash: u64,
+    span: SourceSpan,
+}
+
+/// Drops trivia, folds case, and replaces literals with a placeholder for
+/// their kind.
+fn normalize(lexed: &LexResult) -> Vec<NormalizedToken> {
+    lexed
+        .tokens
+        .iter()
+        .filter(|token| !token.is_trivia())
+        .map(|token| NormalizedToken {
+            hash: hash_token(token, &lexed.source),
+            span: token.span,
+        })
+        .collect()
+}
+
+fn hash_token(token: &Token, source: &str) -> u64 {
+    // A literal's value is not what makes two blocks the same derivation; a
+    // threshold changed from 120 to 140 is still the same copied logic.
+    let text = match token.kind {
+        TokenKind::Str { .. } => "\u{1}str".to_string(),
+        TokenKind::Number => "\u{1}num".to_string(),
+        _ => token.text(source).to_ascii_lowercase(),
+    };
+
+    // FNV-1a: no dependency, and collisions cannot invent a clone because the
+    // full signature is compared, not just a digest.
+    let mut hash: u64 = 0xcbf2_9ce4_8422_2325;
+    for byte in text.as_bytes() {
+        hash ^= *byte as u64;
+        hash = hash.wrapping_mul(0x1000_0000_01b3);
+    }
+    hash
+}

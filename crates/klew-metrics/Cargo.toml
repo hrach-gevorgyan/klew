@@ -9,4 +9,6 @@ description = "Complexity, duplication and staleness metrics. Pure functions."
 
 [dependencies]
 klew-model = { workspace = true }
+klew-lexer = { workspace = true }
+klew-sas = { workspace = true }
 klew-graph = { workspace = true }

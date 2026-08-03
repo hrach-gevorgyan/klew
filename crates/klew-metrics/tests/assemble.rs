@@ -1,0 +1,289 @@
+//! End-to-end metrics over the fixture projects, including the graceful
+//! degradation C8 requires when the filesystem tells us nothing.
+
+use std::{fs, path::PathBuf};
+
+use klew_graph::{build, ProjectGraph};
+use klew_lexer::{lex, LexResult};
+use klew_metrics::{analyse, MetricsConfig, ProgramInput, ProjectAnalysis};
+use klew_model::{EntityKind, FileId};
+use klew_sas::{parse_project, ParsedFile, SourceFile};
+
+struct Loaded {
+    paths: Vec<String>,
+    lexed: Vec<LexResult>,
+    parsed: Vec<ParsedFile>,
+    graph: ProjectGraph,
+}
+
+fn load(name: &str) -> Loaded {
+    let root = PathBuf::from(env!("CARGO_MANIFEST_DIR"))
+        .join("../../fixtures/projects")
+        .join(name);
+
+    fn walk(dir: &PathBuf, root: &PathBuf, out: &mut Vec<(String, Vec<u8>)>) {
+        let Ok(entries) = fs::read_dir(dir) else {
+            return;
+        };
+        let mut paths: Vec<PathBuf> = entries.flatten().map(|e| e.path()).collect();
+        paths.sort();
+        for path in paths {
+            if path.is_dir() {
+                walk(&path, root, out);
+            } else if path.extension().is_some_and(|e| e == "sas") {
+                if let Ok(bytes) = fs::read(&path) {
+                    let relative = path
+                        .strip_prefix(root)
+                        .unwrap_or(&path)
+                        .to_string_lossy()
+                        .replace(char::from(92), "/");
+                    out.push((relative, bytes));
+                }
+            }
+        }
+    }
+
+    let mut files = Vec::new();
+    walk(&root, &root, &mut files);
+
+    let lexed: Vec<LexResult> = files
+        .iter()
+        .enumerate()
+        .map(|(i, (_, bytes))| lex(FileId(i as u32), bytes))
+        .collect();
+    let paths: Vec<String> = files.iter().map(|(p, _)| p.clone()).collect();
+
+    let sources: Vec<SourceFile> = paths
+        .iter()
+        .zip(&lexed)
+        .enumerate()
+        .map(|(i, (path, lexed))| SourceFile {
+            file: FileId(i as u32),
+            path,
+            lexed,
+        })
+        .collect();
+    let parsed = parse_project(&sources);
+
+    let inputs: Vec<klew_graph::ProgramInput> = sources
+        .iter()
+        .zip(&parsed)
+        .map(|(s, p)| klew_graph::ProgramInput {
+            file: s.file,
+            path: s.path,
+            parsed: p,
+        })
+        .collect();
+    let graph = build(&inputs);
+
+    Loaded {
+        paths,
+        lexed,
+        parsed,
+        graph,
+    }
+}
+
+fn run(loaded: &Loaded, last_modified: Option<i64>, config: &MetricsConfig) -> ProjectAnalysis {
+    let programs: Vec<ProgramInput> = loaded
+        .paths
+        .iter()
+        .zip(&loaded.lexed)
+        .zip(&loaded.parsed)
+        .enumerate()
+        .map(|(i, ((path, lexed), parsed))| ProgramInput {
+            file: FileId(i as u32),
+            path,
+            lexed,
+            parsed,
+            last_modified,
+        })
+        .collect();
+
+    analyse(&programs, &loaded.graph, config)
+}
+
+#[test]
+fn every_program_and_macro_gets_metrics() {
+    let loaded = load("messy_study");
+    let analysis = run(&loaded, Some(0), &MetricsConfig::default());
+
+    let programs = loaded
+        .graph
+        .entities()
+        .iter()
+        .filter(|e| e.kind == EntityKind::Program)
+        .count();
+    let macros = loaded
+        .graph
+        .entities()
+        .iter()
+        .filter(|e| e.kind == EntityKind::Macro && !e.is_external)
+        .count();
+
+    assert!(
+        analysis.entity_metrics.len() >= programs,
+        "{} metrics for {programs} programs",
+        analysis.entity_metrics.len()
+    );
+    assert!(macros > 0, "messy_study defines macros");
+}
+
+#[test]
+fn every_risk_score_carries_its_breakdown() {
+    // D009, checked on every entity rather than one.
+    let loaded = load("messy_study");
+    let analysis = run(&loaded, Some(0), &MetricsConfig::default());
+
+    for (id, metrics) in &analysis.entity_metrics {
+        assert!(
+            !metrics.risk.components.is_empty(),
+            "entity {id:?} has a score with no working shown"
+        );
+        assert!(
+            metrics.risk.total >= 0.0 && metrics.risk.total <= 100.0,
+            "score out of range: {}",
+            metrics.risk.total
+        );
+
+        let summed: f32 = metrics.risk.components.iter().map(|c| c.contribution).sum();
+        assert!(
+            (summed - metrics.risk.total).abs() < 0.01,
+            "components must sum to the total: {summed} vs {}",
+            metrics.risk.total
+        );
+    }
+}
+
+#[test]
+fn no_file_dates_degrades_rather_than_failing() {
+    // C8: staleness is optional. With no mtime the run still produces a full
+    // set of metrics, and staleness is reported at zero weight.
+    let loaded = load("simple_study");
+    let analysis = run(&loaded, None, &MetricsConfig::default());
+
+    assert!(!analysis.entity_metrics.is_empty());
+
+    for (_, metrics) in &analysis.entity_metrics {
+        assert_eq!(metrics.last_modified, None);
+        let staleness = metrics
+            .risk
+            .components
+            .iter()
+            .find(|c| c.name == "staleness")
+            .expect("still reported");
+        assert_eq!(staleness.weight, 0.0);
+    }
+}
+
+#[test]
+fn a_macro_is_measured_over_its_own_body() {
+    let loaded = load("messy_study");
+    let analysis = run(&loaded, Some(0), &MetricsConfig::default());
+
+    let derive = loaded
+        .graph
+        .find(EntityKind::Macro, "DERIVE_FLAGS")
+        .expect("DERIVE_FLAGS is defined in messy_study");
+
+    let metrics = analysis
+        .entity_metrics
+        .iter()
+        .find(|(id, _)| *id == derive.id)
+        .map(|(_, m)| m)
+        .expect("the macro has its own metrics");
+
+    assert!(metrics.loc > 0 && metrics.loc < 60, "just the macro body");
+    assert_eq!(
+        metrics.macro_param_count,
+        Some(4),
+        "inds, outds, popfl, trtvar"
+    );
+}
+
+#[test]
+fn project_metrics_roll_up_from_the_entities() {
+    let loaded = load("simple_study");
+    let analysis = run(&loaded, Some(0), &MetricsConfig::default());
+
+    assert_eq!(analysis.project.program_count, 8);
+    assert!(analysis.project.total_loc > 100);
+    assert!(analysis.project.avg_complexity >= 1.0);
+    assert_eq!(
+        analysis.project.resolution_coverage, 1.0,
+        "simple_study is fully resolvable"
+    );
+    assert_eq!(
+        analysis.project.duplication_ratio, 0.0,
+        "and has no duplication"
+    );
+    assert!(
+        analysis.project.findings_by_severity.is_empty(),
+        "findings are Phase 6, not invented here"
+    );
+}
+
+#[test]
+fn duplication_shows_up_in_the_project_roll_up() {
+    let loaded = load("messy_study");
+    let analysis = run(&loaded, Some(0), &MetricsConfig::default());
+
+    assert_eq!(analysis.clones.len(), 1, "the deliberate duplicate");
+    assert!(
+        analysis.project.duplication_ratio > 0.0,
+        "and it reaches the project figure"
+    );
+    assert!(
+        analysis.project.duplication_ratio < 0.2,
+        "one copied block in 24 programs is a small share: {}",
+        analysis.project.duplication_ratio
+    );
+}
+
+#[test]
+fn an_older_file_scores_higher_than_a_fresh_one() {
+    let loaded = load("simple_study");
+
+    let fresh = run(
+        &loaded,
+        Some(0),
+        &MetricsConfig {
+            now: 0,
+            ..MetricsConfig::default()
+        },
+    );
+    // Two years later, everything else identical.
+    let stale = run(
+        &loaded,
+        Some(0),
+        &MetricsConfig {
+            now: 63_072_000,
+            ..MetricsConfig::default()
+        },
+    );
+
+    let total = |analysis: &ProjectAnalysis| -> f32 {
+        analysis
+            .entity_metrics
+            .iter()
+            .map(|(_, m)| m.risk.total)
+            .sum()
+    };
+
+    assert!(
+        total(&stale) > total(&fresh),
+        "staleness must move the score: {} vs {}",
+        total(&stale),
+        total(&fresh)
+    );
+}
+
+#[test]
+fn the_broken_project_still_produces_metrics() {
+    let loaded = load("broken_study");
+    let analysis = run(&loaded, None, &MetricsConfig::default());
+    assert!(
+        !analysis.entity_metrics.is_empty(),
+        "a partial result beats no result"
+    );
+}

@@ -40,6 +40,10 @@ const DEFAULT_THRESHOLDS: &[(&str, f32)] = &[
     ("RISK001.fan_in_threshold", 10.0),
     ("RISK002.comment_ratio_threshold", 0.05),
     ("RISK002.complexity_threshold", 20.0),
+    // Risk-score scaling. Not tied to a rule: these are where a component
+    // reaches full risk in the composite score.
+    ("risk.staleness_days", 365.0),
+    ("risk.unresolvable_refs", 5.0),
     ("cost.hourly_rate", 75.0),
     ("cost.maintenance_factor", 0.05),
 ];
@@ -270,5 +274,30 @@ fn parse_severity(name: &str) -> Option<Severity> {
         "high" => Some(Severity::High),
         "critical" => Some(Severity::Critical),
         _ => None,
+    }
+}
+
+impl Config {
+    /// The metrics configuration this run implies.
+    ///
+    /// Weights and thresholds come from `klew.toml` rather than from constants
+    /// in `klew-metrics`, which is what makes a score arguable: D009 exists so
+    /// an organization can disagree with the defaults and change them.
+    pub fn metrics_config(&self, now: i64) -> klew_metrics::MetricsConfig {
+        let threshold =
+            |key: &str, fallback: f32| self.thresholds.get(key).copied().unwrap_or(fallback);
+
+        klew_metrics::MetricsConfig {
+            weights: self.risk_weights.clone(),
+            thresholds: klew_metrics::RiskThresholds {
+                complexity: threshold("RISK002.complexity_threshold", 20.0),
+                fan_in: threshold("RISK001.fan_in_threshold", 10.0),
+                comment_ratio: threshold("DOC003.comment_ratio_threshold", 0.05),
+                unresolvable_refs: threshold("risk.unresolvable_refs", 5.0),
+                staleness_days: threshold("risk.staleness_days", 365.0),
+            },
+            duplication_min_tokens: threshold("DUP001.min_tokens", 50.0).max(0.0) as usize,
+            now,
+        }
     }
 }

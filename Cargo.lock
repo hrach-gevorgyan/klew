@@ -211,7 +211,9 @@ name = "klew-metrics"
 version = "0.1.0"
 dependencies = [
  "klew-graph",
+ "klew-lexer",
  "klew-model",
+ "klew-sas",
 ]
 
 [[package]]

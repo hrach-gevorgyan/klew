@@ -5,3 +5,6 @@
 /fuzz/corpus
 /fuzz/artifacts
 /fuzz/coverage
+
+# Generated diagrams
+*.mmd
