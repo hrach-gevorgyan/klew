@@ -21,6 +21,9 @@ pub struct ReportInput<'a> {
     pub hash_algorithm: String,
     /// Present when this run was compared against a previous report.
     pub comparison: Option<klew_model::Comparison>,
+    /// What each program is for, so the report can show the execution order
+    /// the way the study actually runs rather than as flat waves.
+    pub roles: std::collections::BTreeMap<klew_model::EntityId, klew_model::ProgramRole>,
     /// Notes from outside the graph — currently baseline acceptances that
     /// matched nothing. Carried in the report so they reach the reader rather
     /// than scrolling past on a terminal.
@@ -55,6 +58,7 @@ pub fn build(input: ReportInput) -> AuditResult {
         .map(|entity| {
             let mut entity = entity.clone();
             entity.metrics = metrics_by_entity.get(&entity.id).cloned();
+            entity.role = input.roles.get(&entity.id).copied();
             entity
         })
         .collect();

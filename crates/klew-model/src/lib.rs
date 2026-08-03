@@ -13,7 +13,7 @@ mod span;
 
 pub use diagnostic::{DiagnosticKind, ParseDiagnostic};
 pub use edge::{Edge, EdgeKind, StepContext, StepKind};
-pub use entity::{Entity, EntityKind, OutputKind};
+pub use entity::{Entity, EntityKind, OutputKind, ProgramRole};
 pub use finding::{
     Acceptance, Evidence, Finding, FindingCategory, FindingInstance, FindingKind, FindingStatus,
     Severity,

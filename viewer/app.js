@@ -288,11 +288,12 @@
     });
 
     (DATA.entities || []).forEach(function (e) {
-      if (e.kind !== "Program" || !e.metrics) return;
+      if (e.kind !== "Program") return;
       Object.keys(byFile).forEach(function (id) {
         if (byFile[id].path === e.raw_name || byFile[id].path === e.name) {
-          byFile[id].metrics = e.metrics;
+          if (e.metrics) byFile[id].metrics = e.metrics;
           byFile[id].entity = e.id;
+          byFile[id].role = e.role || null;
         }
       });
     });
@@ -432,9 +433,23 @@
 
         var body = el("div", { class: "prog-body", hidden: "hidden" });
 
+        var ROLE_LABEL = {
+          Setup: "Setup",
+          MacroLibrary: "Macro library",
+          Driver: "Driver",
+          Production: "Production",
+          QC: "QC",
+          Output: "Output",
+          Adhoc: "Ad hoc — no driver runs it",
+          Unclassified: "Klew could not tell what this is for",
+        };
+
         var described = describeMetrics(p.metrics);
-        if (described) {
-          body.appendChild(el("p", { class: "facts", text: described }));
+        var facts = [];
+        if (p.role) facts.push(ROLE_LABEL[p.role] || p.role);
+        if (described) facts.push(described);
+        if (facts.length) {
+          body.appendChild(el("p", { class: "facts", text: facts.join("  ·  ") }));
         }
 
         if (p.problems.length) {
@@ -998,9 +1013,11 @@
       el("p", {
         class: "subtitle",
         text:
-          "The order the programs have to run in, worked out from which " +
-          "program writes the data another one reads. Programs on the same " +
-          "step do not depend on each other and can run in any order.",
+          "The order the study runs in, grouped by what each program is for. " +
+          "Setup, macro libraries and the driver sit outside the waves; the " +
+          "waves are the analysis programs, worked out from which one writes " +
+          "the data another reads. Programs in the same wave do not depend " +
+          "on each other.",
       })
     );
 
@@ -1011,15 +1028,54 @@
       return;
     }
 
+    /* By role, not as flat waves. A wave containing the macro library, four
+     * SDTM programs and the driver itself is technically true and tells a
+     * lead nothing — the driver does not run "alongside" the programs it
+     * runs. Setup, macros and the driver come out of the waves entirely;
+     * QC and outputs get their own bands after them, which is the order a
+     * study actually executes in. */
+    function roleOf(id) {
+      var e = entityById[id];
+      return (e && e.role) || "Unclassified";
+    }
+
+    var band = function (role) {
+      return (DATA.entities || [])
+        .filter(function (e) { return e.kind === "Program" && e.role === role; })
+        .map(function (e) { return shortName(e); })
+        .sort();
+    };
+
     var lines = [];
-    order.waves.forEach(function (wave, i) {
-      lines.push("Step " + (i + 1) + ":");
-      wave
+    function push(label, names) {
+      if (!names.length) return;
+      lines.push(label);
+      names.forEach(function (n) { lines.push("    " + n); });
+      lines.push("");
+    }
+
+    push("Setup", band("Setup"));
+    push("Macro libraries", band("MacroLibrary"));
+    push("Driver", band("Driver"));
+
+    // Waves over the analysis programs only.
+    var wave = 0;
+    order.waves.forEach(function (members) {
+      var production = members
+        .filter(function (id) { return roleOf(id) === "Production"; })
         .map(function (id) { return shortName(entityById[id]); })
-        .sort()
-        .forEach(function (n) { lines.push("    " + n); });
+        .sort();
+      if (!production.length) return;
+      wave += 1;
+      push("Wave " + wave, production);
     });
-    root.appendChild(copyableBlock("Full run order", lines));
+
+    push("QC", band("QC"));
+    push("Outputs", band("Output"));
+    push("Not reached by any driver", band("Adhoc"));
+    push("Unclassified — Klew could not tell", band("Unclassified"));
+
+    root.appendChild(copyableBlock("Execution order by role", lines));
 
     if (order.undetermined.length) {
       root.appendChild(el("h3", { text: "Programs with no safe position" }));

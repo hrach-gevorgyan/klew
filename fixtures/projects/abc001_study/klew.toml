@@ -18,3 +18,13 @@ kind       = "rtf"
 name       = "export_transfer"
 file_param = "file"
 kind       = "csv"
+
+# How this study marks QC.
+#
+# PROC COMPARE needs no configuration — it means the same thing everywhere and
+# Klew detects it on its own. The library and the naming convention do not, so
+# they are stated here rather than guessed: a library called `qc` does not mean
+# QC in every study.
+[roles]
+qc_libraries = ["qc"]
+qc_patterns  = ["qc_"]

@@ -727,6 +727,81 @@ arbitrary, and the rows carry every line to go to.
 
 ---
 
+## D023 — Programs have roles, and the run order is shown by role
+**Status:** accepted
+**Date:** 2026-08-03
+
+**Context:** `KLEW-REBUILD-SPEC.md` R9 and R10. The run order was flat waves,
+and wave 1 of `messy_study` contained the macro library, four SDTM programs,
+the driver that runs all of them, and two programs nothing runs. Every
+statement in it was true and a lead learned nothing: a driver does not run
+*alongside* the programs it runs.
+
+**Decision:** `ProgramRole` — Setup, MacroLibrary, Driver, Production, QC,
+Output, Adhoc, Unclassified — inferred deterministically, carried on `Entity`,
+and overridable per program in `klew.toml`.
+
+The order of the tests is the design. QC is checked before Output because a QC
+program writes datasets nothing reads and would otherwise look terminal;
+MacroLibrary before Production for the reason below.
+
+**Driver has one definition, not two.** RISK006 already had one (D018), and a
+second that disagreed would be a defect waiting to happen. `is_driver` now
+lives in `klew-graph::roles` and both use it. It keeps D018's threshold of two
+includes rather than the spec's three — a study with two analysis programs
+still has a driver, and the discriminator doing the real work is "produces no
+data of its own".
+
+**Deviation from the spec, deliberate:** R9 defines `Output` as "produces
+RTF/PDF/XLSX output **or writes no dataset consumed by anything else**". The
+second clause misfiles a terminal ADaM dataset: `14_adam_adtte.sas` has no
+table built on it, so it would be labelled an output program. Output means
+"produces a deliverable" and nothing else; a terminal analysis dataset is
+Production. There is a test for exactly that case.
+
+**Four things the graph could not see.** The first classification run on
+`abc001_study` got five of thirty-one wrong, and each was a distinct defect:
+
+- Five macro libraries came out `Production`, because their macros contain
+  `data &out; set &data;` and from the graph that is a program writing
+  datasets. Whether a step sits inside a `%macro` is block structure, so it is
+  now supplied by the caller as `ProgramFacts::macro_only`.
+- `study_formats.sas` came out `MacroLibrary`, because `Defines` carries
+  `PROC FORMAT` as well as macros and the check looked only at the edge kind,
+  not the target kind.
+- `91_adhoc_review.sas` came out `Production`, because it writes a work
+  dataset and reads it back. A self-read is not feeding anything, so
+  "writes something used" now excludes the writer itself.
+- `m_legacy.sas` came out `Adhoc` for the first reason above.
+
+`ProgramFacts` exists because of these: the graph is the wrong place to ask
+some of these questions, and pretending otherwise produced confident wrong
+labels on which the whole execution order is built.
+
+**Consequences:** All 31 programs in `abc001_study` classify correctly, and
+the run order reads the way a study runs:
+
+```
+Setup / Macro libraries / Driver      (outside the waves)
+Wave 1  the five SDTM programs
+Wave 2  ADSL
+Wave 3  ADAE, ADVS, ADLB
+Wave 4  ADTTE
+QC / Outputs / Not reached by any driver
+```
+
+Waves are computed over `Production` only. QC and Output programs do have
+dependencies, and putting them in waves is not wrong — but it is not how a
+study is run or discussed, and the bands match both.
+
+Nothing is guessed. `qc_libraries` and `qc_patterns` default to empty, because
+a library called `qc` does not mean QC everywhere; `PROC COMPARE` needs no
+configuration because it does. An unrecognised role name in `klew.toml` fails
+the run rather than being ignored, or the user would believe they had set
+something they had not.
+
+---
+
 ## Template for new entries
 
 ```

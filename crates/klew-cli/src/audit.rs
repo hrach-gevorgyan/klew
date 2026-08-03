@@ -66,6 +66,52 @@ pub fn run(
         .collect();
     let graph = build_graph(&graph_inputs);
 
+    // Facts the graph cannot see. Whether a step sits inside a `%macro` or at
+    // file level is block structure, and without it a macro library looks
+    // exactly like a program that writes datasets.
+    let mut facts = klew_graph::ProgramFacts::default();
+    for (source, parsed) in sources.iter().zip(&parsed) {
+        let Some(entity) = graph.find(
+            klew_model::EntityKind::Program,
+            &klew_sas::normalize_path(source.path),
+        ) else {
+            continue;
+        };
+
+        let mut has_top_level_step = false;
+        for block in &parsed.blocks {
+            match &block.kind {
+                klew_sas::BlockKind::ProcStep { name } => {
+                    has_top_level_step = true;
+                    if name.eq_ignore_ascii_case("COMPARE") {
+                        facts.runs_proc_compare.insert(entity.id);
+                    }
+                    if name.eq_ignore_ascii_case("FORMAT") {
+                        facts.defines_formats.insert(entity.id);
+                    }
+                }
+                klew_sas::BlockKind::DataStep => has_top_level_step = true,
+                _ => {}
+            }
+        }
+
+        // `PROC COMPARE` inside a macro body still means QC, so that scan is
+        // separate from the top-level one above.
+        if parsed
+            .facts
+            .iter()
+            .any(|f| matches!(f, klew_sas::Fact::CallsMacro { name, .. } if name == "COMPARE"))
+        {
+            facts.runs_proc_compare.insert(entity.id);
+        }
+
+        if !has_top_level_step {
+            facts.macro_only.insert(entity.id);
+        }
+    }
+
+    let roles = klew_graph::classify(&graph, &config.roles, &facts);
+
     let metrics_config = config.metrics_config(options.now);
     let metric_inputs: Vec<klew_metrics::ProgramInput> = files
         .iter()
@@ -192,6 +238,7 @@ pub fn run(
         generated_at: options.now,
         code_identity: crate::identity::code_identity(&identity),
         hash_algorithm: crate::identity::ALGORITHM.to_string(),
+        roles,
         comparison,
         extra_diagnostics: stale
             .iter()

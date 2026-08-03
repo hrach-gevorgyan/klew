@@ -83,6 +83,12 @@ pub enum ConfigError {
     },
 
     #[error(
+        "[roles.overrides] \"{path}\" = \"{value}\": expected one of setup, \
+         macrolibrary, driver, production, qc, output, adhoc, unclassified"
+    )]
+    UnknownRole { path: String, value: String },
+
+    #[error(
         "{path}: [rules.{rule}] severity_override = \"{value}\": expected one of \
          info, low, medium, high, critical"
     )]
@@ -107,6 +113,8 @@ pub struct Config {
     /// The study's own output macros. Empty by default: Klew reports no
     /// deliverable it has not been shown how to recognise.
     pub output_macros: Vec<klew_sas::OutputMacro>,
+    /// How this study marks QC, and any roles set by hand.
+    pub roles: klew_graph::RoleConfig,
 }
 
 impl Default for Config {
@@ -127,6 +135,7 @@ impl Default for Config {
             severity_overrides: BTreeMap::new(),
             rule_ignores: BTreeMap::new(),
             output_macros: Vec::new(),
+            roles: klew_graph::RoleConfig::default(),
         }
     }
 }
@@ -182,6 +191,25 @@ struct RawConfig {
     rules: RawRules,
     #[serde(default)]
     outputs: RawOutputs,
+    #[serde(default)]
+    roles: RawRoles,
+}
+
+#[derive(Debug, Default, Deserialize)]
+#[serde(deny_unknown_fields)]
+struct RawRoles {
+    /// Librefs a QC program writes to. Empty by default: Klew does not guess
+    /// that a library called `qc` means QC, because in some studies it does
+    /// not. `PROC COMPARE` needs no configuration and carries the detection
+    /// on its own.
+    #[serde(default)]
+    qc_libraries: Vec<String>,
+    /// Path fragments marking a QC program: `qc_`, `/validation/`.
+    #[serde(default)]
+    qc_patterns: Vec<String>,
+    /// Roles set by hand, keyed by path. Beats every inference.
+    #[serde(default)]
+    overrides: BTreeMap<String, String>,
 }
 
 #[derive(Debug, Default, Deserialize)]
@@ -284,6 +312,28 @@ impl RawConfig {
             if let Some(entities) = table.ignore_entities {
                 config.rule_ignores.insert(rule, entities);
             }
+        }
+
+        config.roles.qc_libraries = self
+            .roles
+            .qc_libraries
+            .iter()
+            .map(|l| l.to_ascii_uppercase())
+            .collect();
+        config.roles.qc_patterns = self.roles.qc_patterns.clone();
+        for (path, role) in &self.roles.overrides {
+            // An unrecognised role name is a typo worth failing on: silently
+            // ignoring it would leave the program classified by inference
+            // while the user believes they have set it.
+            let parsed =
+                klew_model::ProgramRole::parse(role).ok_or_else(|| ConfigError::UnknownRole {
+                    path: path.clone(),
+                    value: role.clone(),
+                })?;
+            config
+                .roles
+                .overrides
+                .insert(klew_graph::normalize_path(path), parsed);
         }
 
         for entry in self.outputs.macros {

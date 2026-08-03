@@ -519,3 +519,226 @@ fn every_program_appears_exactly_once_across_waves_and_undetermined() {
     assert_eq!(before, listed.len(), "no program listed twice");
     assert_eq!(listed.len(), 5, "every program accounted for");
 }
+
+// ------------------------------------------------------------------- roles
+
+use klew_model::ProgramRole;
+
+fn roles_of(files: &[(&str, &str)]) -> std::collections::BTreeMap<String, ProgramRole> {
+    let graph = graph_of(files);
+    let config = klew_graph::RoleConfig {
+        qc_libraries: vec!["QC".to_string()],
+        ..Default::default()
+    };
+    // PROC COMPARE detection is the caller's job — it is a parse fact, not a
+    // graph one — so the test supplies it the way klew-cli does.
+    // Same for "every step is inside a macro": that is block structure.
+    let compares: std::collections::BTreeSet<klew_model::EntityId> = graph
+        .entities()
+        .iter()
+        .filter(|e| e.kind == klew_model::EntityKind::Program)
+        .filter(|e| {
+            files.iter().any(|(path, text)| {
+                klew_graph::normalize_path(path) == e.name
+                    && text.to_ascii_lowercase().contains("proc compare")
+            })
+        })
+        .map(|e| e.id)
+        .collect();
+
+    let macro_only: std::collections::BTreeSet<klew_model::EntityId> = graph
+        .entities()
+        .iter()
+        .filter(|e| e.kind == klew_model::EntityKind::Program)
+        .filter(|e| {
+            files.iter().any(|(path, text)| {
+                let lower = text.to_ascii_lowercase();
+                klew_graph::normalize_path(path) == e.name
+                    && lower.contains("%macro")
+                    && !lower.replace("%macro", "").contains("data ")
+            })
+        })
+        .map(|e| e.id)
+        .collect();
+
+    klew_graph::classify(
+        &graph,
+        &config,
+        &klew_graph::ProgramFacts {
+            runs_proc_compare: compares,
+            macro_only,
+            defines_formats: Default::default(),
+        },
+    )
+    .into_iter()
+    .filter_map(|(id, role)| graph.entity(id).map(|e| (e.name.clone(), role)))
+    .collect()
+}
+
+#[test]
+fn a_program_writing_data_something_reads_is_production() {
+    let roles = roles_of(&[
+        ("a.sas", "data sdtm.dm; set raw.demog; run;\n"),
+        ("b.sas", "data adam.adsl; set sdtm.dm; run;\n"),
+    ]);
+    assert_eq!(roles["A.SAS"], ProgramRole::Production);
+}
+
+#[test]
+fn a_program_that_only_assigns_libraries_is_setup() {
+    let roles = roles_of(&[
+        (
+            "setup.sas",
+            "libname raw \"/x/raw\";\nlibname sdtm \"/x/sdtm\";\n",
+        ),
+        ("a.sas", "data sdtm.dm; set raw.demog; run;\n"),
+    ]);
+    assert_eq!(roles["SETUP.SAS"], ProgramRole::Setup);
+}
+
+#[test]
+fn a_file_of_macros_that_writes_nothing_is_a_macro_library() {
+    let roles = roles_of(&[
+        ("m.sas", "%macro helper(a=);\n   %put &a;\n%mend helper;\n"),
+        ("a.sas", "data sdtm.dm; set raw.demog; run;\n"),
+    ]);
+    assert_eq!(roles["M.SAS"], ProgramRole::MacroLibrary);
+}
+
+#[test]
+fn a_program_that_runs_others_and_writes_nothing_is_a_driver() {
+    let roles = roles_of(&[
+        ("run.sas", "%include \"a.sas\";\n%include \"b.sas\";\n"),
+        ("a.sas", "data sdtm.dm; set raw.demog; run;\n"),
+        ("b.sas", "data adam.adsl; set sdtm.dm; run;\n"),
+    ]);
+    assert_eq!(roles["RUN.SAS"], ProgramRole::Driver);
+}
+
+#[test]
+fn a_program_that_includes_two_files_and_writes_data_is_not_a_driver() {
+    // The near-miss that matters. In a well-structured study every program
+    // includes a setup file and a macro library; counting includes alone made
+    // all of them drivers and every other program unreachable.
+    let roles = roles_of(&[
+        (
+            "setup.sas",
+            "libname raw \"/x/raw\";\nlibname sdtm \"/x/s\";\n",
+        ),
+        ("m.sas", "%macro helper(a=);\n   %put &a;\n%mend helper;\n"),
+        (
+            "a.sas",
+            "%include \"setup.sas\";\n%include \"m.sas\";\ndata sdtm.dm; set raw.demog; run;\n",
+        ),
+        ("b.sas", "data adam.adsl; set sdtm.dm; run;\n"),
+    ]);
+    assert_eq!(roles["A.SAS"], ProgramRole::Production);
+}
+
+#[test]
+fn a_program_running_proc_compare_is_qc() {
+    let roles = roles_of(&[
+        ("a.sas", "data adam.adsl; set sdtm.dm; run;\n"),
+        (
+            "qc_a.sas",
+            "data work.mine; set sdtm.dm; run;\nproc compare base=adam.adsl compare=work.mine;\nrun;\n",
+        ),
+    ]);
+    assert_eq!(roles["QC_A.SAS"], ProgramRole::QC);
+}
+
+#[test]
+fn a_program_writing_to_the_qc_library_is_qc() {
+    let roles = roles_of(&[
+        ("a.sas", "data adam.adsl; set sdtm.dm; run;\n"),
+        ("check.sas", "data qc.adsl; set sdtm.dm; run;\n"),
+    ]);
+    assert_eq!(roles["CHECK.SAS"], ProgramRole::QC);
+}
+
+#[test]
+fn a_program_producing_a_deliverable_is_an_output() {
+    let roles = roles_of(&[
+        ("a.sas", "data adam.adsl; set sdtm.dm; run;\n"),
+        (
+            "t1.sas",
+            "ods rtf file=\"out/t_14_1_1.rtf\";\nproc print data=adam.adsl; run;\nods rtf close;\n",
+        ),
+    ]);
+    assert_eq!(roles["T1.SAS"], ProgramRole::Output);
+}
+
+#[test]
+fn a_program_no_driver_reaches_and_nothing_consumes_is_adhoc() {
+    let roles = roles_of(&[
+        ("run.sas", "%include \"a.sas\";\n%include \"b.sas\";\n"),
+        ("a.sas", "data sdtm.dm; set raw.demog; run;\n"),
+        ("b.sas", "data adam.adsl; set sdtm.dm; run;\n"),
+        ("odd.sas", "data scratch.notes; set adam.adsl; run;\n"),
+    ]);
+    assert_eq!(roles["ODD.SAS"], ProgramRole::Adhoc);
+}
+
+#[test]
+fn a_terminal_analysis_dataset_is_production_not_adhoc() {
+    // ADTTE with no table built on it writes a dataset nothing reads, but it
+    // is in the run and it is not a one-off. Calling it Adhoc — or Output,
+    // which the rebuild spec's wording would have done — misfiles the last
+    // dataset of a chain as a scratch program.
+    let roles = roles_of(&[
+        ("run.sas", "%include \"a.sas\";\n%include \"tte.sas\";\n"),
+        ("a.sas", "data adam.adsl; set sdtm.dm; run;\n"),
+        ("tte.sas", "data adam.adtte; set adam.adsl; run;\n"),
+    ]);
+    assert_eq!(roles["TTE.SAS"], ProgramRole::Production);
+}
+
+#[test]
+fn a_configured_override_beats_every_inference() {
+    let files = [
+        ("run.sas", "%include \"a.sas\";\n%include \"b.sas\";\n"),
+        ("a.sas", "data sdtm.dm; set raw.demog; run;\n"),
+        ("b.sas", "data adam.adsl; set sdtm.dm; run;\n"),
+    ];
+    let graph = graph_of(&files);
+    let config = klew_graph::RoleConfig {
+        overrides: [("B.SAS".to_string(), ProgramRole::QC)]
+            .into_iter()
+            .collect(),
+        ..Default::default()
+    };
+
+    let roles = klew_graph::classify(&graph, &config, &Default::default());
+    let b = graph
+        .find(klew_model::EntityKind::Program, "B.SAS")
+        .expect("b.sas");
+    assert_eq!(roles[&b.id], ProgramRole::QC, "the team's answer wins");
+}
+
+#[test]
+fn every_program_gets_a_role() {
+    // A program with no role would vanish from the execution order, which is
+    // the silent-omission failure in a new place.
+    let files = [
+        ("run.sas", "%include \"a.sas\";\n%include \"b.sas\";\n"),
+        ("setup.sas", "libname raw \"/x\";\nlibname s \"/y\";\n"),
+        ("a.sas", "data sdtm.dm; set raw.demog; run;\n"),
+        ("b.sas", "data adam.adsl; set sdtm.dm; run;\n"),
+        ("empty.sas", "\n"),
+    ];
+    let graph = graph_of(&files);
+    let roles = klew_graph::classify(&graph, &Default::default(), &Default::default());
+
+    let programs: Vec<_> = graph
+        .entities()
+        .iter()
+        .filter(|e| e.kind == klew_model::EntityKind::Program && !e.is_external)
+        .collect();
+    for program in programs {
+        assert!(
+            roles.contains_key(&program.id),
+            "{} has no role",
+            program.name
+        );
+    }
+}

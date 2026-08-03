@@ -134,6 +134,7 @@ fn entity_roundtrips_with_and_without_optionals() {
         resolution: Resolution::Literal,
         defined_at: Some(span()),
         is_external: false,
+        role: Some(ProgramRole::MacroLibrary),
         metrics: Some(entity_metrics()),
     };
     roundtrip(with);
@@ -147,6 +148,7 @@ fn entity_roundtrips_with_and_without_optionals() {
         resolution: Resolution::Literal,
         defined_at: None,
         is_external: false,
+        role: None,
         metrics: None,
     });
 }
@@ -456,6 +458,7 @@ fn audit_result() -> AuditResult {
             resolution: Resolution::Literal,
             defined_at: Some(span()),
             is_external: false,
+            role: Some(ProgramRole::Production),
             metrics: Some(entity_metrics()),
         }],
         edges: vec![Edge {

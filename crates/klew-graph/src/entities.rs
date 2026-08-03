@@ -56,6 +56,7 @@ impl EntityRegistry {
 
         let id = EntityId(self.entities.len() as u32);
         self.entities.push(Entity {
+            role: None,
             id,
             kind,
             name: name.to_string(),

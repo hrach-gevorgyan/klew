@@ -29,6 +29,70 @@ pub enum EntityKind {
     Output,
 }
 
+/// What a program is *for*.
+///
+/// A study is not a flat list of `.sas` files, and presenting it as one makes
+/// the execution order useless: a lead reading "wave 1 contains the macro
+/// library, four SDTM programs and the driver" learns nothing. Roles are what
+/// let the order be shown the way a study actually runs.
+///
+/// Inferred, never guessed: where the evidence does not decide, the answer is
+/// `Unclassified` and the report says so. Every role can be overridden in
+/// `klew.toml`, because conventions differ and a tool that argues with a team
+/// about their own layout loses.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, PartialOrd, Ord, Hash, Serialize, Deserialize)]
+#[non_exhaustive]
+pub enum ProgramRole {
+    /// Libraries, options and study constants. Writes no data.
+    Setup,
+    /// Defines macros and writes no data.
+    MacroLibrary,
+    /// Runs other programs and produces nothing itself.
+    Driver,
+    /// Writes a dataset something else reads. The body of the study.
+    Production,
+    /// Independent double programming: writes to a QC library, runs
+    /// `PROC COMPARE`, or matches the study's QC naming convention.
+    QC,
+    /// Produces a deliverable — a table, listing or figure.
+    Output,
+    /// Reached by no driver and feeding nothing. A one-off left in the folder.
+    Adhoc,
+    /// The evidence did not decide. Better than a confident wrong label.
+    Unclassified,
+}
+
+impl ProgramRole {
+    /// For `klew.toml` overrides and for reading back a report.
+    pub fn parse(text: &str) -> Option<ProgramRole> {
+        match text.trim().to_ascii_lowercase().as_str() {
+            "setup" => Some(ProgramRole::Setup),
+            "macrolibrary" | "macro_library" | "macros" => Some(ProgramRole::MacroLibrary),
+            "driver" => Some(ProgramRole::Driver),
+            "production" => Some(ProgramRole::Production),
+            "qc" => Some(ProgramRole::QC),
+            "output" => Some(ProgramRole::Output),
+            "adhoc" | "ad_hoc" => Some(ProgramRole::Adhoc),
+            "unclassified" => Some(ProgramRole::Unclassified),
+            _ => None,
+        }
+    }
+
+    /// The label the report shows.
+    pub fn label(&self) -> &'static str {
+        match self {
+            ProgramRole::Setup => "Setup",
+            ProgramRole::MacroLibrary => "Macro library",
+            ProgramRole::Driver => "Driver",
+            ProgramRole::Production => "Production",
+            ProgramRole::QC => "QC",
+            ProgramRole::Output => "Output",
+            ProgramRole::Adhoc => "Ad hoc",
+            ProgramRole::Unclassified => "Unclassified",
+        }
+    }
+}
+
 /// What kind of file a deliverable is, so the report can group and name them
 /// the way the people who own them do.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, PartialOrd, Ord, Hash, Serialize, Deserialize)]
@@ -80,5 +144,8 @@ pub struct Entity {
     pub defined_at: Option<SourceSpan>,
     /// Outside the project boundary.
     pub is_external: bool,
+    /// What this program is for. `None` for anything that is not a program.
+    #[serde(default)]
+    pub role: Option<ProgramRole>,
     pub metrics: Option<EntityMetrics>,
 }

@@ -94,3 +94,23 @@ unresolvable_refs = 5
 # name       = "export_rtf"   # the macro, without the %
 # file_param = "file"         # the argument that names the file
 # kind       = "rtf"          # rtf | pdf | excel | csv | html; optional
+
+# ---------------------------------------------------------------------------
+# Program roles
+#
+# Klew works out what each program is for — Setup, MacroLibrary, Driver,
+# Production, QC, Output, Adhoc — so the execution order can be shown the way
+# the study actually runs rather than as flat waves. Where the evidence does
+# not decide it says Unclassified rather than guessing.
+#
+# PROC COMPARE is detected without configuration: it means the same thing in
+# every organisation. A library called `qc` does not, so say so.
+#
+# [roles]
+# qc_libraries = ["qc", "val"]      # librefs a QC program writes to
+# qc_patterns  = ["qc_", "/validation/"]   # path fragments marking QC
+#
+# Set a role by hand when the inference is wrong. This beats everything.
+#
+# [roles.overrides]
+# "programs/91_adhoc_review.sas" = "adhoc"
