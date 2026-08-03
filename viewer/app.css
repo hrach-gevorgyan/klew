@@ -418,3 +418,14 @@ footer { padding: 1.5rem 2rem 3rem; color: var(--muted); font-size: 0.8rem; bord
   line-height: 1.5;
 }
 .verdict-box p:last-child { margin-bottom: 0; }
+
+/* Health: name, the fraction spelled out, the percentage. Every row is
+   checkable by counting rows in another view — which is why there is no
+   composite score anywhere in this report. */
+.hname { font-weight: 600; white-space: nowrap; }
+.hpct {
+  text-align: right;
+  font-family: var(--mono);
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+}

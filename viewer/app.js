@@ -119,6 +119,9 @@
   function shortName(entity) {
     if (!entity) return "?";
     if (entity.kind === "Program") return baseName(entity.raw_name || entity.name);
+    // An external file is a path someone typed, so it shows as typed. Falling
+    // through to `name` shouted MACROS/ARCHIVE_OUTPUTS.SAS at the reader.
+    if (entity.kind === "ExternalFile") return entity.raw_name || entity.name;
     if (entity.kind === "Output") return entity.name;
     return isVerified(entity.resolution) ? entity.name : entity.raw_name;
   }
@@ -2094,163 +2097,771 @@
     return holder;
   }
 
-  function renderStudyMap(root) {
-    root.appendChild(
-      el("p", {
-        class: "subtitle",
-        text:
-          "What this study is: what it produces, what it runs, in what order, " +
-          "and what is checked.",
-      })
-    );
+  // ------------------------------------------------------------- overview
 
-    root.appendChild(section("What this study produces", renderDeliverables));
-    root.appendChild(section("Execution order", renderRunOrder));
-    root.appendChild(section("QC coverage", renderQcCoverage));
-    root.appendChild(section("Every program", renderPrograms, false));
-    root.appendChild(section("Data flow", renderGraph, false));
+  /* Four fractions, every one with a visible denominator.
+   *
+   * Deliberately not a composite score. A single number gets challenged the
+   * first time it disagrees with what a lead already believes, and there is
+   * no way to answer the challenge — you cannot check a weighted sum by hand.
+   * Each of these can be checked by counting rows in another view. */
+  function healthRows() {
+    var rows = [];
+
+    var deliverables = DATA.deliverables || [];
+    var traced = deliverables.filter(function (d) { return d.traceable; }).length;
+    if (deliverables.length) {
+      rows.push({
+        name: "Traceability",
+        detail: traced + " / " + deliverables.length + " outputs trace to source data",
+        of: traced / deliverables.length,
+        view: "traceability",
+      });
+    }
+
+    var qc = DATA.qc_coverage || [];
+    var validated = qc.filter(function (c) { return c.qc_programs.length; }).length;
+    if (qc.length) {
+      rows.push({
+        name: "QC coverage",
+        detail: validated + " / " + qc.length + " analysis datasets validated",
+        of: validated / qc.length,
+        view: "qc",
+      });
+    }
+
+    var outputs = (DATA.deliverables || []).filter(function (d) {
+      var e = entityById[d.output];
+      return e && e.kind === "Output";
+    });
+    if (outputs.length) {
+      // No QC program reads or rebuilds an output file, so this is zero until
+      // output validation is modelled. Stated as a real fraction rather than
+      // omitted: nought of five is the finding.
+      rows.push({
+        name: "",
+        detail: outputQcCount() + " / " + outputs.length + " output programs validated",
+        of: outputQcCount() / outputs.length,
+        view: "qc",
+      });
+    }
+
+    var checks = (DATA.checks || []).filter(function (c) { return c.ran; });
+    if (checks.length) {
+      var passed = checks.filter(function (c) { return c.instances === 0; }).length;
+      rows.push({
+        name: "Practices",
+        detail: passed + " / " + checks.length + " checks passed",
+        of: passed / checks.length,
+        view: "checks",
+      });
+    }
+
+    rows.push({
+      name: "Log status",
+      detail: "not available — no .log files found",
+      of: null,
+      view: null,
+    });
+
+    return rows;
   }
 
-  /* Rules whose findings threaten the *output*, not the tidiness of the code.
-   * A missing header is worth fixing and is not a risk; a driver that runs a
-   * program before its input exists is. Keeping this list short is what makes
-   * the view worth opening. */
-  var RISK_RULES = ["RISK001", "RISK003", "RISK005", "RISK006"];
-
-  function renderRisk(root) {
-    root.appendChild(
-      el("p", {
-        class: "subtitle",
-        text:
-          "Only things that threaten the output: numbers that could be wrong, " +
-          "lineage that cannot be shown, results nobody has checked. Missing " +
-          "headers and hardcoded paths are real work and are not risks — they " +
-          "are under Findings.",
-      })
-    );
-
-    var serious = ALL.filter(function (f) {
-      return RISK_RULES.indexOf(f.rule) !== -1 && f.status !== "Accepted";
+  /* Output programs with an independent check. Counted the same way dataset
+   * QC is: a QC program that produces its own version of the output. Nothing
+   * in the corpus does this yet, and reporting 0/5 is the point. */
+  function outputQcCount() {
+    var qcPrograms = {};
+    (DATA.entities || []).forEach(function (e) {
+      if (e.kind === "Program" && e.role === "QC") qcPrograms[e.id] = true;
     });
-
-    var untraceable = (DATA.deliverables || []).filter(function (d) {
-      return !d.traceable;
+    var checked = 0;
+    (DATA.deliverables || []).forEach(function (d) {
+      var e = entityById[d.output];
+      if (!e || e.kind !== "Output") return;
+      if ((d.programs || []).some(function (p) { return qcPrograms[p]; })) checked += 1;
     });
-    var unchecked = (DATA.qc_coverage || []).filter(function (c) {
-      return !c.qc_programs.length;
-    });
+    return checked;
+  }
 
-    if (!serious.length && !untraceable.length && !unchecked.length) {
-      root.appendChild(
-        el("div", { class: "callout" }, [
-          el("p", {
-            text:
-              "Nothing here threatens the output. Every deliverable traces " +
-              "back to raw data, every produced dataset has independent " +
-              "checking, and no structural problem was found.",
-          }),
-          el("p", {
-            class: "facts",
-            text:
-              "An empty risk view is a real result, not a gap. Findings still " +
-              "lists the maintenance work.",
-          }),
+  function renderOverview(root) {
+    renderVerdict(root);
+
+    root.appendChild(el("h3", { text: "Health" }));
+    var table = el("table");
+    var body = el("tbody");
+    healthRows().forEach(function (row) {
+      var pct = row.of === null ? "—" : Math.round(row.of * 100) + "%";
+      body.appendChild(
+        el("tr", {}, [
+          el("td", { class: "hname", text: row.name }),
+          el("td", { text: row.detail }),
+          el("td", { class: "hpct", text: pct }),
         ])
+      );
+    });
+    table.appendChild(body);
+    root.appendChild(table);
+
+    root.appendChild(el("h3", { text: "Project" }));
+    var m = DATA.metrics || {};
+    var counts = [
+      plural(m.program_count || 0, "program") + "  ·  " + plural(m.total_loc || 0, "line"),
+      plural(m.macro_count || 0, "macro") +
+        "  ·  " +
+        plural(macroFileCount(), "macro file"),
+      plural(m.permanent_dataset_count || 0, "permanent dataset") +
+        "  ·  " +
+        plural(m.work_dataset_count || 0, "work dataset"),
+      plural(outputCount(), "output") + "  ·  " + plural(formatCount(), "format"),
+    ];
+    counts.forEach(function (line) {
+      root.appendChild(el("p", { class: "facts", text: line }));
+    });
+  }
+
+  function macroFileCount() {
+    return (DATA.entities || []).filter(function (e) {
+      return e.kind === "Program" && e.role === "MacroLibrary";
+    }).length;
+  }
+  function outputCount() {
+    return (DATA.entities || []).filter(function (e) { return e.kind === "Output"; }).length;
+  }
+  function formatCount() {
+    return (DATA.entities || []).filter(function (e) { return e.kind === "Format"; }).length;
+  }
+
+  // ------------------------------------------------------------ inventory
+
+  /* Every libref with its physical path. A libref pointing outside the study
+   * root, or at somebody's home directory, is a portability problem a lead
+   * wants to see before a transfer — not after. */
+  function renderDataSources(root) {
+    var libs = (DATA.entities || []).filter(function (e) { return e.kind === "Library"; });
+    if (!libs.length) {
+      root.appendChild(el("p", { class: "empty", text: "No libname statements found." }));
+      return;
+    }
+
+    var reads = {};
+    (DATA.edges || []).forEach(function (e) {
+      if (e.kind !== "Reads" && e.kind !== "Writes") return;
+      var target = entityById[e.to];
+      if (!target || target.kind !== "Dataset") return;
+      var lib = String(target.name).split(".")[0];
+      (reads[lib] || (reads[lib] = {}))[e.to] = true;
+    });
+
+    var table = el("table");
+    table.appendChild(
+      el("thead", {}, [
+        el("tr", {}, [
+          el("th", { text: "libref" }),
+          el("th", { text: "path" }),
+          el("th", { text: "datasets" }),
+          el("th", { text: "note" }),
+        ]),
+      ])
+    );
+    var body = el("tbody");
+    libs
+      .slice()
+      .sort(function (a, b) { return a.name.localeCompare(b.name); })
+      .forEach(function (lib) {
+        var raw = String(lib.raw_name || "");
+        // The fact captures the whole statement tail, so `access=readonly`
+        // rides along with the quoted path. Split them for display.
+        var quoted = raw.match(/"([^"]*)"|'([^']*)'/);
+        var path = quoted ? quoted[1] || quoted[2] : raw.trim();
+        var mode = /access\s*=\s*readonly/i.test(raw) ? "readonly" : "";
+        var used = Object.keys(reads[lib.name] || {}).length;
+
+        var notes = [];
+        if (mode) notes.push(mode);
+        if (/^[a-z]:[\\/]users[\\/]/i.test(path) || /[\\/]home[\\/]/i.test(path)) {
+          notes.push("personal path");
+        }
+        if (!isVerified(lib.resolution)) notes.push("built at run time");
+
+        body.appendChild(
+          el("tr", {}, [
+            el("td", { class: "rule", text: lib.name }),
+            el("td", { class: "where", text: path }),
+            el("td", { text: String(used) }),
+            el("td", { text: notes.join(", ") }),
+          ])
+        );
+      });
+    table.appendChild(body);
+    root.appendChild(table);
+  }
+
+  /* What the study consumes that it does not build: dictionaries, reference
+   * tables, spreadsheets, external includes. These change underneath a locked
+   * study, and a lead needs to know what they do not control. */
+  function renderExternalInputs(root) {
+    var written = {};
+    (DATA.edges || []).forEach(function (e) {
+      if (e.kind === "Writes") written[e.to] = true;
+    });
+
+    var rows = (DATA.entities || []).filter(function (e) {
+      if (e.kind === "ExternalFile") return true;
+      return (
+        e.kind === "Dataset" &&
+        !written[e.id] &&
+        !e.is_synthetic &&
+        isVerified(e.resolution) &&
+        e.name.indexOf(".") > 0 &&
+        e.name.indexOf("WORK.") !== 0
+      );
+    });
+
+    if (!rows.length) {
+      root.appendChild(
+        el("p", { class: "empty", text: "Nothing enters this study from outside it." })
       );
       return;
     }
 
-    if (untraceable.length) {
-      root.appendChild(
-        el("h3", { text: plural(untraceable.length, "deliverable") + " that cannot be traced to raw data" })
-      );
-      root.appendChild(
-        el("p", {
-          text:
-            "The chain runs through a name built while the job runs. The data " +
-            "flow is real; it cannot be shown from the source alone, so a " +
-            "reviewer asking where these numbers came from needs a run log.",
-        })
-      );
-      var body = el("tbody");
-      untraceable.forEach(function (d) {
-        var e = entityById[d.output];
+    var consumers = {};
+    (DATA.edges || []).forEach(function (e) {
+      if (e.kind !== "Reads" && e.kind !== "Includes") return;
+      (consumers[e.to] || (consumers[e.to] = {}))[e.from] = true;
+    });
+
+    var table = el("table");
+    table.appendChild(
+      el("thead", {}, [
+        el("tr", {}, [
+          el("th", { text: "input" }),
+          el("th", { text: "type" }),
+          el("th", { text: "read by" }),
+        ]),
+      ])
+    );
+    var body = el("tbody");
+    rows
+      .slice()
+      .sort(function (a, b) { return a.name.localeCompare(b.name); })
+      .forEach(function (e) {
+        var by = Object.keys(consumers[e.id] || {})
+          .map(function (id) { return shortName(entityById[id]); })
+          .sort();
         body.appendChild(
           el("tr", {}, [
-            el("td", { class: "where", text: e ? shortName(e) : "?" }),
-            el("td", {
-              text: (d.programs || [])
-                .map(function (id) { return shortName(entityById[id]); })
-                .join(", "),
-            }),
+            el("td", { class: "rule", text: shortName(e) }),
+            el("td", { text: e.kind === "ExternalFile" ? "external file" : "dataset" }),
+            el("td", { text: by.join(", ") || "nothing" }),
           ])
         );
       });
-      root.appendChild(
-        el("table", {}, [
-          el("thead", {}, [
-            el("tr", {}, [
-              el("th", { text: "Deliverable" }),
-              el("th", { text: "Built by" }),
-            ]),
-          ]),
-          body,
-        ])
-      );
-    }
-
-    if (unchecked.length) {
-      root.appendChild(
-        el("h3", { text: plural(unchecked.length, "produced dataset") + " with no independent check" })
-      );
-      root.appendChild(
-        el("p", {
-          text:
-            "No QC program builds its own version of these. Whether that is " +
-            "acceptable is a decision for the study, not for Klew — but it " +
-            "should be a decision rather than an oversight.",
-        })
-      );
-      root.appendChild(
-        el("p", {
-          class: "facts",
-          text: unchecked
-            .map(function (c) { return shortName(entityById[c.dataset]); })
-            .join(", "),
-        })
-      );
-    }
-
-    if (serious.length) {
-      root.appendChild(el("h3", { text: "Structural problems" }));
-      serious.forEach(function (f) {
-        root.appendChild(problemCard(f));
-      });
-    }
+    table.appendChild(body);
+    root.appendChild(table);
   }
 
-  /* Everything that is not a risk. Grouped by program by default, because a
-   * programmer fixes a file rather than a rule — with a switch to group by
-   * rule, which is what a cleanup sprint wants. */
-  function renderFindings(root) {
-    var rest = OPEN.filter(function (f) {
-      return RISK_RULES.indexOf(f.rule) === -1;
+  /* What this codebase is made of. Thirty-nine PROC SQL steps in a study is a
+   * different codebase from one with none, and that is worth ten seconds. */
+  function renderStepCensus(root) {
+    var census = (DATA.metrics || {}).step_census || {};
+    var entries = Object.keys(census)
+      .map(function (k) { return [k, census[k]]; })
+      .sort(function (a, b) { return b[1] - a[1] || a[0].localeCompare(b[0]); });
+
+    if (!entries.length) {
+      root.appendChild(el("p", { class: "empty", text: "No steps were counted." }));
+      return;
+    }
+
+    var table = el("table");
+    var body = el("tbody");
+    entries.forEach(function (row) {
+      body.appendChild(
+        el("tr", {}, [
+          el("td", { class: "rule", text: row[0] }),
+          el("td", { class: "hpct", text: String(row[1]) }),
+        ])
+      );
     });
+    table.appendChild(body);
+    root.appendChild(table);
+  }
+
+  function renderInventory(root) {
+    root.appendChild(
+      el("p", {
+        class: "subtitle",
+        text: "What exists in this project, and what it depends on from outside.",
+      })
+    );
+    root.appendChild(section("Data sources", renderDataSources));
+    root.appendChild(section("External inputs", renderExternalInputs));
+    root.appendChild(section("Outputs", renderDeliverables));
+    root.appendChild(section("Programs", renderPrograms, false));
+    root.appendChild(section("Step census", renderStepCensus, false));
+  }
+
+  // --------------------------------------------------------- traceability
+
+  /* One stage of the pipeline: what each dataset in `library` is built from.
+   *
+   * The industry thinks in RAW → SDTM → ADaM → output, so the report does
+   * too. A single flat lineage table makes a reader do that grouping in their
+   * head every time. */
+  function stageRows(library) {
+    var writers = {};
+    (DATA.edges || []).forEach(function (e) {
+      if (e.kind === "Writes") (writers[e.to] || (writers[e.to] = [])).push(e.from);
+    });
+
+    return (DATA.entities || [])
+      .filter(function (e) {
+        return (
+          e.kind === "Dataset" &&
+          !e.is_synthetic &&
+          String(e.name).indexOf(library + ".") === 0
+        );
+      })
+      .sort(function (a, b) { return a.name.localeCompare(b.name); })
+      .map(function (target) {
+        var by = (writers[target.id] || []).map(function (id) { return entityById[id]; });
+        var sources = {};
+        by.forEach(function (program) {
+          if (!program) return;
+          (DATA.edges || []).forEach(function (e) {
+            if (e.kind !== "Reads" || e.from !== program.id) return;
+            var src = entityById[e.to];
+            if (!src || src.kind !== "Dataset" || src.is_synthetic) return;
+            if (String(src.name).indexOf("WORK.") === 0) return;
+            if (src.id === target.id) return;
+            sources[src.name] = true;
+          });
+        });
+        return {
+          target: target,
+          programs: by.filter(Boolean),
+          sources: Object.keys(sources).sort(),
+        };
+      });
+  }
+
+  function renderStage(root, library, caption) {
+    var rows = stageRows(library);
+    if (!rows.length) {
+      root.appendChild(
+        el("p", { class: "empty", text: "No " + library + " datasets found." })
+      );
+      return;
+    }
+
+    root.appendChild(el("p", { class: "subtitle", text: caption }));
+
+    var table = el("table");
+    table.appendChild(
+      el("thead", {}, [
+        el("tr", {}, [
+          el("th", { text: library.toLowerCase() + " dataset" }),
+          el("th", { text: "built by" }),
+          el("th", { text: "from" }),
+          el("th", { text: "status" }),
+        ]),
+      ])
+    );
+    var body = el("tbody");
+    rows.forEach(function (row) {
+      var broken = !isVerified(row.target.resolution) || !row.sources.length;
+      body.appendChild(
+        el("tr", {}, [
+          el("td", { class: "rule", text: row.target.name }),
+          el("td", { text: row.programs.map(shortName).join(", ") || "—" }),
+          el("td", { text: row.sources.join(", ") || "nothing Klew could follow" }),
+          el("td", {
+            class: "verdict " + (broken ? "v-bad" : "v-ok"),
+            text: broken ? "not traced" : "traced",
+          }),
+        ])
+      );
+    });
+    table.appendChild(body);
+    root.appendChild(table);
+  }
+
+  /* RAW datasets no SDTM program reads. Collected and never mapped is a real
+   * finding — someone transferred data that nothing uses. */
+  function renderUnusedRaw(root) {
+    var read = {};
+    (DATA.edges || []).forEach(function (e) {
+      if (e.kind === "Reads") read[e.to] = true;
+    });
+    var unused = (DATA.entities || []).filter(function (e) {
+      return (
+        e.kind === "Dataset" &&
+        !e.is_synthetic &&
+        String(e.name).indexOf("RAW.") === 0 &&
+        !read[e.id]
+      );
+    });
+
+    if (!unused.length) {
+      root.appendChild(
+        el("p", { class: "empty", text: "Every raw dataset is read by something." })
+      );
+      return;
+    }
+    root.appendChild(
+      el("p", {
+        text:
+          plural(unused.length, "raw dataset") +
+          " nothing reads — collected but never mapped.",
+      })
+    );
+    root.appendChild(
+      el("p", { class: "facts", text: unused.map(function (e) { return e.name; }).sort().join(", ") })
+    );
+  }
+
+  function renderTraceability(root) {
+    root.appendChild(
+      el("p", {
+        class: "subtitle",
+        text:
+          "Whether every output can be followed back to source data, one " +
+          "pipeline stage at a time.",
+      })
+    );
+    root.appendChild(
+      section("P1 — raw to SDTM", function (body) {
+        renderStage(body, "SDTM", "Each SDTM domain and the raw data behind it.");
+        renderUnusedRaw(body);
+      })
+    );
+    root.appendChild(
+      section("P2 — SDTM to ADaM", function (body) {
+        renderStage(body, "ADAM", "Each analysis dataset and what it is derived from.");
+      })
+    );
+    root.appendChild(section("P3 — ADaM to outputs", renderDeliverables));
+    root.appendChild(section("P4 — every chain end to end", renderFullChains));
+  }
+
+  /* One line per deliverable, all the way back. The screen this view exists
+   * for: readable aloud, no clicking. */
+  function renderFullChains(root) {
+    var deliverables = DATA.deliverables || [];
+    if (!deliverables.length) {
+      root.appendChild(el("p", { class: "empty", text: "No deliverables found." }));
+      return;
+    }
+
+    var lines = [];
+    deliverables.forEach(function (d) {
+      var out = entityById[d.output];
+      if (!out) return;
+      var depths = [];
+      (d.chain || []).forEach(function (link) {
+        (depths[link.depth] || (depths[link.depth] = [])).push(entityById[link.entity]);
+      });
+      var steps = depths.filter(Boolean).map(function (group) {
+        return group.filter(Boolean).map(shortName).sort().join(", ");
+      });
+      lines.push(shortName(out) + (steps.length ? "  <-  " + steps.join("  <-  ") : ""));
+      if (!d.traceable) {
+        lines.push(
+          "    chain stops" + (d.break_point ? " at " + where(d.break_point) : "") +
+          "  — NOT TRACEABLE"
+        );
+      }
+    });
+
+    root.appendChild(copyableBlock("Every chain, end to end", lines));
+  }
+
+  // ----------------------------------------------------------- macros view
+
+  function renderMacroVariables(root) {
+    var vars = (DATA.entities || []).filter(function (e) {
+      return e.kind === "MacroVariable";
+    });
+    if (!vars.length) {
+      root.appendChild(el("p", { class: "empty", text: "No macro variables found." }));
+      return;
+    }
+
+    var uses = {};
+    (DATA.edges || []).forEach(function (e) {
+      if (e.kind === "UsesMacroVar") uses[e.to] = (uses[e.to] || 0) + 1;
+    });
+
+    var table = el("table");
+    table.appendChild(
+      el("thead", {}, [
+        el("tr", {}, [
+          el("th", { text: "variable" }),
+          el("th", { text: "set at" }),
+          el("th", { text: "used" }),
+        ]),
+      ])
+    );
+    var body = el("tbody");
+    vars
+      .slice()
+      .sort(function (a, b) { return a.name.localeCompare(b.name); })
+      .forEach(function (v) {
+        body.appendChild(
+          el("tr", {}, [
+            el("td", { class: "rule", text: "&" + v.name }),
+            el("td", { class: "where", text: v.defined_at ? where(v.defined_at) : "—" }),
+            el("td", { text: String(uses[v.id] || 0) }),
+          ])
+        );
+      });
+    table.appendChild(body);
+    root.appendChild(table);
+  }
+
+  function renderMacroDefinitions(root) {
+    var macros = (DATA.entities || []).filter(function (e) {
+      return e.kind === "Macro" && !e.is_external;
+    });
+    if (!macros.length) {
+      root.appendChild(el("p", { class: "empty", text: "No macros defined here." }));
+      return;
+    }
+
+    var calls = {};
+    (DATA.edges || []).forEach(function (e) {
+      if (e.kind === "Calls") calls[e.to] = (calls[e.to] || 0) + 1;
+    });
+
+    var table = el("table");
+    table.appendChild(
+      el("thead", {}, [
+        el("tr", {}, [
+          el("th", { text: "macro" }),
+          el("th", { text: "defined at" }),
+          el("th", { text: "args" }),
+          el("th", { text: "lines" }),
+          el("th", { text: "called" }),
+        ]),
+      ])
+    );
+    var body = el("tbody");
+    macros
+      .slice()
+      .sort(function (a, b) { return a.name.localeCompare(b.name); })
+      .forEach(function (m) {
+        var metrics = m.metrics || {};
+        body.appendChild(
+          el("tr", {}, [
+            el("td", { class: "rule", text: "%" + m.name }),
+            el("td", { class: "where", text: m.defined_at ? where(m.defined_at) : "—" }),
+            el("td", {
+              text:
+                metrics.macro_param_count === null ||
+                metrics.macro_param_count === undefined
+                  ? "—"
+                  : String(metrics.macro_param_count),
+            }),
+            el("td", { text: metrics.loc === undefined ? "—" : String(metrics.loc) }),
+            el("td", { text: String(calls[m.id] || 0) }),
+          ])
+        );
+      });
+    table.appendChild(body);
+    root.appendChild(table);
+  }
+
+  /* Every call site. What a lead opens when asking "everywhere %DERIVE_CHG is
+   * used". Arguments as passed are not extracted yet — the row gives the
+   * macro, the caller and the line, which is enough to go and look. */
+  function renderMacroCalls(root) {
+    var rows = (DATA.edges || []).filter(function (e) { return e.kind === "Calls"; });
+    if (!rows.length) {
+      root.appendChild(el("p", { class: "empty", text: "No macro calls found." }));
+      return;
+    }
+
+    var table = el("table");
+    table.appendChild(
+      el("thead", {}, [
+        el("tr", {}, [
+          el("th", { text: "macro" }),
+          el("th", { text: "called from" }),
+          el("th", { text: "at" }),
+        ]),
+      ])
+    );
+    var body = el("tbody");
+    rows
+      .slice()
+      .sort(function (a, b) {
+        var an = entityById[a.to], bn = entityById[b.to];
+        return (an ? an.name : "").localeCompare(bn ? bn.name : "");
+      })
+      .forEach(function (e) {
+        var target = entityById[e.to];
+        var from = entityById[e.from];
+        body.appendChild(
+          el("tr", {}, [
+            el("td", { class: "rule", text: "%" + (target ? target.name : "?") }),
+            el("td", { text: from ? shortName(from) : "?" }),
+            el("td", { class: "where", text: where(e.at) }),
+          ])
+        );
+      });
+    table.appendChild(body);
+    root.appendChild(table);
+  }
+
+  function renderFormats(root) {
+    var formats = (DATA.entities || []).filter(function (e) { return e.kind === "Format"; });
+    if (!formats.length) {
+      root.appendChild(el("p", { class: "empty", text: "No PROC FORMAT entries found." }));
+      return;
+    }
+
+    var table = el("table");
+    table.appendChild(
+      el("thead", {}, [
+        el("tr", {}, [
+          el("th", { text: "format" }),
+          el("th", { text: "defined at" }),
+        ]),
+      ])
+    );
+    var body = el("tbody");
+    formats
+      .slice()
+      .sort(function (a, b) { return a.name.localeCompare(b.name); })
+      .forEach(function (f) {
+        body.appendChild(
+          el("tr", {}, [
+            el("td", { class: "rule", text: f.name }),
+            el("td", { class: "where", text: f.defined_at ? where(f.defined_at) : "—" }),
+          ])
+        );
+      });
+    table.appendChild(body);
+    root.appendChild(table);
+  }
+
+  function renderMacros(root) {
+    root.appendChild(
+      el("p", {
+        class: "subtitle",
+        text:
+          "Every macro variable, definition, call site and format in this " +
+          "study.",
+      })
+    );
+    root.appendChild(section("Macro definitions", renderMacroDefinitions));
+    root.appendChild(section("Macro call sites", renderMacroCalls, false));
+    root.appendChild(section("Macro variables", renderMacroVariables, false));
+    root.appendChild(section("Formats", renderFormats, false));
+  }
+
+  function renderExecution(root) {
+    root.appendChild(
+      el("p", {
+        class: "subtitle",
+        text: "What runs, in what order, and what each program depends on.",
+      })
+    );
+    root.appendChild(section("Run order", renderRunOrder));
+    root.appendChild(section("Every program", renderPrograms));
+    root.appendChild(section("Data flow", renderGraph, false));
+  }
+
+  /* Which outputs have an independent check. Separate from dataset QC
+   * because TLF programs are the half nobody tracks — a table nobody
+   * re-derived is as unvalidated as a dataset nobody re-derived, and far
+   * more likely to reach a regulator. */
+  function renderOutputQc(root) {
+    var qcPrograms = {};
+    (DATA.entities || []).forEach(function (e) {
+      if (e.kind === "Program" && e.role === "QC") qcPrograms[e.id] = true;
+    });
+
+    var outputs = (DATA.deliverables || []).filter(function (d) {
+      var e = entityById[d.output];
+      return e && e.kind === "Output";
+    });
+
+    if (!outputs.length) {
+      root.appendChild(el("p", { class: "empty", text: "No outputs found." }));
+      return;
+    }
+
+    var table = el("table");
+    table.appendChild(
+      el("thead", {}, [
+        el("tr", {}, [
+          el("th", { text: "output" }),
+          el("th", { text: "produced by" }),
+          el("th", { text: "QC program" }),
+          el("th", { text: "status" }),
+        ]),
+      ])
+    );
+    var body = el("tbody");
+    outputs.forEach(function (d) {
+      var checked = (d.programs || []).filter(function (p) { return qcPrograms[p]; });
+      body.appendChild(
+        el("tr", {}, [
+          el("td", { class: "rule", text: shortName(entityById[d.output]) }),
+          el("td", {
+            text: (d.programs || [])
+              .map(function (p) { return shortName(entityById[p]); })
+              .join(", "),
+          }),
+          el("td", { text: checked.map(function (p) { return shortName(entityById[p]); }).join(", ") || "—" }),
+          el("td", {
+            class: "verdict " + (checked.length ? "v-ok" : "v-bad"),
+            text: checked.length ? "validated" : "not validated",
+          }),
+        ])
+      );
+    });
+    table.appendChild(body);
+    root.appendChild(table);
+  }
+
+  function renderQc(root) {
+    root.appendChild(
+      el("p", {
+        class: "subtitle",
+        text:
+          "What an independent programme has checked, and what nobody has. " +
+          "Reading a dataset is not checking it — a QC program counts when it " +
+          "builds its own version.",
+      })
+    );
+    root.appendChild(section("Analysis datasets", renderQcCoverage));
+    root.appendChild(section("Outputs", renderOutputQc));
+  }
+
+  /* Every check that fired. There is no separate Risk view any more, so this
+   * must show all of them — filtering RISK rules out here, as it did while
+   * they had their own tab, would delete the circular-dependency finding from
+   * the report entirely. */
+  function renderFindings(root) {
+    var rest = OPEN;
 
     root.appendChild(
       el("p", {
         class: "subtitle",
         text:
-          "Maintenance work: real, worth doing, and none of it threatens the " +
-          "numbers. Grouped by program, because that is what someone opens to " +
-          "fix it.",
+          "Every check that found something, grouped by family. A check that " +
+          "found nothing is listed below with the rest of the catalogue.",
       })
     );
 
     if (!rest.length) {
       root.appendChild(
-        el("p", { class: "empty", text: "Nothing to fix outside the Risk view." })
+        el("p", { class: "empty", text: "Every check passed." })
       );
+      renderCheckRoster(root);
       return;
     }
 
@@ -2258,7 +2869,7 @@
     var count = el("span", { class: "rule" });
     root.appendChild(
       el("div", { class: "filters" }, [
-        el("label", { text: "Group by rule instead of by program" }, [byRule]),
+        el("label", { text: "Group by program instead of by family" }, [byRule]),
         count,
       ])
     );
@@ -2272,9 +2883,11 @@
 
       var groups = {};
       rest.forEach(function (f) {
+        // Family by default — the spec groups checks the way the catalogue
+        // does, so a reader who knows GPP from SAFE can go straight there.
         var key = byRule.checked
-          ? f.rule
-          : fileById[(f.locations[0] || {}).file] || "elsewhere";
+          ? fileById[(f.locations[0] || {}).file] || "elsewhere"
+          : String(f.rule).replace(/[0-9]+$/, "");
         (groups[key] = groups[key] || []).push(f);
       });
 
@@ -2299,6 +2912,41 @@
 
     byRule.addEventListener("change", draw);
     draw();
+    renderCheckRoster(root);
+  }
+
+  /* The whole catalogue, including everything that found nothing. Without it
+   * "9 of 24 checks passed" is a percentage with an invisible denominator,
+   * and a reader cannot tell a check that passed from one that never ran. */
+  function renderCheckRoster(root) {
+    var checks = DATA.checks || [];
+    if (!checks.length) return;
+
+    var passed = checks.filter(function (c) { return c.ran && c.instances === 0; });
+    var skipped = checks.filter(function (c) { return !c.ran; });
+
+    root.appendChild(
+      el("details", {}, [
+        el("summary", {
+          class: "section",
+          text:
+            plural(passed.length, "check") + " found nothing" +
+            (skipped.length ? ", " + skipped.length + " did not run" : ""),
+        }),
+        el("p", {
+          class: "facts",
+          text: passed.map(function (c) { return c.rule; }).join(", ") || "none",
+        }),
+        skipped.length
+          ? el("p", {
+              class: "facts",
+              text:
+                "did not run: " +
+                skipped.map(function (c) { return c.rule; }).join(", "),
+            })
+          : el("span", {}),
+      ])
+    );
   }
 
   /* The coverage panel sits below every view rather than being a tab of its
@@ -2615,12 +3263,19 @@
   }
 
   function renderTabs() {
+    /* Eight views, in the order a lead works through them: what shape is
+     * this study in, what is in it, does it trace, what runs, what breaks,
+     * what is checked, what are the macros, what are the problems. */
     var tabs = [
-      { id: "map", label: "Study map", render: renderStudyMap },
-      { id: "risk", label: "Risk", render: renderRisk },
-      { id: "findings", label: "Findings", render: renderFindings },
+      { id: "overview", label: "Overview", render: renderOverview },
+      { id: "inventory", label: "Inventory", render: renderInventory },
+      { id: "traceability", label: "Traceability", render: renderTraceability },
+      { id: "execution", label: "Execution", render: renderExecution },
       // A query rather than a view: you come here with a name in mind.
       { id: "impact", label: "Impact", render: renderImpact },
+      { id: "qc", label: "QC", render: renderQc },
+      { id: "macros", label: "Macros", render: renderMacros },
+      { id: "checks", label: "Checks", render: renderFindings },
     ];
 
     // Only when there is something to compare against. A tab reading "What
