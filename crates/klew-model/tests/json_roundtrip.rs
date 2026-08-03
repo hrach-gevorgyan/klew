@@ -410,7 +410,6 @@ fn project_metrics() -> ProjectMetrics {
         open_problem_count: 4,
         accepted_count: 1,
         limitation_count: 2,
-        avg_complexity: 7.25,
         duplication_ratio: 0.125,
         resolution_coverage: 0.875,
     }

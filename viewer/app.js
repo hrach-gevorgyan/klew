@@ -123,6 +123,40 @@
     return isVerified(entity.resolution) ? entity.name : entity.raw_name;
   }
 
+  /* Titles are written to be read in a list, where there is room. The header
+   * has one line, so cut at a word boundary rather than mid-name. */
+  function shorten(text, limit) {
+    var max = limit || 58;
+    var s = String(text || "");
+    if (s.length <= max) return s;
+    var cut = s.slice(0, max);
+    var space = cut.lastIndexOf(" ");
+    return (space > max / 2 ? cut.slice(0, space) : cut) + "…";
+  }
+
+  /* The reason behind most of the unfollowable names, in the words the report
+   * uses everywhere else. `Unresolvable` carries a machine reason; the header
+   * needs the sentence, not the enum. */
+  var REASON_TEXT = {
+    RuntimeMacroVariable: "names built while the job runs",
+    UnknownMacroVariable: "macro variables Klew never sees set",
+    PartiallyResolved: "names only partly known",
+    ComputedName: "names computed from data",
+  };
+
+  function commonReason(entities) {
+    var counts = {};
+    entities.forEach(function (e) {
+      var key = (e.resolution && (e.resolution.reason || e.resolution.kind)) || "Unknown";
+      counts[key] = (counts[key] || 0) + 1;
+    });
+    var best = null;
+    Object.keys(counts).forEach(function (key) {
+      if (!best || counts[key] > counts[best]) best = key;
+    });
+    return REASON_TEXT[best] || "mostly " + best;
+  }
+
   /* Findings split at the top, once. Everything below reads from these. */
   var ALL = DATA.findings || [];
   var PROBLEMS = ALL.filter(function (f) {
@@ -2131,11 +2165,26 @@
     if (!host) return;
 
     var holder = el("details", { class: "coverage" });
+
+    /* The one headline metric kept (R7). A percentage of *references* — said
+     * so explicitly, because the header counts distinct names and the two
+     * denominators differ. The other project-level figures were dropped:
+     * an average complexity over programs and macros together described
+     * neither, and a duplication ratio means nothing without a benchmark. */
+    var coverage = (DATA.metrics || {}).resolution_coverage;
+    var verified =
+      typeof coverage === "number"
+        ? "Klew verified " +
+          Math.round(coverage * 100) +
+          "% of dataset references. "
+        : "";
+
     holder.appendChild(
       el("summary", {
         text:
-          plural(LIMITS.length, "thing") +
-          " could not be followed, and " +
+          verified +
+          plural(LIMITS.length, "limit") +
+          " on what Klew could see, and " +
           plural((DATA.diagnostics || []).length, "note") +
           " from reading the files",
       })
@@ -2165,37 +2214,93 @@
     );
 
     var stats = document.getElementById("klew-stats");
-    function stat(value, label, warn) {
+
+    /* Each figure carries a second line saying what it means for the reader.
+     * A bare count answers "how many", and the question anyone opens an audit
+     * with is "should I worry" — which a count alone cannot answer. Seven
+     * deliverables is neither good nor bad; seven of which three do not trace
+     * back to raw data is the finding. */
+    function stat(value, label, note, warn) {
       stats.appendChild(
         el("div", { class: "stat" + (warn ? " warn" : "") }, [
           el("b", { text: value }),
           el("span", { text: label }),
+          el("i", { text: note }),
         ])
       );
     }
 
+    var deliverables = DATA.deliverables || [];
+    var traceable = deliverables.filter(function (d) {
+      return d.traceable;
+    }).length;
+    stat(
+      String(deliverables.length),
+      "programs produce final outputs",
+      deliverables.length === 0
+        ? "none found — check the output macros in klew.toml"
+        : traceable === deliverables.length
+          ? "all trace cleanly back to raw data"
+          : traceable + " of them trace cleanly to raw data",
+      deliverables.length > 0 && traceable < deliverables.length
+    );
+
     var serious = OPEN.filter(function (f) {
       return f.severity === "Critical" || f.severity === "High";
-    }).length;
-
-    var touched = {};
-    OPEN.forEach(function (f) {
-      var loc = f.locations && f.locations[0];
-      if (loc) touched[loc.file] = true;
     });
-    var affected = Object.keys(touched).length;
+    stat(
+      String(serious.length),
+      serious.length === 1 ? "serious problem" : "serious problems",
+      serious.length === 0
+        ? "nothing at this level"
+        : shorten(serious[0].title) +
+            (serious.length > 1
+              ? " (+" + (serious.length - 1) + " more)"
+              : ""),
+      serious.length > 0
+    );
 
-    stat(String(m.program_count || 0), "programs read");
-    stat(String(OPEN.length), "things to fix", OPEN.length > 0);
-    stat(String(serious), "of them important", serious > 0);
-    stat(affected + " of " + (m.program_count || 0), "programs affected");
+    /* Distinct dataset *names* Klew could not follow, which is not the same
+     * denominator as the coverage figure in the footer — that one is over
+     * references. Both are labelled to say which, so the two numbers are not
+     * read as a contradiction. */
+    var unfollowed = (DATA.entities || []).filter(function (e) {
+      return e.kind === "Dataset" && !isVerified(e.resolution);
+    });
+    stat(
+      String(unfollowed.length),
+      "dataset names Klew could not follow",
+      unfollowed.length === 0
+        ? "every reference resolved"
+        : commonReason(unfollowed),
+      unfollowed.length > 0
+    );
+
+    var unreached = 0;
+    OPEN.concat(ACCEPTED).forEach(function (f) {
+      if (f.rule === "DEAD004") unreached += (f.instances || []).length || 1;
+    });
+    stat(
+      String(unreached),
+      "programs nothing calls",
+      unreached === 0 ? "every program is reachable" : "possible dead weight",
+      false
+    );
+
     if (ACCEPTED.length) {
-      stat(String(ACCEPTED.length), "reviewed and accepted");
+      stat(
+        String(ACCEPTED.length),
+        "reviewed and accepted",
+        "signed off in klew-baseline.toml"
+      );
     }
     if (DATA.comparison) {
-      stat(String(DATA.comparison.fixed.length), "fixed since last run");
+      stat(
+        String(DATA.comparison.fixed.length),
+        "fixed since last run",
+        plural((DATA.comparison.added || []).length, "new one") + " since"
+      );
     }
-    stat(String(LIMITS.length), "gaps Klew could not follow");
 
     /* Which code this describes. Without it the document cannot be evidence:
      * the first question anyone asks of an audit artifact is how they know it

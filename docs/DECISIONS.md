@@ -1005,6 +1005,44 @@ one, and was verified by breaking a section deliberately.
 
 ---
 
+## D028 — The header answers "should I worry", and two project metrics are gone
+**Status:** accepted
+**Date:** 2026-08-03
+
+**Context:** The stats bar reported counts — programs read, things to fix, of
+them important, programs affected, gaps. Every one of them is a number a reader
+has to interpret before it means anything. Seven deliverables is neither good
+nor bad. Alongside them `ProjectMetrics` carried `avg_complexity` and
+`duplication_ratio`, neither of which was ever displayed, and `avg_complexity`
+was shown in D020 to average programs (13.5) and macros (2.3) into one figure
+that describes neither population.
+
+**Decision:** Each header figure now carries a qualifier line saying what it
+means: `7 programs produce final outputs / 4 of them trace cleanly to raw data`.
+Four figures, in the order a reader worries about them — deliverables and their
+traceability, serious problems, dataset names that could not be followed,
+programs nothing calls. `avg_complexity` is removed from the contract.
+`duplication_ratio` stays in the JSON but is not headlined; it is interpretable
+("5% of the code is duplicated") and cheap to keep. `resolution_coverage` is
+kept and displayed in the coverage footer as a sentence.
+
+**Consequences:** Removing `avg_complexity` is a schema change, folded into the
+0.3.0 break already in flight. Nothing is lost: per-entity complexity is where
+the meaning was, and the rules threshold on that.
+
+The header counts distinct dataset *names* while `resolution_coverage` is over
+*references*, so the two figures do not reconcile by subtraction. Both are
+labelled with their denominator rather than picking one and forcing the other
+to match — the reference figure is what the rules use, and the name count is
+what a reader can act on.
+
+The coverage footer no longer says N things "could not be followed". TRACE004
+reports the study's starting inputs, which is a boundary of the analysis rather
+than a failure of it, and counting it as a gap made a fully-resolvable project
+read as having one. "N limits on what Klew could see" covers both.
+
+---
+
 ## Template for new entries
 
 ```

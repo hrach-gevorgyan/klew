@@ -65,7 +65,6 @@ pub struct ProjectMetrics {
     /// Things Klew could not follow. Not defects.
     #[serde(default)]
     pub limitation_count: u32,
-    pub avg_complexity: f32,
     pub duplication_ratio: f32,
     /// Share of references that are `Literal` or `ResolvedMacroVar` — the
     /// headline honesty metric.

@@ -80,7 +80,6 @@ pub fn analyse(
 
     let mut entity_metrics: Vec<(EntityId, EntityMetrics)> = Vec::new();
     let mut total_loc = 0u32;
-    let mut complexities: Vec<u32> = Vec::new();
     let mut total_tokens = 0usize;
 
     for program in programs {
@@ -113,7 +112,6 @@ pub fn analyse(
         );
 
         total_loc += metrics.loc;
-        complexities.push(metrics.cyclomatic_complexity);
         entity_metrics.push((entity.id, metrics));
 
         // Macros defined in this file get their own metrics, over their own
@@ -142,7 +140,6 @@ pub fn analyse(
                 duplicated_ratio,
                 config,
             );
-            complexities.push(metrics.cyclomatic_complexity);
             entity_metrics.push((macro_entity.id, metrics));
         }
     }
@@ -161,7 +158,6 @@ pub fn analyse(
         open_problem_count: 0,
         accepted_count: 0,
         limitation_count: 0,
-        avg_complexity: average(&complexities),
         duplication_ratio: ratio_of(duplicated_total, total_tokens),
         resolution_coverage: graph.resolution_coverage().unwrap_or(0.0),
     };
@@ -258,13 +254,6 @@ fn macro_blocks(blocks: &[Block]) -> Vec<&Block> {
 
 fn count_kind(graph: &ProjectGraph, kind: EntityKind) -> u32 {
     graph.entities().iter().filter(|e| e.kind == kind).count() as u32
-}
-
-fn average(values: &[u32]) -> f32 {
-    if values.is_empty() {
-        return 0.0;
-    }
-    values.iter().map(|v| *v as f32).sum::<f32>() / values.len() as f32
 }
 
 fn ratio_of(part: usize, whole: usize) -> f32 {

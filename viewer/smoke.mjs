@@ -77,7 +77,7 @@ function run(path) {
   const data = JSON.parse(readFileSync(path, "utf8"));
 
   const slots = new Map();
-  for (const id of ["klew-header", "klew-stats", "klew-tabs", "klew-main"]) {
+  for (const id of ["klew-header", "klew-stats", "klew-tabs", "klew-main", "klew-coverage"]) {
     slots.set(id, element("div"));
   }
 
@@ -135,6 +135,18 @@ function run(path) {
     }
     if (text.includes("This section could not be drawn")) {
       failures.push(`${panel.attributes.id ?? "?"} has a section that threw`);
+    }
+  }
+
+  // The header is the one thing every reader sees, and a count with a
+  // nonsense qualifier under it reads as broken. KLEW_SMOKE_HEADER=1 prints
+  // it so the wording can be checked against a real project.
+  if (process.env.KLEW_SMOKE_HEADER) {
+    for (const stat of slots.get("klew-stats").children) {
+      console.log("   " + stat.children.map((c) => c.textContent).join("  |  "));
+    }
+    for (const node of slots.get("klew-coverage").children) {
+      console.log("   footer: " + (node.children[0]?.textContent ?? ""));
     }
   }
 

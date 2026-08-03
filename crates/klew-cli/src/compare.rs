@@ -207,7 +207,6 @@ mod tests {
                 open_problem_count: 0,
                 accepted_count: 0,
                 limitation_count: 0,
-                avg_complexity: 0.0,
                 duplication_ratio: 0.0,
                 resolution_coverage: 0.0,
             },

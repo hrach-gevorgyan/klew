@@ -208,7 +208,13 @@ fn project_metrics_roll_up_from_the_entities() {
 
     assert_eq!(analysis.project.program_count, 8);
     assert!(analysis.project.total_loc > 100);
-    assert!(analysis.project.avg_complexity >= 1.0);
+    // No project-level average complexity: it mixed programs and macros into
+    // one number that described neither (D020, D028). Per-entity complexity is
+    // where the meaning is, and the rules threshold on that.
+    assert!(analysis
+        .entity_metrics
+        .iter()
+        .any(|(_, m)| m.cyclomatic_complexity >= 1));
     assert_eq!(
         analysis.project.resolution_coverage, 1.0,
         "simple_study is fully resolvable"
