@@ -24,7 +24,7 @@ pub use metrics::{EntityMetrics, ProjectMetrics, RiskComponent, RiskScore};
 pub use product::{ChainLink, Deliverable, Impact, QcCoverage};
 pub use resolution::{Resolution, UnresolvableReason};
 pub use result::{
-    AuditResult, Comparison, ConfigSnapshot, FileEntry, FixedFinding, ProjectMeta, RunOrder,
-    SCHEMA_VERSION,
+    AuditResult, CheckSummary, Comparison, ConfigSnapshot, FileEntry, FixedFinding, ProjectMeta,
+    RunOrder, SCHEMA_VERSION,
 };
 pub use span::SourceSpan;

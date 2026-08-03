@@ -14,5 +14,7 @@ mod rule;
 mod rules;
 
 pub use context::{AnalysisContext, ProgramView, Thresholds};
-pub use registry::{all_rules, count_by_category, count_by_severity, evaluate};
+pub use registry::{
+    all_rules, count_by_category, count_by_severity, evaluate, evaluate_with_checks,
+};
 pub use rule::{Draft, DraftBuilder, Rule};

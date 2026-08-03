@@ -415,6 +415,9 @@ fn project_metrics() -> ProjectMetrics {
         limitation_count: 2,
         duplication_ratio: 0.125,
         resolution_coverage: 0.875,
+        permanent_dataset_count: 29,
+        work_dataset_count: 124,
+        step_census: BTreeMap::from([("DATA".to_string(), 89), ("PROC SQL".to_string(), 31)]),
     }
 }
 
@@ -509,6 +512,14 @@ fn audit_result() -> AuditResult {
         }],
         findings: vec![finding()],
         metrics: project_metrics(),
+        checks: vec![klew_model::CheckSummary {
+            rule: RuleId::new("DUP001"),
+            family: "DUP".to_string(),
+            category: FindingCategory::Maintainability,
+            severity: Severity::Medium,
+            instances: 4,
+            ran: true,
+        }],
         diagnostics: vec![ParseDiagnostic {
             file: FileId(3),
             span: Some(span()),

@@ -69,4 +69,18 @@ pub struct ProjectMetrics {
     /// Share of references that are `Literal` or `ResolvedMacroVar` — the
     /// headline honesty metric.
     pub resolution_coverage: f32,
+    /// Permanent datasets only — `WORK` counted separately.
+    ///
+    /// `dataset_count` covers both and is the figure nobody recognises. A lead
+    /// knows roughly how many datasets their study has, and they mean these.
+    #[serde(default)]
+    pub permanent_dataset_count: u32,
+    #[serde(default)]
+    pub work_dataset_count: u32,
+    /// `DATA` and each `PROC`, counted across the project.
+    ///
+    /// How a lead sizes up an unfamiliar codebase in ten seconds: thirty-one
+    /// PROC SQL steps in a study is a different codebase from one with none.
+    #[serde(default)]
+    pub step_census: BTreeMap<String, u32>,
 }

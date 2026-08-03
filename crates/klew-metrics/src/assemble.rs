@@ -165,6 +165,9 @@ pub fn analyse(
         limitation_count: 0,
         duplication_ratio: ratio_of(duplicated_total, total_tokens),
         resolution_coverage: graph.resolution_coverage().unwrap_or(0.0),
+        permanent_dataset_count: count_datasets(graph, true),
+        work_dataset_count: count_datasets(graph, false),
+        step_census: step_census(programs),
     };
 
     ProjectAnalysis {
@@ -255,6 +258,46 @@ fn macro_blocks(blocks: &[Block]) -> Vec<&Block> {
     }
     walk(blocks, &mut out);
     out
+}
+
+/// `DATA` and each `PROC` by name, across every program.
+///
+/// Counted from blocks rather than tokens, so a `proc sql` inside a macro body
+/// counts once and the word "proc" in a comment counts not at all. Macro
+/// bodies are included: a step is a step wherever it is written.
+fn step_census(programs: &[ProgramInput]) -> std::collections::BTreeMap<String, u32> {
+    let mut census: std::collections::BTreeMap<String, u32> = Default::default();
+
+    fn walk(blocks: &[Block], census: &mut std::collections::BTreeMap<String, u32>) {
+        for block in blocks {
+            match &block.kind {
+                BlockKind::DataStep => *census.entry("DATA".to_string()).or_default() += 1,
+                BlockKind::ProcStep { name } if !name.is_empty() => {
+                    *census.entry(format!("PROC {name}")).or_default() += 1;
+                }
+                _ => {}
+            }
+            walk(&block.children, census);
+        }
+    }
+
+    for program in programs {
+        walk(&program.parsed.blocks, &mut census);
+    }
+    census
+}
+
+/// Datasets in a permanent library, or in `WORK`.
+///
+/// Reported apart because one total covering both is a figure nobody
+/// recognises — a lead means the permanent ones (D031).
+fn count_datasets(graph: &ProjectGraph, permanent: bool) -> u32 {
+    graph
+        .entities()
+        .iter()
+        .filter(|e| e.kind == EntityKind::Dataset && !e.is_synthetic)
+        .filter(|e| e.name.starts_with("WORK.") != permanent)
+        .count() as u32
 }
 
 /// Counts what a person would count. Placeholders Klew invented for

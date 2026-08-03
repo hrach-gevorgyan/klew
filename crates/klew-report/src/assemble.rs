@@ -34,6 +34,9 @@ pub struct ReportInput<'a> {
     pub graph: &'a ProjectGraph,
     pub analysis: &'a ProjectAnalysis,
     pub findings: Vec<Finding>,
+    /// Every check in the catalogue and what it found, including the ones
+    /// that found nothing — the denominator of the practices health figure.
+    pub checks: Vec<klew_model::CheckSummary>,
     pub config: ConfigSnapshot,
     /// Decoded source per file, for snippets.
     pub sources: HashMap<FileId, String>,
@@ -102,6 +105,7 @@ pub fn build(input: ReportInput) -> AuditResult {
         .count() as u32;
 
     AuditResult {
+        checks: input.checks,
         schema_version: SCHEMA_VERSION.to_string(),
         klew_version: env!("CARGO_PKG_VERSION").to_string(),
         generated_at: input.generated_at,

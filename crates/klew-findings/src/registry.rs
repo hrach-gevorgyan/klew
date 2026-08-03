@@ -17,7 +17,19 @@ pub fn all_rules() -> Vec<Box<dyn Rule>> {
 /// Runs the enabled rules and returns findings, ordered most severe first and
 /// then by rule id so the output is stable between runs.
 pub fn evaluate(context: &AnalysisContext) -> Vec<Finding> {
+    evaluate_with_checks(context).0
+}
+
+/// The findings, and a row for every check in the catalogue — including the
+/// ones that found nothing and the ones that did not run.
+///
+/// Reported so "31 of 47 checks passed" can be taken apart by a reader. A
+/// disabled check is neither a pass nor a fail, so `ran` distinguishes it.
+pub fn evaluate_with_checks(
+    context: &AnalysisContext,
+) -> (Vec<Finding>, Vec<klew_model::CheckSummary>) {
     let mut findings: Vec<Finding> = Vec::new();
+    let mut checks: Vec<klew_model::CheckSummary> = Vec::new();
     let mut next_id = 0u32;
 
     for rule in all_rules() {
@@ -31,6 +43,14 @@ pub fn evaluate(context: &AnalysisContext) -> Vec<Finding> {
             .iter()
             .any(|d| d.eq_ignore_ascii_case(&name));
         if disabled || (!rule.enabled_by_default() && !user_enabled(context, &name)) {
+            checks.push(klew_model::CheckSummary {
+                rule: id.clone(),
+                family: family_of(&name),
+                category: rule.category(),
+                severity: rule.default_severity(),
+                instances: 0,
+                ran: false,
+            });
             continue;
         }
 
@@ -41,6 +61,22 @@ pub fn evaluate(context: &AnalysisContext) -> Vec<Finding> {
             .unwrap_or_else(|| rule.default_severity());
 
         let drafts = aggregate(rule.as_ref(), rule.evaluate(context), context);
+
+        // Occurrences, not cards. A card standing for sixteen dead macros is
+        // sixteen instances of the check, and counting it as one would make
+        // the pass rate depend on how the report groups things.
+        let occurrences: usize = drafts
+            .iter()
+            .map(|d| d.instances.len().max(1))
+            .sum::<usize>();
+        checks.push(klew_model::CheckSummary {
+            rule: id.clone(),
+            family: family_of(&name),
+            category: rule.category(),
+            severity,
+            instances: occurrences as u32,
+            ran: true,
+        });
 
         for draft in drafts {
             findings.push(finalize(
@@ -79,7 +115,15 @@ pub fn evaluate(context: &AnalysisContext) -> Vec<Finding> {
         finding.id = FindingId(index as u32);
     }
 
-    findings
+    checks.sort_by(|a, b| a.rule.as_str().cmp(b.rule.as_str()));
+    (findings, checks)
+}
+
+/// The family a check is grouped under in the report — the letters before its
+/// number. `GPP001` gives `GPP`; `SAFE010` gives `SAFE`.
+fn family_of(name: &str) -> String {
+    name.trim_end_matches(|c: char| c.is_ascii_digit())
+        .to_string()
 }
 
 /// A draft with the occurrences it stands for.
@@ -91,10 +135,13 @@ struct Aggregated {
 /// Collapses a rule's drafts into cards, per its [`Aggregation`].
 ///
 /// Done here rather than in each rule so the shape is consistent and a rule
-/// author cannot get it subtly different. The merged card keeps the first
-/// occurrence's detail and remedy — for every aggregating rule these are the
-/// same template with the same values, because what varies between occurrences
-/// is exactly what the instance label carries.
+/// author cannot get it subtly different.
+///
+/// The merged card keeps the first draft's detail and remedy, which is only
+/// sound because an aggregating rule writes those generically — anything that
+/// varies between occurrences belongs on the instance label. That was not true
+/// once, and every aggregated card carried a number from one occurrence
+/// asserted of all of them (D035).
 fn aggregate(
     rule: &dyn Rule,
     drafts: Vec<crate::rule::Draft>,

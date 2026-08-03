@@ -46,6 +46,10 @@ pub struct AuditResult {
     /// changes. Present so a consumer need not rebuild the graph.
     #[serde(default)]
     pub impact: Vec<crate::product::Impact>,
+    /// Every check in the catalogue and what it found, including the ones
+    /// that found nothing. Without this "31 of 47 passed" is unverifiable.
+    #[serde(default)]
+    pub checks: Vec<CheckSummary>,
     pub diagnostics: Vec<ParseDiagnostic>,
     /// Embedded deliberately: a report must be reproducible six months later,
     /// including which weights produced its scores.
@@ -147,4 +151,24 @@ pub struct ConfigSnapshot {
     pub rule_ignores: BTreeMap<String, Vec<String>>,
     /// True when `--no-snippets` was in effect.
     pub no_snippets: bool,
+}
+
+/// One check in the catalogue, and what it found here.
+///
+/// Present so "31 of 47 checks passed" is a figure a reader can take apart:
+/// which 47 ran, which 16 fired, and which were switched off. A percentage
+/// with no visible denominator is exactly the kind of number a lead is right
+/// to distrust.
+#[derive(Debug, Clone, PartialEq, serde::Serialize, serde::Deserialize)]
+pub struct CheckSummary {
+    pub rule: crate::ids::RuleId,
+    /// The family it is grouped under in the report: `GPP`, `SAFE`, `DUP`…
+    pub family: String,
+    pub category: crate::finding::FindingCategory,
+    pub severity: crate::finding::Severity,
+    /// Occurrences found. Zero means the check ran and found nothing.
+    pub instances: u32,
+    /// False when the check did not run, so it counts as neither pass nor
+    /// fail. A disabled check must never be reported as passed.
+    pub ran: bool,
 }

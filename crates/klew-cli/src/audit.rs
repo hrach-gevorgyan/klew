@@ -162,7 +162,7 @@ pub fn run(
         ignores: config.rule_ignores.clone(),
         now: options.now,
     };
-    let mut findings = klew_findings::evaluate(&context);
+    let (mut findings, checks) = klew_findings::evaluate_with_checks(&context);
 
     // Identity, acceptance and comparison all key off the file table, so it is
     // built before the findings are annotated rather than after.
@@ -240,6 +240,7 @@ pub fn run(
         hash_algorithm: crate::identity::ALGORITHM.to_string(),
         roles,
         qc_scope: config.qc_scope.clone(),
+        checks,
         comparison,
         extra_diagnostics: stale
             .iter()

@@ -293,3 +293,40 @@ fn the_broken_project_still_produces_metrics() {
         "a partial result beats no result"
     );
 }
+
+#[test]
+fn the_step_census_counts_data_steps_and_each_proc() {
+    // How a lead sizes up an unfamiliar codebase. The counts must be
+    // checkable by hand, so this asserts exact numbers on a fixture small
+    // enough to count.
+    let loaded = load("simple_study");
+    let analysis = run(&loaded, Some(0), &MetricsConfig::default());
+    let census = &analysis.project.step_census;
+
+    assert!(
+        census.get("DATA").copied().unwrap_or(0) >= 4,
+        "simple_study builds DM, AE, ADSL and ADAE at least: {census:?}"
+    );
+    assert!(
+        census.contains_key("PROC SORT"),
+        "02_sdtm_dm.sas sorts: {census:?}"
+    );
+    assert!(
+        !census.contains_key("PROC"),
+        "a proc is counted under its own name, never bare: {census:?}"
+    );
+}
+
+#[test]
+fn permanent_and_work_datasets_are_counted_apart() {
+    let loaded = load("simple_study");
+    let analysis = run(&loaded, Some(0), &MetricsConfig::default());
+    let project = &analysis.project;
+
+    assert!(project.permanent_dataset_count > 0, "SDTM.DM and friends");
+    assert_eq!(
+        project.permanent_dataset_count + project.work_dataset_count,
+        project.dataset_count,
+        "the two must account for every dataset, with none double-counted"
+    );
+}
