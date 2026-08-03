@@ -49,13 +49,31 @@ pub struct CloneUnit<'a> {
 /// Overlapping windows in one file are merged, so a 90-token copy is reported
 /// once at its true length rather than forty times at the window size.
 pub fn find_clones(units: &[CloneUnit], min_tokens: usize) -> Vec<CloneGroup> {
+    find_clones_with(units, min_tokens, false)
+}
+
+/// As [`find_clones`], optionally folding identifiers as well as literals.
+///
+/// With `fold_names`, two blocks that differ only in the variables and
+/// datasets they name hash the same — the near-duplicate DUP002 looks for.
+/// Structure is preserved because SAS keywords are left alone, so a data step
+/// still cannot match a PROC SQL.
+///
+/// Far more aggressive than the exact pass, so it needs a longer minimum: at
+/// short lengths every `data x; set y; run;` in the study is a match, which is
+/// true and useless.
+pub fn find_clones_with(
+    units: &[CloneUnit],
+    min_tokens: usize,
+    fold_names: bool,
+) -> Vec<CloneGroup> {
     if min_tokens == 0 {
         return Vec::new();
     }
 
     let normalized: Vec<(FileId, Vec<NormalizedToken>)> = units
         .iter()
-        .map(|unit| (unit.file, normalize(unit.lexed)))
+        .map(|unit| (unit.file, normalize_with(unit.lexed, fold_names)))
         .collect();
 
     // Window signature -> the places it occurs. The signature is the sequence
@@ -313,23 +331,39 @@ struct NormalizedToken {
 /// Drops trivia, folds case, and replaces literals with a placeholder for
 /// their kind.
 fn normalize(lexed: &LexResult) -> Vec<NormalizedToken> {
+    normalize_with(lexed, false)
+}
+
+fn normalize_with(lexed: &LexResult, fold_names: bool) -> Vec<NormalizedToken> {
     lexed
         .tokens
         .iter()
         .filter(|token| !token.is_trivia())
         .map(|token| NormalizedToken {
-            hash: hash_token(token, &lexed.source),
+            hash: hash_token_with(token, &lexed.source, fold_names),
             span: token.span,
         })
         .collect()
 }
 
-fn hash_token(token: &Token, source: &str) -> u64 {
+fn hash_token_with(token: &Token, source: &str, fold_names: bool) -> u64 {
     // A literal's value is not what makes two blocks the same derivation; a
     // threshold changed from 120 to 140 is still the same copied logic.
     let text = match token.kind {
         TokenKind::Str { .. } => "\u{1}str".to_string(),
         TokenKind::Number => "\u{1}num".to_string(),
+        // Identifiers fold only for the near-duplicate pass. Keywords never
+        // do: that is what keeps a data step from matching a PROC SQL, and
+        // without it every block in the study is a near-duplicate of every
+        // other.
+        TokenKind::Word if fold_names => {
+            let word = token.text(source).to_ascii_lowercase();
+            if is_sas_keyword(&word) {
+                word
+            } else {
+                "\u{1}name".to_string()
+            }
+        }
         _ => token.text(source).to_ascii_lowercase(),
     };
 
@@ -388,4 +422,31 @@ fn shingles(lexed: &LexResult, k: usize) -> std::collections::HashSet<u64> {
         out.insert(hash);
     }
     out
+}
+
+/// Words that carry structure rather than naming something.
+///
+/// Kept deliberately generous. A keyword wrongly folded as a name loses the
+/// structure that stops unrelated blocks matching; a name wrongly kept as a
+/// keyword only makes the near-duplicate pass a little stricter, which is the
+/// safer direction to be wrong in.
+fn is_sas_keyword(word: &str) -> bool {
+    matches!(
+        word,
+        // Step and statement
+        "data" | "set" | "merge" | "update" | "modify" | "by" | "run" | "quit" | "proc"
+        | "output" | "keep" | "drop" | "rename" | "length" | "label" | "format" | "informat"
+        | "retain" | "array" | "where" | "if" | "then" | "else" | "do" | "end" | "while"
+        | "until" | "select" | "when" | "otherwise" | "return" | "stop" | "delete" | "put"
+        | "input" | "infile" | "datalines" | "cards" | "attrib" | "call" | "link"
+        // SQL
+        | "create" | "table" | "as" | "from" | "join" | "left" | "right" | "inner" | "outer"
+        | "full" | "on" | "group" | "having" | "order" | "union" | "insert" | "into"
+        | "values" | "distinct" | "count" | "sum" | "mean" | "min" | "max" | "case"
+        // Macro
+        | "%macro" | "%mend" | "%let" | "%if" | "%then" | "%else" | "%do" | "%end" | "%put"
+        | "%local" | "%global" | "%to" | "%by"
+        // Operators written as words
+        | "and" | "or" | "not" | "eq" | "ne" | "gt" | "lt" | "ge" | "le" | "in"
+    )
 }

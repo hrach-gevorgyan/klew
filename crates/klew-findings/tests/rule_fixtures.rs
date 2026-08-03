@@ -104,6 +104,26 @@ const CASES: &[Case] = &[
         age_seconds: 0,
     },
     Case {
+        rule: "GPP020",
+        thresholds: &[],
+        age_seconds: 0,
+    },
+    Case {
+        rule: "QC020",
+        thresholds: &[],
+        age_seconds: 0,
+    },
+    Case {
+        rule: "QC021",
+        thresholds: &[],
+        age_seconds: 0,
+    },
+    Case {
+        rule: "DUP002",
+        thresholds: &[("DUP002.min_tokens", 100.0)],
+        age_seconds: 0,
+    },
+    Case {
         rule: "QC010",
         thresholds: &[],
         age_seconds: 0,

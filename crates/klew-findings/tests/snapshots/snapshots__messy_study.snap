@@ -3,7 +3,7 @@ source: crates/klew-findings/tests/snapshots.rs
 assertion_line: 73
 expression: "render(\"messy_study\")"
 ---
-14 findings
+15 findings
 
 [Problem/High] RISK003 macros/mstd_setup.sas and macros/mstd_util.sas depend on each other in a loop @ 9:1
   macros/mstd_setup.sas needs macros/mstd_util.sas needs macros/mstd_setup.sas. Whichever runs first sees the other half-defined, so this works today only by accident of call order.
@@ -26,6 +26,10 @@ expression: "render(\"messy_study\")"
   - \\fileserver\studies\abc001\raw\site_enrollment.xlsx @ programs/18_import_external.sas:7
   - /data/study/abc001/sdtm @ programs/18_import_external.sas:8
   - \\fileserver\studies\abc001\raw\deviations.csv @ programs/18_import_external.sas:19
+
+[Problem/Medium] QC021 programs/14_qc_adsl.sas runs a comparison and never reads the result @ 34:1
+  PROC COMPARE reports through &SYSINFO. Where nothing reads it, the outcome exists only in the log — so an unattended run finishes green whether the datasets matched or not.
+  do: Read &SYSINFO straight after the compare and act on it: write it to a summary dataset, or %put a line the run can be searched for. A comparison nobody checks is a comparison nobody ran.
 
 [Problem/Medium] TRACE002 This study runs code from outside it: "\\fileserver\global\macros\archive_outputs.sas" @ 25:1
   Line 25 of programs/15_run_all.sas pulls in `"\\fileserver\global\macros\archive_outputs.sas"`, which lives outside the folder being audited. Whoever owns that file can change it without touching this study, and a rerun a year from now may not do what it does today.

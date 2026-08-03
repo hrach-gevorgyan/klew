@@ -786,3 +786,109 @@ fn macro_names_in_strings(context: &AnalysisContext) -> BTreeSet<String> {
 
     out
 }
+
+/// DUP002 — blocks with the same structure over different names.
+///
+/// DUP001 finds exact copies once literals are folded. This finds the other
+/// half: the block someone copied and then renamed throughout. It is the more
+/// common shape in clinical code, because copying a derivation and swapping
+/// the variable names is how a second endpoint usually gets written.
+///
+/// Its own clone pass rather than the shared one, because folding identifiers
+/// is far more aggressive and needs a much longer minimum run — at DUP001's
+/// threshold every `data x; set y; run;` in the study matches every other.
+pub struct NearDuplicateBlock;
+
+impl Rule for NearDuplicateBlock {
+    fn id(&self) -> RuleId {
+        RuleId::new("DUP002")
+    }
+    fn aggregation(&self) -> crate::rule::Aggregation {
+        crate::rule::Aggregation::PerRule
+    }
+    fn thing(&self) -> &'static str {
+        "blocks that are the same code over different names"
+    }
+    fn category(&self) -> FindingCategory {
+        FindingCategory::Maintainability
+    }
+    fn default_severity(&self) -> Severity {
+        Severity::Medium
+    }
+
+    fn evaluate(&self, context: &AnalysisContext) -> Vec<Draft> {
+        let min = context.thresholds.count("DUP002.min_tokens", 120) as usize;
+
+        let units: Vec<klew_metrics::CloneUnit> = context
+            .programs
+            .iter()
+            .map(|p| klew_metrics::CloneUnit {
+                file: p.file,
+                lexed: p.lexed,
+            })
+            .collect();
+
+        // Exact clones are DUP001's finding. Reporting them twice under two
+        // ids would double every duplication number in the report.
+        let exact: BTreeSet<(u32, u32)> = context
+            .clones
+            .iter()
+            .flat_map(|g| g.occurrences.iter())
+            .map(|o| (o.span.file.0, o.span.line_start))
+            .collect();
+
+        klew_metrics::find_clones_with(&units, min, true)
+            .into_iter()
+            .filter(|group| {
+                !group
+                    .occurrences
+                    .iter()
+                    .all(|o| exact.contains(&(o.span.file.0, o.span.line_start)))
+            })
+            .filter_map(|group| {
+                let first = group.occurrences.first()?;
+                let lines: u32 = group
+                    .occurrences
+                    .iter()
+                    .map(|o| o.span.line_end.saturating_sub(o.span.line_start) + 1)
+                    .max()
+                    .unwrap_or(0);
+
+                let mut draft = DraftBuilder::at(
+                    first.span,
+                    Evidence::Duplication {
+                        clone_group: group.id,
+                        token_count: group.token_count,
+                        occurrences: group.occurrences.len() as u32,
+                    },
+                )
+                .title(format!(
+                    "The same ~{lines} lines appear in {} places with different names",
+                    group.occurrences.len()
+                ))
+                .labelled(format!(
+                    "{}:{}",
+                    context.file_path(first.span.file),
+                    first.span.line_start
+                ))
+                .detail(
+                    "Same structure, different variables. A copy that was renamed rather than \
+                     parameterised: when the derivation changes, every copy has to change the \
+                     same way, and the one that gets missed is where two outputs start to \
+                     disagree.",
+                )
+                .remedy(
+                    "Check whether the differences are really parameters. Where they are, one \
+                     macro with arguments replaces the copies. Where the logic genuinely \
+                     differs, leave it — a shared macro with a flag for every difference is \
+                     worse than two honest copies.",
+                );
+
+                for occurrence in group.occurrences.iter().skip(1) {
+                    draft = draft.also_at(occurrence.span);
+                }
+                Some(draft.build())
+            })
+            .collect()
+    }
+}

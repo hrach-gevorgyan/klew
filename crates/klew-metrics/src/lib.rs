@@ -25,6 +25,7 @@ pub use counts::{
     with_header_comment, LineCounts,
 };
 pub use duplication::{
-    duplicated_tokens, find_clones, similarity, CloneGroup, CloneOccurrence, CloneUnit,
+    duplicated_tokens, find_clones, find_clones_with, similarity, CloneGroup, CloneOccurrence,
+    CloneUnit,
 };
 pub use risk::{score, RiskInputs, RiskThresholds, RiskWeights};

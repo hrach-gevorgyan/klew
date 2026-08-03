@@ -6,6 +6,7 @@ pub mod driver;
 pub mod efficiency;
 pub mod formats;
 pub mod maintainability;
+pub mod practice;
 pub mod risk;
 pub mod safeguards;
 pub mod statements;
@@ -27,6 +28,7 @@ pub fn all() -> Vec<Box<dyn Rule>> {
         Box::new(risk::UnparseableProgram),
         Box::new(driver::DriverOrder),
         Box::new(maintainability::DuplicatedBlock),
+        Box::new(maintainability::NearDuplicateBlock),
         Box::new(maintainability::DeadMacro),
         Box::new(maintainability::OrphanedOutput),
         Box::new(maintainability::UnusedMacroVariable),
@@ -46,6 +48,9 @@ pub fn all() -> Vec<Box<dyn Rule>> {
         Box::new(safeguards::MergeWithoutBy),
         Box::new(safeguards::MergeWithoutIn),
         Box::new(safeguards::QcIndependence),
+        Box::new(practice::InconsistentOptions),
+        Box::new(practice::WeakCompare),
+        Box::new(practice::UncheckedCompare),
         Box::new(formats::DuplicateFormat),
         Box::new(formats::UndefinedFormat),
     ]

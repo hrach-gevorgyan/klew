@@ -190,6 +190,22 @@ Fan-in relative to the project's own distribution was considered instead of a fi
 
 ---
 
+### GPP020 — Global option set to conflicting values
+**Severity:** Medium
+**Detects:** One `OPTIONS` setting given more than one value across the study.
+**Evidence:** the option and every value it takes
+**Why it matters:** `OPTIONS` is global and sticky — whichever program ran last is in force for everything after it. Two programs disagreeing about `MISSING=` means the character printed for a missing value depends on run order, and neither file says so.
+
+Deliberately narrower than "options set outside setup". Klew cannot tell a setup program from any other during rule evaluation — roles are attached when the report is assembled — and guessing from the filename would fire on half of every study. A *disagreement* needs no such guess: it is wrong whichever program is the setup one.
+
+### DUP002 — Same code over different names
+**Severity:** Medium
+**Detects:** Blocks that hash identically once identifiers are folded as well as literals.
+**Threshold:** `DUP002.min_tokens` (default 120 — much longer than DUP001's, because folding names is far more aggressive and at short lengths every `data x; set y; run;` matches every other).
+**Why it matters:** DUP001 finds exact copies. This finds the other half — the block copied and renamed throughout, which is how a second endpoint usually gets written. SAS keywords are never folded, so a data step still cannot match a PROC SQL.
+
+Groups already reported by DUP001 are excluded, so duplication is never counted twice.
+
 ## Safeguards
 
 Operations where the code compiles, the log is clean, and the result is wrong or unrecoverable. That is why these outrank style.
@@ -220,6 +236,20 @@ Operations where the code compiles, the log is clean, and the result is wrong or
 **Why it matters:** Double programming proves something only when the two implementations are independent. Where the QC program began as a copy, `PROC COMPARE` passes because the same mistake is on both sides — and nothing else in this space looks for it.
 
 **Always phrased as "review", never as an accusation.** Shared boilerplate is real: a house header, a libname block, the same `%include` list. The finding is a prompt to look at what the shared code actually is.
+
+### QC020 — Comparison that tolerates differences
+**Severity:** High where a `criterion=` is set, Medium otherwise
+**Detects:** `PROC COMPARE` with `criterion=`, with `method=absolute`, or with neither `listall` nor `allobs`.
+**Why it matters:** A comparison that tolerates differences is not a validation. It passes on data the two implementations genuinely disagree about, and says so in a log line nobody reads.
+
+Rounding to a published precision is legitimate; a criterion added to make a failing compare pass is not. The remedy says "check whether the tolerance is deliberate and documented", because Klew cannot tell those apart.
+
+### QC021 — Comparison result never read
+**Severity:** Medium
+**Detects:** A program running `PROC COMPARE` with no reference to `&SYSINFO` anywhere in it.
+**Why it matters:** `PROC COMPARE` reports through `&SYSINFO`. Where nothing reads it, the outcome exists only in the log — so an unattended run finishes green whether the datasets matched or not.
+
+`&SYSINFO` anywhere in the file counts. Requiring it within N lines of the compare would fire on the ordinary habit of checking several comparisons together at the end.
 
 ### SAFE011 — MERGE without IN= on every contributor
 **Severity:** Medium

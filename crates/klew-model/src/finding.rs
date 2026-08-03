@@ -221,6 +221,22 @@ pub enum Evidence {
         datasets: Vec<String>,
         reason: String,
     },
+    /// GPP020 — one global option given more than one value across the study.
+    ConflictingOption {
+        option: String,
+        values: Vec<String>,
+    },
+    /// QC020 — a `PROC COMPARE` whose options let differences through, with
+    /// one entry per reason it does.
+    WeakComparison {
+        base: String,
+        reasons: Vec<String>,
+    },
+    /// QC021 — comparisons whose result nothing reads.
+    UncheckedComparison {
+        program: String,
+        comparisons: u32,
+    },
     /// QC010 — how much of a QC program is the same code as the program it
     /// checks. `ratio` is 0.0–1.0.
     QcSimilarity {
