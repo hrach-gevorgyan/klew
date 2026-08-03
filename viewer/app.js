@@ -745,16 +745,14 @@
         },
       },
       {
-        label: "SDTM",
+        // SDTM and ADaM are the same question one layer apart, so they are
+        // one part rather than two. Six items in a menu is one too many, and
+        // the split bought nothing.
+        label: "Stages",
         build: function (body) {
-          body.appendChild(el("p", { class: "lede", text: "Each SDTM domain and the raw data behind it." }));
+          body.appendChild(el("h3", { text: "SDTM — built from raw data" }));
           body.appendChild(stageTable("SDTM"));
-        },
-      },
-      {
-        label: "ADaM",
-        build: function (body) {
-          body.appendChild(el("p", { class: "lede", text: "Each analysis dataset and what it is derived from." }));
+          body.appendChild(el("h3", { text: "ADaM — derived from SDTM" }));
           body.appendChild(stageTable("ADAM"));
         },
       },

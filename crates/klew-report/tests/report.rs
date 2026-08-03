@@ -322,3 +322,33 @@ fn an_empty_project_still_produces_a_valid_report() {
     let html = render_html(&audit).expect("render");
     assert!(html.contains("<!DOCTYPE html>"));
 }
+
+#[test]
+fn no_menu_in_the_viewer_offers_more_than_five_choices() {
+    // A menu longer than five gets scanned instead of read. This is a product
+    // rule, so it is enforced rather than remembered — the Pipeline view had
+    // grown to six parts within an hour of the rule being set.
+    // Normalised first: a checkout can restore the viewer with CRLF, and a
+    // pattern written with \n then matches nothing, so the test would pass by
+    // finding no menus at all.
+    let script = include_str!("../../../viewer/app.js").replace("\r\n", "\n");
+
+    // One entry per view. Matched on `build:` rather than `{ id:` so the
+    // `{ id: "panel-" }` in the mount code is not counted as a sixth view.
+    let rail = script.matches(", build: view").count();
+    assert!(rail <= 5, "the rail offers {rail} views; five is the limit");
+
+    // Each view's parts: a `parts(root, [...])` call, counted by its labels.
+    for (name, start) in [
+        ("Pipeline", "function viewPipeline"),
+        ("Code", "function viewCode"),
+    ] {
+        let from = script
+            .find(start)
+            .unwrap_or_else(|| panic!("{name} exists"));
+        let body = &script[from..];
+        let end = body.find("\n  }\n").unwrap_or(body.len());
+        let count = body[..end].matches("label: \"").count();
+        assert!(count <= 5, "{name} offers {count} parts; five is the limit");
+    }
+}
