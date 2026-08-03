@@ -505,18 +505,93 @@
       col.sort(function (a, b) { return label(a).localeCompare(label(b)); });
     });
 
-    var COL_W = 210;
-    var ROW_H = 21;
-    var PAD_Y = 26;
-    var BOX_W = 150;
+    /* Order each column so its links cross as little as possible.
+     *
+     * Alphabetical order looks tidy and draws badly: RAW.VITALS at the bottom
+     * of the inputs feeding SDTM.VS at the bottom of the next column is one
+     * clean line, but sorted alphabetically they end up at opposite ends and
+     * the line sweeps across every other edge.
+     *
+     * This is the barycentre heuristic from Sugiyama layering: repeatedly put
+     * each node at the average height of the things it connects to, sweeping
+     * forwards then backwards. Four passes is well past the point where the
+     * ordering stops changing on a graph this size. */
+    function order(byRow) {
+      var mean = {};
+      columns.forEach(function (col, ci) {
+        col.forEach(function (entity, ri) { mean[entity.id] = ri; });
+        void ci;
+      });
+
+      function sweep(indices) {
+        indices.forEach(function (ci) {
+          var scores = {};
+          columns[ci].forEach(function (entity, ri) {
+            var neighbours = links
+              .filter(function (l) {
+                return byRow
+                  ? l.to.id === entity.id && at2(l.from) === ci - 1
+                  : l.from.id === entity.id && at2(l.to) === ci + 1;
+              })
+              .map(function (l) { return mean[byRow ? l.from.id : l.to.id]; })
+              .filter(function (v) { return v !== undefined; });
+            scores[entity.id] = neighbours.length
+              ? neighbours.reduce(function (a, b) { return a + b; }, 0) / neighbours.length
+              : ri;
+          });
+          columns[ci].sort(function (a, b) { return scores[a.id] - scores[b.id]; });
+          columns[ci].forEach(function (entity, ri) { mean[entity.id] = ri; });
+        });
+      }
+
+      function at2(entity) {
+        for (var i = 0; i < columns.length; i += 1) {
+          if (columns[i].indexOf(entity) !== -1) return i;
+        }
+        return -1;
+      }
+
+      sweep(byRow ? [1, 2, 3] : [2, 1, 0]);
+    }
+
+    for (var pass = 0; pass < 4; pass += 1) {
+      order(true);
+      order(false);
+    }
+
+    var ROW_H = 24;
+    var PAD_Y = 28;
+    var GUTTER = 74;
+
+    /* Column widths from the longest name actually in them, so links start
+     * clear of the text instead of running through it. The old fixed 150px
+     * put edges underneath `REF.ENDPOINT_CONTROL`. */
+    var CHAR_W = 6.35;
+    var widths = columns.map(function (col) {
+      return col.reduce(function (m, e) {
+        return Math.max(m, Math.min(label(e).length, 22) * CHAR_W);
+      }, 40);
+    });
+    var lefts = [];
+    var x = 0;
+    widths.forEach(function (w, i) {
+      lefts[i] = x;
+      x += w + GUTTER;
+    });
+
     var tallest = columns.reduce(function (m, c) { return Math.max(m, c.length); }, 0);
-    var width = COL_W * 4;
+    var width = x - GUTTER + 8;
     var height = PAD_Y + tallest * ROW_H + 14;
 
     var at = {};
     columns.forEach(function (col, ci) {
       col.forEach(function (entity, ri) {
-        at[entity.id] = { x: ci * COL_W, y: PAD_Y + ri * ROW_H + 8, col: ci };
+        at[entity.id] = {
+          x: lefts[ci],
+          right: lefts[ci] + widths[ci],
+          y: PAD_Y + ri * ROW_H + 8,
+          col: ci,
+        };
       });
     });
 
@@ -530,7 +605,7 @@
     root.style.overflow = "visible";
 
     STAGES.forEach(function (stage, index) {
-      var head = svg("text", { x: index * COL_W, y: 12, class: "g-head" });
+      var head = svg("text", { x: lefts[index] || 0, y: 12, class: "g-head" });
       head.textContent = stage.label.toUpperCase();
       root.appendChild(head);
     });
@@ -540,10 +615,12 @@
     links.forEach(function (link) {
       var a = at[link.from.id], b = at[link.to.id];
       if (!a || !b) return;
-      var x1 = a.x + BOX_W - 4;
-      var y1 = a.y - 3;
-      var x2 = b.x - 4;
-      var y2 = b.y - 3;
+      // Anchored to the measured right edge of the column, so a link leaves
+      // after the longest name in it rather than through the middle of one.
+      var x1 = a.right + 5;
+      var y1 = a.y - 3.5;
+      var x2 = b.x - 5;
+      var y2 = b.y - 3.5;
       var path;
       if (b.col === a.col) {
         // Same stage — ADSL feeding ADAE. Bowed out to the left so it does
