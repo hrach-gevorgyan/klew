@@ -31,6 +31,105 @@ fn verified(resolution: &Resolution) -> bool {
     certainty(resolution) >= 2
 }
 
+/// The provenance path back from a deliverable: milestones only, ordered.
+///
+/// A milestone is a dataset in a permanent library. `WORK` intermediates are
+/// walked *through* but never listed — they are how the study gets from one
+/// milestone to the next, not steps a reader needs. Macros and formats are
+/// not on the path at all.
+///
+/// Breadth-first, so `depth` is the true number of steps back and everything
+/// at one depth belongs on one line.
+fn milestone_chain(graph: &ProjectGraph, from: EntityId) -> Vec<klew_model::ChainLink> {
+    let mut chain: Vec<klew_model::ChainLink> = Vec::new();
+    let mut seen: BTreeSet<EntityId> = BTreeSet::from([from]);
+    let mut frontier: Vec<EntityId> = vec![from];
+    let mut depth = 0u32;
+
+    while !frontier.is_empty() && depth < MAX_CHAIN_DEPTH {
+        depth += 1;
+        let mut next: BTreeSet<(EntityId, EntityId)> = BTreeSet::new();
+
+        for current in &frontier {
+            // The programs that write this, and then everything those
+            // programs read. A WORK dataset found here is followed but not
+            // recorded, so the chain skips over scratch space.
+            for writer in graph
+                .edges()
+                .iter()
+                .filter(|e| e.kind == EdgeKind::Writes && e.to == *current)
+                .map(|e| e.from)
+            {
+                for source in graph
+                    .edges()
+                    .iter()
+                    .filter(|e| e.kind == EdgeKind::Reads && e.from == writer)
+                    .map(|e| e.to)
+                {
+                    next.insert((source, writer));
+                }
+            }
+        }
+
+        let mut milestones: Vec<EntityId> = Vec::new();
+        let mut through: Vec<EntityId> = Vec::new();
+
+        for (entity, via_program) in next {
+            if !seen.insert(entity) {
+                continue;
+            }
+            match graph.entity(entity) {
+                Some(e) if e.kind == EntityKind::Dataset && is_permanent(e) => {
+                    chain.push(klew_model::ChainLink {
+                        entity,
+                        via_program,
+                        depth,
+                    });
+                    milestones.push(entity);
+                }
+                // Scratch or unresolvable: keep walking, do not record.
+                Some(e) if e.kind == EntityKind::Dataset => through.push(e.id),
+                _ => {}
+            }
+        }
+
+        // A step that only crossed WORK datasets is not a step the reader
+        // counts, so the depth does not advance for it.
+        if milestones.is_empty() && !through.is_empty() {
+            depth -= 1;
+        }
+        frontier = milestones.into_iter().chain(through).collect();
+    }
+
+    chain
+}
+
+/// Where a broken chain stops: the span of the first reference on it that
+/// could not be resolved.
+///
+/// Deterministic — earliest file and line — because "the break is at
+/// m_stats.sas:42" must not change between two runs of the same code.
+fn break_point(
+    graph: &ProjectGraph,
+    reachable: &[EntityId],
+    output: EntityId,
+) -> Option<klew_model::SourceSpan> {
+    let on_chain: BTreeSet<EntityId> = reachable.iter().copied().chain([output]).collect();
+
+    graph
+        .edges()
+        .iter()
+        .filter(|e| matches!(e.kind, EdgeKind::Reads | EdgeKind::Writes))
+        .filter(|e| on_chain.contains(&e.from) || on_chain.contains(&e.to))
+        .filter(|e| !verified(&e.resolution))
+        .map(|e| e.at)
+        .min_by_key(|span| (span.file.0, span.line_start, span.col_start))
+}
+
+/// A chain longer than this is a cycle the traversal has not noticed, or a
+/// study deeper than any real one. Bounded so a malformed graph cannot hang.
+const MAX_CHAIN_DEPTH: u32 = 64;
+
 /// A dataset in a permanent library — not `WORK`, not a scratch name.
 ///
 /// The distinction matters for deliverables: `WORK.AE_COUNTS` disappears at the
@@ -152,16 +251,31 @@ pub fn deliverables(
                 .unwrap_or(Resolution::Literal);
 
             Deliverable {
-                entity: entity.id,
+                output: entity.id,
                 programs,
-                chain,
+                chain: milestone_chain(graph, entity.id),
                 traceable: verified(&worst),
+                break_point: if verified(&worst) {
+                    None
+                } else {
+                    break_point(graph, &chain, entity.id)
+                },
                 worst_resolution: worst,
             }
         })
         .collect();
 
-    out.sort_by_key(|d| d.entity.0);
+    // Shipped files first, then terminal datasets. A study lead's list starts
+    // with what leaves the building; a dataset nothing consumes is a question
+    // rather than a product, and belongs below them.
+    out.sort_by_key(|d| {
+        let entity = graph.entity(d.output);
+        (
+            entity.map(|e| e.kind != EntityKind::Output).unwrap_or(true),
+            entity.map(|e| e.name.clone()).unwrap_or_default(),
+            d.output.0,
+        )
+    });
     out
 }
 

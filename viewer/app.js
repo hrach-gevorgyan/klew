@@ -704,7 +704,7 @@
     var deliverables = DATA.deliverables || [];
     var outputs = deliverables
       .map(function (d) {
-        var e = entityById[d.entity];
+        var e = entityById[d.output];
         return e ? Object.assign({}, e, { _d: d }) : null;
       })
       .filter(Boolean);
@@ -742,16 +742,38 @@
       return;
     }
 
-    outputs.sort(function (a, b) { return a.name.localeCompare(b.name); });
+    /* Order comes from audit.json — shipped files first, then terminal
+     * datasets — and re-sorting here by name would throw that away. */
 
     var host = el("div");
     root.appendChild(host);
 
     outputs.forEach(function (out) {
-      var upstream = out._d.chain || [];
-      var programs = entitiesOfKind(upstream, "Program");
-      var datasets = entitiesOfKind(upstream, "Dataset");
+      var links = out._d.chain || [];
+      var programs = (out._d.programs || [])
+        .map(function (id) { return entityById[id]; })
+        .filter(Boolean);
       var traceable = out._d.traceable;
+
+      /* The chain, one line per step back, sources at a step on one line.
+       * `ADAM.ADAE  <-  SDTM.AE  <-  RAW.AE` is the sentence this screen
+       * exists to let someone read aloud. */
+      var depths = [];
+      links.forEach(function (link) {
+        var slot = depths[link.depth] || (depths[link.depth] = []);
+        var e = entityById[link.entity];
+        if (e) slot.push(e);
+      });
+      /* Three names a step, then a count. The full list is one click away in
+       * the body. A study lead's tables all depend on ADSL, and ADSL reads
+       * half the SDTM domains, so a step legitimately has seven sources —
+       * accurate, and unreadable on one line. Dropping them would make the
+       * chain a lie, so the row summarises and the detail stays below. */
+      var steps = depths.filter(Boolean).map(function (group) {
+        var names = group.map(shortName).sort();
+        if (names.length <= 3) return names.join(", ");
+        return names.slice(0, 3).join(", ") + " +" + (names.length - 3);
+      });
 
       var row = el("div", { class: "prog-row" }, [
         el("span", {
@@ -760,28 +782,34 @@
         }),
         el("span", { class: "prog-name", text: out.name }),
         el("span", {
-          class: "prog-sum",
-          text:
-            kindLabel(out) + "  ·  built by " + plural(programs.length, "program") +
-            " from " + plural(datasets.length, "dataset"),
+          class: "prog-sum chain-line",
+          text: steps.length
+            ? steps.join("  ←  ")
+            : "nothing upstream — this is a starting point",
         }),
       ]);
 
       var body = el("div", { class: "prog-body", hidden: "hidden" });
 
       if (!traceable) {
-        body.appendChild(
-          el("div", { class: "callout" }, [
-            el("p", {
-              text:
-                "The chain to this deliverable runs through a name Klew could " +
-                "not work out, so it cannot be traced back to raw data from " +
-                "the source alone. The data flow is real — this says only that " +
-                "static analysis cannot prove where it comes from. If someone " +
-                "needs it proven, the answer is a log from a real run.",
-            }),
-          ])
-        );
+        var callout = el("div", { class: "callout" }, [
+          el("p", {
+            text:
+              "The chain to this deliverable runs through a name Klew could " +
+              "not work out, so it cannot be traced back to raw data from " +
+              "the source alone. The data flow is real — this says only that " +
+              "static analysis cannot prove where it comes from. If someone " +
+              "needs it proven, the answer is a log from a real run.",
+          }),
+        ]);
+        /* The line to open. "Not traceable" on its own gives a reader
+         * nowhere to go. */
+        if (out._d.break_point) {
+          callout.appendChild(
+            el("p", { class: "where", text: "Chain stops at " + where(out._d.break_point) })
+          );
+        }
+        body.appendChild(callout);
       }
 
       if (!isVerified(out.resolution)) {
@@ -808,13 +836,19 @@
         .sort()
         .forEach(function (n) { chain.push("    " + n); });
       chain.push("");
-      chain.push("From data:");
-      datasets
-        .map(function (d) {
-          return shortName(d) + (isVerified(d.resolution) ? "" : "   [name not verifiable]");
-        })
-        .sort()
-        .forEach(function (n) { chain.push("    " + n); });
+      chain.push("Back to the study's inputs:");
+      chain.push("    " + shortName(out));
+      depths.forEach(function (group, depth) {
+        if (!group) return;
+        group
+          .map(function (d) {
+            return shortName(d) + (isVerified(d.resolution) ? "" : "   [name not verifiable]");
+          })
+          .sort()
+          .forEach(function (n) {
+            chain.push("    " + new Array(depth + 1).join("  ") + "<- " + n);
+          });
+      });
 
       if (!traceable) {
         chain.push("");
@@ -823,6 +857,9 @@
           "this is Klew's best reading of the source and is not complete " +
           "evidence on its own."
         );
+        if (out._d.break_point) {
+          chain.push("Chain stops at " + where(out._d.break_point));
+        }
       } else {
         chain.push("");
         chain.push("Every name on this chain resolved from the source.");
@@ -2074,7 +2111,7 @@
       );
       var body = el("tbody");
       untraceable.forEach(function (d) {
-        var e = entityById[d.entity];
+        var e = entityById[d.output];
         body.appendChild(
           el("tr", {}, [
             el("td", { class: "where", text: e ? e.name : "?" }),

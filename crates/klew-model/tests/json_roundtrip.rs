@@ -430,14 +430,26 @@ fn audit_result() -> AuditResult {
             hash_algorithm: "fnv1a-64".to_string(),
         },
         deliverables: vec![klew_model::Deliverable {
-            entity: EntityId(2),
+            output: EntityId(2),
             programs: vec![EntityId(1)],
-            chain: vec![EntityId(3), EntityId(4)],
+            chain: vec![
+                klew_model::ChainLink {
+                    entity: EntityId(3),
+                    via_program: EntityId(1),
+                    depth: 1,
+                },
+                klew_model::ChainLink {
+                    entity: EntityId(4),
+                    via_program: EntityId(1),
+                    depth: 2,
+                },
+            ],
             worst_resolution: Resolution::Unresolvable {
                 raw_text: "&evtsrc".to_string(),
                 reason: UnresolvableReason::CallSymput,
             },
             traceable: false,
+            break_point: Some(span()),
         }],
         qc_coverage: vec![klew_model::QcCoverage {
             dataset: EntityId(2),

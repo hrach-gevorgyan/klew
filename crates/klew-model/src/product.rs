@@ -18,18 +18,47 @@ use crate::{ids::EntityId, resolution::Resolution};
 /// terminal analysis dataset and just as much a product of the study.
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
 pub struct Deliverable {
-    /// The output file, or the terminal dataset.
-    pub entity: EntityId,
+    /// The output file, or a terminal dataset nothing downstream consumes.
+    ///
+    /// Outputs come first in the list. A terminal dataset is still included:
+    /// `ADAM.ADTTE` with no table built on it is either a chain nobody has
+    /// had to look at, or a dataset built for nothing, and both are worth a
+    /// reader's attention.
+    pub output: EntityId,
     /// The programs that build it, nearest first.
     pub programs: Vec<EntityId>,
-    /// Everything upstream, back to the study's input boundary.
-    pub chain: Vec<EntityId>,
+    /// The path back to the study's inputs: milestones only, ordered, nearest
+    /// first.
+    ///
+    /// `WORK` intermediates, macros and formats are deliberately absent. The
+    /// question this answers is "where did these numbers come from", and a
+    /// list containing every scratch dataset cannot be read aloud in a
+    /// meeting — which is the test it has to pass.
+    pub chain: Vec<ChainLink>,
     /// The least certain resolution anywhere in the chain. A chain is only as
     /// verifiable as its weakest link, so this is the one that decides.
     pub worst_resolution: Resolution,
     /// True when every link resolved. This is the audit answer: "does this
     /// output trace cleanly back to raw data?"
     pub traceable: bool,
+    /// Where the chain stops, when it stops. The fact of a break is not
+    /// actionable on its own — the reader needs the file and line to open.
+    #[serde(default)]
+    pub break_point: Option<crate::span::SourceSpan>,
+}
+
+/// One step back along a deliverable's provenance.
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
+pub struct ChainLink {
+    pub entity: EntityId,
+    /// The program that produced `entity` from the step before it.
+    pub via_program: EntityId,
+    /// Steps back from the deliverable, starting at 1.
+    ///
+    /// Not implied by position: one step can have several sources — `SDTM.LB`
+    /// comes from `RAW.LABS` *and* `REF.LAB_UNITS` — and they must render on
+    /// one line rather than as two separate hops.
+    pub depth: u32,
 }
 
 /// Whether a produced dataset has independent checking.

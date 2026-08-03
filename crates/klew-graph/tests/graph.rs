@@ -751,7 +751,7 @@ fn deliverable_named<'a>(
     name: &str,
 ) -> &'a klew_model::Deliverable {
     all.iter()
-        .find(|d| graph.entity(d.entity).is_some_and(|e| e.name == name))
+        .find(|d| graph.entity(d.output).is_some_and(|e| e.name == name))
         .unwrap_or_else(|| panic!("no deliverable named {name}"))
 }
 
@@ -778,7 +778,7 @@ fn an_output_file_is_a_deliverable_and_traces_to_raw() {
     let chain: Vec<String> = rtf
         .chain
         .iter()
-        .filter_map(|id| graph.entity(*id))
+        .filter_map(|link| graph.entity(link.entity))
         .map(|e| e.name.clone())
         .collect();
     assert!(chain.contains(&"RAW.DEMOG".to_string()), "chain: {chain:?}");
@@ -820,7 +820,7 @@ fn a_terminal_permanent_dataset_is_a_deliverable() {
     let all = klew_graph::deliverables(&graph, &Default::default());
     assert!(
         all.iter().any(|d| graph
-            .entity(d.entity)
+            .entity(d.output)
             .is_some_and(|e| e.name == "ADAM.ADTTE")),
         "ADAM.ADTTE is terminal and permanent"
     );
@@ -835,7 +835,7 @@ fn a_work_dataset_nothing_reads_is_not_a_deliverable() {
     let all = klew_graph::deliverables(&graph, &Default::default());
     assert!(
         !all.iter().any(|d| graph
-            .entity(d.entity)
+            .entity(d.output)
             .is_some_and(|e| e.name == "WORK.SCRATCH")),
         "WORK datasets are not deliverables"
     );
@@ -940,4 +940,120 @@ fn a_raw_input_has_no_impact_row_pointing_at_itself() {
     let row = all.iter().find(|i| i.entity == raw.id).expect("impact row");
 
     assert!(!row.downstream_datasets.contains(&raw.id));
+}
+
+// ------------------------------------------------- R24: the chain is a chain
+
+#[test]
+fn a_chain_lists_milestones_in_order_and_omits_work_datasets() {
+    // The screen this feeds is read aloud in a meeting: "the AE table comes
+    // from ADAE, which comes from SDTM.AE, which comes from RAW.AE." Scratch
+    // datasets are real but are not milestones, and listing them makes the
+    // sentence unreadable.
+    let graph = graph_of(&[
+        ("a.sas", "data sdtm.ae; set raw.ae; run;\n"),
+        (
+            "b.sas",
+            "data work.tmp; set sdtm.ae; run;\ndata work.tmp2; set work.tmp; run;\ndata adam.adae; set work.tmp2; run;\n",
+        ),
+        (
+            "t.sas",
+            "ods rtf file=\"out/t_ae.rtf\";\nproc print data=adam.adae; run;\nods rtf close;\n",
+        ),
+    ]);
+
+    let all = klew_graph::deliverables(&graph, &Default::default());
+    let rtf = deliverable_named(&graph, &all, "T_AE.RTF");
+
+    let chain: Vec<String> = rtf
+        .chain
+        .iter()
+        .filter_map(|link| graph.entity(link.entity))
+        .map(|e| e.name.clone())
+        .collect();
+
+    assert_eq!(
+        chain,
+        vec!["ADAM.ADAE", "SDTM.AE", "RAW.AE"],
+        "milestones only, nearest first"
+    );
+    assert!(
+        rtf.chain.iter().all(|l| l.depth >= 1),
+        "depth starts at one step back from the deliverable"
+    );
+}
+
+#[test]
+fn two_sources_at_one_step_share_a_depth() {
+    let graph = graph_of(&[
+        (
+            "a.sas",
+            "data sdtm.lb; merge raw.labs ref.lab_units; by usubjid; run;\n",
+        ),
+        (
+            "t.sas",
+            "ods rtf file=\"out/t_lb.rtf\";\nproc print data=sdtm.lb; run;\nods rtf close;\n",
+        ),
+    ]);
+
+    let all = klew_graph::deliverables(&graph, &Default::default());
+    let rtf = deliverable_named(&graph, &all, "T_LB.RTF");
+
+    let at_depth = |d: u32| -> Vec<String> {
+        let mut names: Vec<String> = rtf
+            .chain
+            .iter()
+            .filter(|l| l.depth == d)
+            .filter_map(|l| graph.entity(l.entity))
+            .map(|e| e.name.clone())
+            .collect();
+        names.sort();
+        names
+    };
+
+    assert_eq!(at_depth(1), vec!["SDTM.LB"]);
+    assert_eq!(
+        at_depth(2),
+        vec!["RAW.LABS", "REF.LAB_UNITS"],
+        "both feed SDTM.LB in one step"
+    );
+}
+
+#[test]
+fn a_broken_chain_reports_where_it_broke() {
+    // "Not traceable" is not actionable. The reader needs the line to open.
+    let graph = graph_of(&[
+        ("a.sas", "data adam.adtte;\n   set &evtsrc;\nrun;\n"),
+        (
+            "t.sas",
+            "ods rtf file=\"out/t_km.rtf\";\nproc print data=adam.adtte; run;\nods rtf close;\n",
+        ),
+    ]);
+
+    let all = klew_graph::deliverables(&graph, &Default::default());
+    let rtf = deliverable_named(&graph, &all, "T_KM.RTF");
+
+    assert!(!rtf.traceable);
+    let at = rtf
+        .break_point
+        .expect("a broken chain names its break point");
+    assert_eq!(at.line_start, 2, "the `set &evtsrc;` line");
+}
+
+#[test]
+fn a_whole_chain_carries_no_break_point() {
+    // The near miss: a traceable deliverable must not claim a break.
+    let graph = graph_of(&[
+        ("a.sas", "data adam.adsl; set raw.demog; run;\n"),
+        (
+            "t.sas",
+            "ods rtf file=\"out/t_dm.rtf\";\nproc print data=adam.adsl; run;\nods rtf close;\n",
+        ),
+    ]);
+
+    let all = klew_graph::deliverables(&graph, &Default::default());
+    let rtf = deliverable_named(&graph, &all, "T_DM.RTF");
+
+    assert!(rtf.traceable);
+    assert_eq!(rtf.break_point, None);
 }

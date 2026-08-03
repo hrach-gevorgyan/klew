@@ -391,3 +391,14 @@ summary:hover { color: var(--ink); }
 .error h2 { color: var(--gap); }
 
 footer { padding: 1.5rem 2rem 3rem; color: var(--muted); font-size: 0.8rem; border-top: 1px solid var(--hairline); }
+
+/* The provenance chain on a collapsed deliverable row. Monospace so the
+   arrows line up between rows and the shape of the study is visible at a
+   glance; scrolls rather than wrapping, because a wrapped chain reads as
+   two chains. */
+.chain-line {
+  font-family: var(--mono);
+  font-size: 0.78rem;
+  white-space: nowrap;
+  overflow-x: auto;
+}
