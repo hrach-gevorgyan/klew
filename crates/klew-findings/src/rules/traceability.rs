@@ -26,7 +26,7 @@ impl Rule for UnresolvableReference {
         RuleId::new("TRACE001")
     }
     fn aggregation(&self) -> crate::rule::Aggregation {
-        crate::rule::Aggregation::PerFile
+        crate::rule::Aggregation::PerRule
     }
     fn thing(&self) -> &'static str {
         "dataset names that could not be followed"

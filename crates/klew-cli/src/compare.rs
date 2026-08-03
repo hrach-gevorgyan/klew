@@ -172,6 +172,7 @@ mod tests {
             remedy: None,
             locations: Vec::new(),
             instances: Vec::new(),
+            summary: None,
             entities: Vec::new(),
             evidence: Evidence::HardcodedPath {
                 path: "p".to_string(),

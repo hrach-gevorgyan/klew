@@ -1,5 +1,6 @@
 ---
 source: crates/klew-findings/tests/snapshots.rs
+assertion_line: 63
 expression: "render(\"clean_study\")"
 ---
 1 findings
@@ -7,3 +8,5 @@ expression: "render(\"clean_study\")"
 [Limitation/Info] TRACE004 2 starting inputs to this study @ 13:8
   Read by this study and created somewhere else — raw data, a transfer, another study area, or a library set up before this code runs.
   do: Nothing to fix if that is expected. If you thought this study built this dataset, then the program that builds it is missing from the folder you scanned.
+  - RAW.DEMOG @ programs/01_sdtm_dm.sas:13
+  - RAW.AELOG @ programs/02_sdtm_ae.sas:14

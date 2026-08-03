@@ -67,6 +67,21 @@ pub trait Rule: Send + Sync {
     fn kind(&self) -> FindingKind {
         FindingKind::Problem
     }
+    /// One observation over the whole aggregated set, when the rule has one
+    /// worth making.
+    ///
+    /// Counting is not the same as concluding. "16 macros nothing calls" is a
+    /// number; "m_legacy.sas is entirely unused — 5 of 5" tells a reader
+    /// which file to delete. Only reached for cards standing for more than
+    /// one occurrence, and most rules have nothing to add.
+    fn summary(
+        &self,
+        _instances: &[klew_model::FindingInstance],
+        _context: &AnalysisContext,
+    ) -> Option<String> {
+        None
+    }
+
     fn evaluate(&self, context: &AnalysisContext) -> Vec<Draft>;
 }
 
@@ -197,6 +212,8 @@ pub(crate) fn finalize(
         remedy: draft.remedy,
         locations: draft.locations,
         instances: Vec::new(),
+        // Filled by the registry, which is where aggregation happens.
+        summary: None,
         entities: draft.entities,
         evidence: draft.evidence,
         snippet: None,

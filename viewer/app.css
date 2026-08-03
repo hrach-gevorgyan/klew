@@ -327,6 +327,23 @@ button.mini:focus-visible { outline: 2px solid var(--verified); outline-offset: 
 }
 .instance .where { flex: 0 0 auto; min-width: 15rem; }
 .instance span:last-child { font-family: var(--mono); font-size: 0.8rem; word-break: break-all; }
+/* The per-file count in a grouped row. Right-aligned in a fixed column so
+   the numbers line up and "5 of 5 dead" is visible without reading names. */
+.instance .count {
+  flex: 0 0 2rem;
+  text-align: right;
+  font-family: var(--mono);
+  font-size: 0.8rem;
+  color: var(--muted);
+}
+/* The conclusion under an aggregated card's rows. */
+.summary {
+  margin: 0.55rem 0 0;
+  padding-top: 0.45rem;
+  border-top: 1px solid var(--hairline);
+  font-size: 0.88rem;
+  font-weight: 500;
+}
 
 /* A section inside a view. Heavier than a plain disclosure triangle, because
  * these are the structure of the page rather than an aside. */

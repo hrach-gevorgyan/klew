@@ -29,7 +29,7 @@ impl Rule for RedundantSort {
         RuleId::new("EFF001")
     }
     fn aggregation(&self) -> crate::rule::Aggregation {
-        crate::rule::Aggregation::PerFile
+        crate::rule::Aggregation::PerRule
     }
     fn thing(&self) -> &'static str {
         "redundant sorts"
@@ -206,7 +206,7 @@ impl Rule for RepeatedRead {
         RuleId::new("EFF002")
     }
     fn aggregation(&self) -> crate::rule::Aggregation {
-        crate::rule::Aggregation::PerFile
+        crate::rule::Aggregation::PerRule
     }
     fn thing(&self) -> &'static str {
         "datasets read repeatedly"
@@ -283,7 +283,7 @@ impl Rule for UnsubsettedRead {
         RuleId::new("EFF003")
     }
     fn aggregation(&self) -> crate::rule::Aggregation {
-        crate::rule::Aggregation::PerFile
+        crate::rule::Aggregation::PerRule
     }
     fn thing(&self) -> &'static str {
         "datasets read in full then discarded"

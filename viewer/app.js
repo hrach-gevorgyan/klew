@@ -225,16 +225,59 @@
      * rows already give every line to go to. */
     var instances = f.instances || [];
     if (instances.length > 1) {
-      var rows = el("div", { class: "instances" });
+      /* Grouped by file once any file holds more than one occurrence. Sixteen
+       * rows reading `m_legacy.sas:12  %OLD_PCT` say the same filename five
+       * times and bury the fact that the whole file is dead. */
+      var byFileGroups = [];
+      var index = {};
       instances.forEach(function (i) {
-        rows.appendChild(
-          el("div", { class: "instance" }, [
-            el("span", { class: "where", text: where(i.at) }),
-            el("span", { text: i.label || "" }),
-          ])
-        );
+        var path = (i.at && fileById[i.at.file]) || "?";
+        if (!(path in index)) {
+          index[path] = byFileGroups.length;
+          byFileGroups.push({ path: path, items: [] });
+        }
+        byFileGroups[index[path]].items.push(i);
       });
+
+      var grouped = byFileGroups.some(function (g) {
+        return g.items.length > 1;
+      });
+
+      var rows = el("div", { class: "instances" });
+      if (grouped) {
+        byFileGroups.forEach(function (g) {
+          rows.appendChild(
+            el("div", { class: "instance" }, [
+              el("span", { class: "where", text: g.path }),
+              el("span", { class: "count", text: String(g.items.length) }),
+              el("span", {
+                text: g.items
+                  .map(function (i) {
+                    return i.label || "line " + i.at.line_start;
+                  })
+                  .join(", "),
+              }),
+            ])
+          );
+        });
+      } else {
+        instances.forEach(function (i) {
+          rows.appendChild(
+            el("div", { class: "instance" }, [
+              el("span", { class: "where", text: where(i.at) }),
+              el("span", { text: i.label || "" }),
+            ])
+          );
+        });
+      }
       card.appendChild(rows);
+
+      /* The conclusion the rows add up to, where the rule has one. This is
+       * the line a reader acts on — "retire this file" rather than "here are
+       * sixteen macros". */
+      if (f.summary) {
+        card.appendChild(el("p", { class: "summary", text: f.summary }));
+      }
     } else {
       if (f.snippet) {
         card.appendChild(el("pre", { text: f.snippet }));

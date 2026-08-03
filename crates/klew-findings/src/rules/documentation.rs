@@ -85,7 +85,7 @@ impl Rule for UndocumentedMacro {
         RuleId::new("DOC002")
     }
     fn aggregation(&self) -> crate::rule::Aggregation {
-        crate::rule::Aggregation::PerFile
+        crate::rule::Aggregation::PerRule
     }
     fn thing(&self) -> &'static str {
         "undocumented macros"

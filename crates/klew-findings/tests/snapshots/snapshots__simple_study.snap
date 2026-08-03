@@ -1,25 +1,27 @@
 ---
 source: crates/klew-findings/tests/snapshots.rs
+assertion_line: 68
 expression: "render(\"simple_study\")"
 ---
-5 findings
+3 findings
 
-[Problem/Medium] HARD001 3 hardcoded paths in programs/01_setup.sas @ 10:14
+[Problem/Medium] HARD001 5 hardcoded paths @ 10:14
   On another machine, on the validation server, or after a folder move, these fail — or worse, silently point at the wrong data.
   do: Set the root once in a %let at the top of the study (or in the autoexec) and build this path from it, so moving the study means changing one line.
+  - /data/study/raw @ programs/01_setup.sas:10
+  - /data/study/sdtm @ programs/01_setup.sas:11
+  - /data/study/adam @ programs/01_setup.sas:12
+  - /data/study/output/t_ae_summary.rtf @ programs/06_tlf_ae_summary.sas:22
+  - /data/study/output/l_subjects.rtf @ programs/07_listing_dm.sas:25
 
-[Problem/Medium] HARD001 This path only exists on one machine: /data/study/output/t_ae_summary.rtf @ 22:14
-  On another machine, on the validation server, or after a folder move, these fail — or worse, silently point at the wrong data.
-  do: Set the root once in a %let at the top of the study (or in the autoexec) and build this path from it, so moving the study means changing one line.
-
-[Problem/Medium] HARD001 This path only exists on one machine: /data/study/output/l_subjects.rtf @ 25:14
-  On another machine, on the validation server, or after a folder move, these fail — or worse, silently point at the wrong data.
-  do: Set the root once in a %let at the top of the study (or in the autoexec) and build this path from it, so moving the study means changing one line.
-
-[Problem/Info] DEAD003 2 macro variables set and never used in programs/01_setup.sas @ 7:1
+[Problem/Info] DEAD003 2 macro variables set and never used @ 7:1
   Set with a %let and never read back. Often a leftover; occasionally the place that should use it has a typo in the name.
   do: Check whether something nearby was meant to use &STUDYID. If not, delete the %let.
+  - &STUDYID @ programs/01_setup.sas:7
+  - &CUTOFF @ programs/01_setup.sas:8
 
 [Limitation/Info] TRACE004 2 starting inputs to this study @ 10:8
   Read by this study and created somewhere else — raw data, a transfer, another study area, or a library set up before this code runs.
   do: Nothing to fix if that is expected. If you thought this study built this dataset, then the program that builds it is missing from the folder you scanned.
+  - RAW.DEMOG @ programs/02_sdtm_dm.sas:10
+  - RAW.AELOG @ programs/03_sdtm_ae.sas:10

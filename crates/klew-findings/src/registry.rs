@@ -52,6 +52,11 @@ pub fn evaluate(context: &AnalysisContext) -> Vec<Finding> {
                 rule.kind(),
             ));
             if let Some(last) = findings.last_mut() {
+                // Only for a card standing for more than one occurrence: a
+                // single finding already says everything in its title.
+                if draft.instances.len() > 1 {
+                    last.summary = rule.summary(&draft.instances, context);
+                }
                 last.instances = draft.instances;
             }
             next_id += 1;

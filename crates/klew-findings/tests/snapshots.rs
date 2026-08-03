@@ -31,6 +31,29 @@ fn render(name: &str) -> String {
             finding.detail,
             finding.remedy.as_deref().unwrap_or("—"),
         ));
+
+        // The rows and the conclusion, not just the headline. Once rules
+        // aggregate project-wide the title is a count and the instances carry
+        // the content — snapshotting only the title would leave the part a
+        // reader acts on with no regression cover at all.
+        if let Some(summary) = &finding.summary {
+            out.push_str(&format!("  = {summary}\n"));
+        }
+        // The file, not just the line. Two occurrences of the same hardcoded
+        // path in two different programs are two separate fixes, and a row
+        // reading `@ 15:17` cannot tell them apart once a rule aggregates
+        // across files.
+        for instance in &finding.instances {
+            let file = project
+                .paths
+                .get(instance.at.file.0 as usize)
+                .map(String::as_str)
+                .unwrap_or("?");
+            out.push_str(&format!(
+                "  - {} @ {file}:{}\n",
+                instance.label, instance.at.line_start
+            ));
+        }
     }
     out
 }

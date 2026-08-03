@@ -130,6 +130,11 @@ pub struct Finding {
     /// single occurrence and `locations` says everything.
     #[serde(default)]
     pub instances: Vec<FindingInstance>,
+    /// One conclusion drawn across the occurrences, where the rule has one.
+    /// "16 macros nothing calls" is a count; "m_legacy.sas is entirely unused
+    /// — 5 of 5" is what a reader can act on.
+    #[serde(default)]
+    pub summary: Option<String>,
     pub entities: Vec<EntityId>,
     pub evidence: Evidence,
     /// Omitted under `--no-snippets`; the spans remain.

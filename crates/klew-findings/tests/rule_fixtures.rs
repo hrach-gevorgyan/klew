@@ -317,3 +317,41 @@ fn a_trigger_finding_points_at_the_fixture() {
         }
     }
 }
+
+#[test]
+fn a_fully_unused_macro_file_is_called_out_by_name() {
+    // R23: the count is not the finding. abc001_study has m_legacy.sas, every
+    // macro in it dead, which is a file to retire rather than seven macros to
+    // check one at a time.
+    let project = common::load("abc001_study");
+    let dead = common::only(&common::findings(&project), "DEAD001");
+
+    let card = dead.first().expect("DEAD001 fires on abc001_study");
+    let summary = card
+        .summary
+        .as_deref()
+        .expect("an aggregated DEAD001 card carries a summary");
+
+    assert!(
+        summary.contains("m_legacy.sas"),
+        "the fully dead file must be named: {summary}"
+    );
+}
+
+#[test]
+fn a_partly_used_macro_file_is_not_called_out() {
+    // The near miss. m_core.sas has dead macros but is not fully dead, so
+    // naming it would send someone to delete a file that is in use.
+    let project = common::load("abc001_study");
+    let dead = common::only(&common::findings(&project), "DEAD001");
+
+    let summary = dead
+        .first()
+        .and_then(|c| c.summary.clone())
+        .unwrap_or_default();
+
+    assert!(
+        !summary.contains("m_core.sas"),
+        "a file still in use must not be listed as retirable: {summary}"
+    );
+}

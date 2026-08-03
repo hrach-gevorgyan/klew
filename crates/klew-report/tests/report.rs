@@ -142,6 +142,7 @@ fn sample_findings() -> Vec<klew_model::Finding> {
             col_end: 40,
         }],
         instances: Vec::new(),
+        summary: None,
         entities: Vec::new(),
         evidence: Evidence::HardcodedPath {
             path: "C:\\studies\\abc001\\raw".to_string(),

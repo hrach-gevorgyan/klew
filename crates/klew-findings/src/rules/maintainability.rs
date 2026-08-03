@@ -19,6 +19,12 @@ impl Rule for DuplicatedBlock {
     fn id(&self) -> RuleId {
         RuleId::new("DUP001")
     }
+    fn aggregation(&self) -> crate::rule::Aggregation {
+        crate::rule::Aggregation::PerRule
+    }
+    fn thing(&self) -> &'static str {
+        "blocks of duplicated code"
+    }
     fn category(&self) -> FindingCategory {
         FindingCategory::Maintainability
     }
@@ -98,7 +104,7 @@ impl Rule for DeadMacro {
         RuleId::new("DEAD001")
     }
     fn aggregation(&self) -> crate::rule::Aggregation {
-        crate::rule::Aggregation::PerFile
+        crate::rule::Aggregation::PerRule
     }
     fn thing(&self) -> &'static str {
         "macros nothing calls"
@@ -108,6 +114,50 @@ impl Rule for DeadMacro {
     }
     fn default_severity(&self) -> Severity {
         Severity::Low
+    }
+
+    /// Names any file whose macros are *all* dead. That is a file to retire,
+    /// which is a different job from checking macros one at a time — and the
+    /// reason to aggregate this rule project-wide rather than per file.
+    fn summary(
+        &self,
+        instances: &[klew_model::FindingInstance],
+        context: &AnalysisContext,
+    ) -> Option<String> {
+        let mut dead_per_file: BTreeMap<klew_model::FileId, usize> = BTreeMap::new();
+        for instance in instances {
+            *dead_per_file.entry(instance.at.file).or_default() += 1;
+        }
+
+        // Macros defined in each file, from the graph rather than the
+        // findings — a file with one live macro must not be named.
+        let mut defined_per_file: BTreeMap<klew_model::FileId, usize> = BTreeMap::new();
+        for entity in context.graph.entities() {
+            if entity.kind == EntityKind::Macro && !entity.is_external {
+                if let Some(span) = entity.defined_at {
+                    *defined_per_file.entry(span.file).or_default() += 1;
+                }
+            }
+        }
+
+        let mut whole: Vec<String> = dead_per_file
+            .iter()
+            .filter(|(file, dead)| defined_per_file.get(file) == Some(dead))
+            .map(|(file, dead)| format!("{} ({dead} of {dead})", context.file_path(*file)))
+            .collect();
+        whole.sort();
+
+        match whole.len() {
+            0 => None,
+            1 => Some(format!(
+                "{} is entirely unused — check, then retire the file.",
+                whole[0]
+            )),
+            _ => Some(format!(
+                "{} are entirely unused — check, then retire them.",
+                whole.join(", ")
+            )),
+        }
     }
 
     fn evaluate(&self, context: &AnalysisContext) -> Vec<Draft> {
@@ -265,7 +315,7 @@ impl Rule for UnusedMacroVariable {
         RuleId::new("DEAD003")
     }
     fn aggregation(&self) -> crate::rule::Aggregation {
-        crate::rule::Aggregation::PerFile
+        crate::rule::Aggregation::PerRule
     }
     fn thing(&self) -> &'static str {
         "macro variables set and never used"
@@ -328,7 +378,7 @@ impl Rule for HardcodedPath {
         RuleId::new("HARD001")
     }
     fn aggregation(&self) -> crate::rule::Aggregation {
-        crate::rule::Aggregation::PerFile
+        crate::rule::Aggregation::PerRule
     }
     fn thing(&self) -> &'static str {
         "hardcoded paths"

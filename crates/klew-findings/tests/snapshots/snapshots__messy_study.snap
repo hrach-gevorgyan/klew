@@ -1,8 +1,9 @@
 ---
 source: crates/klew-findings/tests/snapshots.rs
+assertion_line: 73
 expression: "render(\"messy_study\")"
 ---
-24 findings
+14 findings
 
 [Problem/High] RISK003 macros/mstd_setup.sas and macros/mstd_util.sas depend on each other in a loop @ 9:1
   macros/mstd_setup.sas needs macros/mstd_util.sas needs macros/mstd_setup.sas. Whichever runs first sees the other half-defined, so this works today only by accident of call order.
@@ -12,90 +13,106 @@ expression: "render(\"messy_study\")"
   When a spec changes, all 2 copies have to be edited. The one that gets missed is the most common source of two outputs that disagree.
   do: Pull the block into one macro and call it from each place. If the copies already differ slightly, the differences are the parameters.
 
-[Problem/Medium] HARD001 5 hardcoded paths in macros/mstd_setup.sas @ 14:17
+[Problem/Medium] HARD001 10 hardcoded paths @ 14:17
   On another machine, on the validation server, or after a folder move, these fail — or worse, silently point at the wrong data.
   do: Set the root once in a %let at the top of the study (or in the autoexec) and build this path from it, so moving the study means changing one line.
-
-[Problem/Medium] HARD001 This path only exists on one machine: …\studies\abc001\output\l_ae_listing.rtf @ 17:14
-  On another machine, on the validation server, or after a folder move, these fail — or worse, silently point at the wrong data.
-  do: Set the root once in a %let at the top of the study (or in the autoexec) and build this path from it, so moving the study means changing one line.
-
-[Problem/Medium] HARD001 This path only exists on one machine: …erver\global\macros\archive_outputs.sas @ 25:10
-  On another machine, on the validation server, or after a folder move, these fail — or worse, silently point at the wrong data.
-  do: Set the root once in a %let at the top of the study (or in the autoexec) and build this path from it, so moving the study means changing one line.
-
-[Problem/Medium] HARD001 3 hardcoded paths in programs/18_import_external.sas @ 7:17
-  On another machine, on the validation server, or after a folder move, these fail — or worse, silently point at the wrong data.
-  do: Set the root once in a %let at the top of the study (or in the autoexec) and build this path from it, so moving the study means changing one line.
+  - \\fileserver\studies\abc001\raw @ macros/mstd_setup.sas:14
+  - /data/study/abc001/sdtm @ macros/mstd_setup.sas:15
+  - /data/study/abc001/adam @ macros/mstd_setup.sas:16
+  - /data/study/abc001/qc @ macros/mstd_setup.sas:17
+  - /data/study/abc001/archive @ macros/mstd_setup.sas:18
+  - C:\studies\abc001\output\l_ae_listing.rtf @ programs/13_listing_ae.sas:17
+  - \\fileserver\global\macros\archive_outputs.sas @ programs/15_run_all.sas:25
+  - \\fileserver\studies\abc001\raw\site_enrollment.xlsx @ programs/18_import_external.sas:7
+  - /data/study/abc001/sdtm @ programs/18_import_external.sas:8
+  - \\fileserver\studies\abc001\raw\deviations.csv @ programs/18_import_external.sas:19
 
 [Problem/Medium] TRACE002 This study runs code from outside it: "\\fileserver\global\macros\archive_outputs.sas" @ 25:1
   Line 25 of programs/15_run_all.sas pulls in `"\\fileserver\global\macros\archive_outputs.sas"`, which lives outside the folder being audited. Whoever owns that file can change it without touching this study, and a rerun a year from now may not do what it does today.
   do: Either copy the file into the study and include it from there, or record which version it was in the program header. If it is a shared standard macro library, that is normal — say so in the header so the next reader does not have to work it out.
 
-[Problem/Low] DEAD001 Nothing here calls %LEGACY_FLAGS @ 10:1
+[Problem/Low] DEAD001 2 macros nothing calls @ 10:1
   Defined here and called by no program in this folder. Either left over, or called from outside it — a job elsewhere, or indirectly through %&name.
   do: Search the wider study area for each name before deleting it. If nothing turns up, delete it — an unused macro that still compiles is one more thing a reviewer has to read and rule out.
-
-[Problem/Low] DEAD001 Nothing here calls %DTC2NUM @ 19:1
-  Defined here and called by no program in this folder. Either left over, or called from outside it — a job elsewhere, or indirectly through %&name.
-  do: Search the wider study area for each name before deleting it. If nothing turns up, delete it — an unused macro that still compiles is one more thing a reviewer has to read and rule out.
+  = macros/m_unused_legacy.sas (1 of 1) is entirely unused — check, then retire the file.
+  - %LEGACY_FLAGS @ macros/m_unused_legacy.sas:10
+  - %DTC2NUM @ macros/mstd_util.sas:19
 
 [Problem/Low] DEAD004 4 programs nothing runs @ 1:1
   Not reached from programs/15_run_all.sas, directly or through anything it includes. Fine for a one-off; not fine if it was meant to be in the production run, because then a deliverable is quietly missing.
   do: Decide which it is. If it belongs in the run, add it to the driver in the right place. If it does not, move it out of the programs folder so the next person does not have to work this out again.
+  - macros/m_unused_legacy.sas @ macros/m_unused_legacy.sas:1
+  - programs/16_adhoc_20240115.sas @ programs/16_adhoc_20240115.sas:1
+  - programs/17_driver_call_execute.sas @ programs/17_driver_call_execute.sas:1
+  - programs/18_import_external.sas @ programs/18_import_external.sas:1
 
 [Problem/Low] DOC001 9 programs with no header comment @ 1:1
   There is no comment in the first 20 lines. Anyone opening this file — including you in a year — has to read the whole thing to work out what it produces and what it needs to run.
   do: Four lines at the top is enough: what it produces, what it reads, which spec or SAP section it implements, and anything surprising about how it does it.
+  - macros/m_check_dup.sas @ macros/m_check_dup.sas:1
+  - programs/02_sdtm_ae.sas @ programs/02_sdtm_ae.sas:1
+  - programs/03_sdtm_vs.sas @ programs/03_sdtm_vs.sas:1
+  - programs/04_sdtm_lb.sas @ programs/04_sdtm_lb.sas:1
+  - programs/10_tlf_demographics.sas @ programs/10_tlf_demographics.sas:1
+  - programs/11_tlf_ae_summary.sas @ programs/11_tlf_ae_summary.sas:1
+  - programs/12_tlf_vs_shift.sas @ programs/12_tlf_vs_shift.sas:1
+  - programs/13_listing_ae.sas @ programs/13_listing_ae.sas:1
+  - programs/16_adhoc_20240115.sas @ programs/16_adhoc_20240115.sas:1
 
 [Problem/Low] DOC002 %CHECK_DUP has no comment explaining it @ 1:1
   15 lines with nothing saying what it does or what to pass it. Every caller has to read the body to find out.
   do: One line for what it does, and one line per parameter saying what a valid value looks like.
 
-[Problem/Low] EFF001 SDTM.AE is sorted twice by the same variables @ 33:1
+[Problem/Low] EFF001 2 redundant sorts @ 33:1
   Sorted by `usubjid aestdtc` at line 33, then by the same variables again at line 37, and nothing changes the dataset in between. The second sort does no work. On a large dataset that is real run time for nothing.
   do: Delete the sort at line 37.
+  - SDTM.AE @ programs/02_sdtm_ae.sas:33
+  - WORK.AE_LISTING @ programs/13_listing_ae.sas:9
 
-[Problem/Low] EFF001 WORK.AE_LISTING is sorted twice by the same variables @ 9:1
-  Sorted by `trt01p usubjid aestdtc` at line 9, then by the same variables again at line 13, and nothing changes the dataset in between. The second sort does no work. On a large dataset that is real run time for nothing.
-  do: Delete the sort at line 13.
-
-[Problem/Low] EFF002 SDTM.AE is read 3 times in one program @ 33:16
+[Problem/Low] EFF002 2 datasets read repeatedly @ 33:16
   programs/02_sdtm_ae.sas opens SDTM.AE 3 separate times. Sometimes that is the clearest way to write it and the dataset is small. On a big one it is 3 full passes where one might do.
   do: Only worth changing if this dataset is large. If it is, see whether a single pass with by-group processing, or one summary step feeding the rest, would replace the repeats. Clear code beats a marginal saving.
-
-[Problem/Low] EFF002 WORK.AE_LISTING is read 3 times in one program @ 9:16
-  programs/13_listing_ae.sas opens WORK.AE_LISTING 3 separate times. Sometimes that is the clearest way to write it and the dataset is small. On a big one it is 3 full passes where one might do.
-  do: Only worth changing if this dataset is large. If it is, see whether a single pass with by-group processing, or one summary step feeding the rest, would replace the repeats. Clear code beats a marginal saving.
+  - SDTM.AE @ programs/02_sdtm_ae.sas:33
+  - WORK.AE_LISTING @ programs/13_listing_ae.sas:9
 
 [Problem/Info] DEAD002 4 datasets created but nothing uses @ 7:9
   Created here and read by nothing else. Normally a final deliverable, a QC or debug dataset, or something the next study area picks up — all fine.
   do: Only worth acting on if it is none of those. A leftover work dataset from an earlier version costs run time and invites someone to read it by mistake.
+  - WORK.DUPCHECK @ macros/m_check_dup.sas:7
+  - QC.ADSL_DIFF @ programs/14_qc_adsl.sas:35
+  - WORK.ENROLLMENT @ programs/18_import_external.sas:10
+  - WORK.DEV_FLAGGED @ programs/18_import_external.sas:27
 
-[Problem/Info] EFF003 ADAM.ADAE is read in full, then thrown away @ 12:4
+[Problem/Info] EFF003 4 datasets read in full then discarded @ 12:4
   Line 12 reads every row of ADAM.ADAE and the next line drops most of them with a subsetting if. SAS still had to read them all first.
   do: Move the condition onto the set statement as `where=(...)` so the rows never get read. Only worth it on a large dataset — and note that where and a subsetting if are not always interchangeable if the condition uses a variable created in the step.
+  - ADAM.ADAE @ programs/11_tlf_ae_summary.sas:12
+  - ADAM.ADAE @ programs/13_listing_ae.sas:5
+  - ADAM.ADSL @ programs/16_adhoc_20240115.sas:1
+  - ADAM.ADAE @ programs/16_adhoc_20240115.sas:5
 
-[Problem/Info] EFF003 ADAM.ADAE is read in full, then thrown away @ 5:4
-  Line 5 reads every row of ADAM.ADAE and the next line drops most of them with a subsetting if. SAS still had to read them all first.
-  do: Move the condition onto the set statement as `where=(...)` so the rows never get read. Only worth it on a large dataset — and note that where and a subsetting if are not always interchangeable if the condition uses a variable created in the step.
-
-[Problem/Info] EFF003 2 datasets read in full then discarded in programs/16_adhoc_20240115.sas @ 1:24
-  Line 1 reads every row of ADAM.ADSL and the next line drops most of them with a subsetting if. SAS still had to read them all first.
-  do: Move the condition onto the set statement as `where=(...)` so the rows never get read. Only worth it on a large dataset — and note that where and a subsetting if are not always interchangeable if the condition uses a variable created in the step.
-
-[Limitation/Info] TRACE001 2 dataset names that could not be followed in macros/m_unused_legacy.sas @ 12:9
+[Limitation/Info] TRACE001 6 dataset names that could not be followed @ 12:9
   It needs macro resolution that is deliberately out of scope, such as && or a %do loop index. Lineage stops here: the flow is real, it just cannot be traced from the source.
   do: Nothing to fix. If someone needs the lineage here proven, the answer is a log from a real run — static analysis cannot supply it.
-
-[Limitation/Info] TRACE001 2 dataset names that could not be followed in programs/09_adam_adtte.sas @ 15:8
-  The name comes from a `call symput`, so its value is in the data, not in the code. Lineage stops here: the flow is real, it just cannot be traced from the source.
-  do: Nothing to fix. If someone needs the lineage here proven, the answer is a log from a real run — static analysis cannot supply it.
-
-[Limitation/Info] TRACE001 2 dataset names that could not be followed in programs/17_driver_call_execute.sas @ 20:9
-  It needs macro resolution that is deliberately out of scope, such as && or a %do loop index. Lineage stops here: the flow is real, it just cannot be traced from the source.
-  do: Nothing to fix. If someone needs the lineage here proven, the answer is a log from a real run — static analysis cannot supply it.
+  - &outds @ macros/m_unused_legacy.sas:12
+  - &inds @ macros/m_unused_legacy.sas:13
+  - &evtsrc @ programs/09_adam_adtte.sas:15
+  - &ttelib..&ttends @ programs/09_adam_adtte.sas:26
+  - &tgt @ programs/17_driver_call_execute.sas:20
+  - &src @ programs/17_driver_call_execute.sas:21
 
 [Limitation/Info] TRACE004 12 starting inputs to this study @ 11:16
   Read by this study and created somewhere else — raw data, a transfer, another study area, or a library set up before this code runs.
   do: Nothing to fix if that is expected. If you thought this study built this dataset, then the program that builds it is missing from the folder you scanned.
+  - RAW.DEMOG @ programs/01_sdtm_dm.sas:11
+  - RAW.ENROLL @ programs/01_sdtm_dm.sas:15
+  - RAW.AELOG @ programs/02_sdtm_ae.sas:5
+  - DICT.MEDDRA_MAP @ programs/02_sdtm_ae.sas:18
+  - RAW.VITALS @ programs/03_sdtm_vs.sas:4
+  - RAW.LABS @ programs/04_sdtm_lb.sas:9
+  - REF.LB_RANGES @ programs/04_sdtm_lb.sas:10
+  - REF.LB_UNITS @ programs/04_sdtm_lb.sas:13
+  - CONTROL.ANALYSIS_CONFIG @ programs/09_adam_adtte.sas:7
+  - CONTROL.DOMAIN_MAP @ programs/17_driver_call_execute.sas:12
+  - XL.SITE ENROLLMENT @ programs/18_import_external.sas:11
+  - SDTM2.DM @ programs/18_import_external.sas:29

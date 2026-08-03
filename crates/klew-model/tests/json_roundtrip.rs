@@ -384,6 +384,7 @@ fn finding() -> Finding {
             at: span(),
             label: "&dsn".to_string(),
         }],
+        summary: Some("one conclusion across the occurrences".to_string()),
         entities: vec![EntityId(1)],
         evidence: Evidence::UnresolvableReference {
             raw_text: "&dsn".to_string(),
