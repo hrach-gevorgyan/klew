@@ -21,13 +21,24 @@ Outstanding work, to be scheduled before the Phase 8 release gate:
 1. Execute every fixture in a real SAS session; fix what does not compile,
    leaving `broken_study/` deliberately broken and recording per file whether
    it is meant to run at all.
+   *Harness written (`fixtures/harness/`), never run. The per-file intent is
+   recorded in `fixtures/harness/MANIFEST.md`, by reading — not confirmed.*
 2. Build a small synthetic input database — a few dozen subjects across
    `RAW.DEMOG`, `RAW.AELOG`, `RAW.VITALS`, `RAW.LABS` and the control tables —
    so `simple_study/` and `clean_study/` execute start to finish.
+   *Done for `RAW.DEMOG` and `RAW.AELOG`, which is all those two projects
+   read (`fixtures/harness/make_inputs.sas`). `messy_study` and
+   `abc001_study` need more — the list is in the manifest.*
 3. Reconcile the real lineage against `parser/expected.toml`,
    `resolution/expected.toml` and the Phase 4 golden graphs. Any disagreement
    is a bug in one of them; finding out which is the point of the exercise.
 4. Same discipline for the R fixtures in Phase 9.
+
+Writing the harness has already paid for itself once without a SAS session
+involved: auditing `fixtures/harness/` with Klew found a parser defect that
+loses every macro defined after a semicolon-less macro call. Running new SAS
+through Klew is itself a test, and one the fixture corpus was too tidy to
+apply — it has no such call.
 
 `fixtures/README.md` carries this note for anyone reading the corpus directly.
 
