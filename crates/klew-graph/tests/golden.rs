@@ -14,7 +14,7 @@ use std::{
 use klew_graph::{build, ProgramInput, ProjectGraph};
 use klew_lexer::lex;
 use klew_model::{FileId, Resolution};
-use klew_sas::{parse_file, ParsedFile};
+use klew_sas::{parse_project, ParsedFile, SourceFile};
 use serde::Deserialize;
 
 #[derive(Debug, Deserialize)]
@@ -109,22 +109,29 @@ fn build_project(name: &str) -> Project {
     let root = project_root(name);
     let files = collect(&root);
 
-    let parsed: Vec<(String, ParsedFile)> = files
+    let lexed: Vec<_> = files
         .iter()
         .enumerate()
-        .map(|(i, (path, bytes))| {
-            let file = FileId(i as u32);
-            let lexed = lex(file, bytes);
-            (path.clone(), parse_file(file, &lexed))
-        })
+        .map(|(i, (_, bytes))| lex(FileId(i as u32), bytes))
         .collect();
-
-    let inputs: Vec<ProgramInput> = parsed
+    let sources: Vec<SourceFile> = files
         .iter()
+        .zip(&lexed)
         .enumerate()
-        .map(|(i, (path, file))| ProgramInput {
+        .map(|(i, ((path, _), lexed))| SourceFile {
             file: FileId(i as u32),
             path,
+            lexed,
+        })
+        .collect();
+    let parsed: Vec<ParsedFile> = parse_project(&sources);
+
+    let inputs: Vec<ProgramInput> = sources
+        .iter()
+        .zip(&parsed)
+        .map(|(source, file)| ProgramInput {
+            file: source.file,
+            path: source.path,
             parsed: file,
         })
         .collect();
@@ -301,7 +308,11 @@ fn simple_study_matches_its_golden_graph() {
 }
 
 #[test]
-#[ignore = "blocked on two open decisions recorded in the expected graph: how an \n           unresolvable reference should be keyed as an entity, and whether \n           %include should build a program's effective scope before extraction"]
 fn clean_study_matches_its_golden_graph() {
     check_project("clean_study");
+}
+
+#[test]
+fn broken_study_survives_and_matches_its_golden_graph() {
+    check_project("broken_study");
 }

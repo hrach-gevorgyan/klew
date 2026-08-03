@@ -71,8 +71,90 @@
     { "kind": "Dataset", "name": "WORK.AE_TABLE" }
   ],
 
+  "edges": [
+    { "from": "CONFIG/STUDY_SETUP.SAS", "kind": "UsesMacroVar", "to": "STUDYID", "resolution": "Literal" },
+    { "from": "CONFIG/STUDY_SETUP.SAS", "kind": "UsesMacroVar", "to": "CUTOFF", "resolution": "Literal" },
+    { "from": "CONFIG/STUDY_SETUP.SAS", "kind": "UsesMacroVar", "to": "STUDY_ROOT", "resolution": "Unresolvable" },
+    { "from": "CONFIG/STUDY_SETUP.SAS", "kind": "AssignsLibref", "to": "RAW", "resolution": "PartiallyResolved" },
+    { "from": "CONFIG/STUDY_SETUP.SAS", "kind": "AssignsLibref", "to": "SDTM", "resolution": "PartiallyResolved" },
+    { "from": "CONFIG/STUDY_SETUP.SAS", "kind": "AssignsLibref", "to": "ADAM", "resolution": "PartiallyResolved" },
+    { "from": "CONFIG/STUDY_SETUP.SAS", "kind": "AssignsLibref", "to": "TFL", "resolution": "PartiallyResolved" },
+
+    { "from": "MACROS/MAC_POPULATION_FLAGS.SAS", "kind": "Defines", "to": "POPULATION_FLAGS", "resolution": "Literal" },
+    { "from": "MACROS/MAC_STANDARD_OUTPUT.SAS", "kind": "Defines", "to": "STANDARD_OUTPUT", "resolution": "Literal" },
+
+    { "from": "PROGRAMS/01_SDTM_DM.SAS", "kind": "Includes", "to": "CONFIG/STUDY_SETUP.SAS", "resolution": "Literal" },
+    { "from": "PROGRAMS/01_SDTM_DM.SAS", "kind": "Writes", "to": "SDTM.DM", "resolution": "Literal" },
+    { "from": "PROGRAMS/01_SDTM_DM.SAS", "kind": "Reads", "to": "RAW.DEMOG", "resolution": "Literal" },
+    { "from": "PROGRAMS/01_SDTM_DM.SAS", "kind": "Reads", "to": "SDTM.DM", "resolution": "Literal" },
+
+    { "from": "PROGRAMS/02_SDTM_AE.SAS", "kind": "Includes", "to": "CONFIG/STUDY_SETUP.SAS", "resolution": "Literal" },
+    { "from": "PROGRAMS/02_SDTM_AE.SAS", "kind": "Writes", "to": "SDTM.AE", "resolution": "Literal" },
+    { "from": "PROGRAMS/02_SDTM_AE.SAS", "kind": "Reads", "to": "RAW.AELOG", "resolution": "Literal" },
+    { "from": "PROGRAMS/02_SDTM_AE.SAS", "kind": "Reads", "to": "SDTM.AE", "resolution": "Literal" },
+
+    { "from": "PROGRAMS/03_ADAM_ADSL.SAS", "kind": "Includes", "to": "CONFIG/STUDY_SETUP.SAS", "resolution": "Literal" },
+    { "from": "PROGRAMS/03_ADAM_ADSL.SAS", "kind": "Includes", "to": "MACROS/MAC_POPULATION_FLAGS.SAS", "resolution": "Literal" },
+    { "from": "PROGRAMS/03_ADAM_ADSL.SAS", "kind": "Writes", "to": "WORK.ADSL_PRE", "resolution": "Literal" },
+    { "from": "PROGRAMS/03_ADAM_ADSL.SAS", "kind": "Reads", "to": "SDTM.DM", "resolution": "Literal" },
+    { "from": "PROGRAMS/03_ADAM_ADSL.SAS", "kind": "Calls", "to": "POPULATION_FLAGS", "resolution": "Literal" },
+    { "from": "PROGRAMS/03_ADAM_ADSL.SAS", "kind": "UsesMacroVar", "to": "INDS", "resolution": "ResolvedMacroVar" },
+    { "from": "PROGRAMS/03_ADAM_ADSL.SAS", "kind": "UsesMacroVar", "to": "OUTDS", "resolution": "ResolvedMacroVar" },
+    { "from": "PROGRAMS/03_ADAM_ADSL.SAS", "kind": "UsesMacroVar", "to": "TRTVAR", "resolution": "ResolvedMacroVar" },
+    { "from": "PROGRAMS/03_ADAM_ADSL.SAS", "kind": "Writes", "to": "ADAM.ADSL", "resolution": "ResolvedMacroVar" },
+    { "from": "PROGRAMS/03_ADAM_ADSL.SAS", "kind": "Reads", "to": "WORK.ADSL_PRE", "resolution": "ResolvedMacroVar" },
+    { "from": "PROGRAMS/03_ADAM_ADSL.SAS", "kind": "Reads", "to": "ADAM.ADSL", "resolution": "Literal" },
+
+    { "from": "PROGRAMS/04_ADAM_ADAE.SAS", "kind": "Includes", "to": "CONFIG/STUDY_SETUP.SAS", "resolution": "Literal" },
+    { "from": "PROGRAMS/04_ADAM_ADAE.SAS", "kind": "Writes", "to": "ADAM.ADAE", "resolution": "Literal" },
+    { "from": "PROGRAMS/04_ADAM_ADAE.SAS", "kind": "Reads", "to": "SDTM.AE", "resolution": "Literal" },
+    { "from": "PROGRAMS/04_ADAM_ADAE.SAS", "kind": "Reads", "to": "ADAM.ADSL", "resolution": "Literal" },
+    { "from": "PROGRAMS/04_ADAM_ADAE.SAS", "kind": "Reads", "to": "ADAM.ADAE", "resolution": "Literal" },
+
+    { "from": "PROGRAMS/05_TFL_AE_SUMMARY.SAS", "kind": "Includes", "to": "CONFIG/STUDY_SETUP.SAS", "resolution": "Literal" },
+    { "from": "PROGRAMS/05_TFL_AE_SUMMARY.SAS", "kind": "Includes", "to": "MACROS/MAC_STANDARD_OUTPUT.SAS", "resolution": "Literal" },
+    { "from": "PROGRAMS/05_TFL_AE_SUMMARY.SAS", "kind": "Reads", "to": "ADAM.ADSL", "resolution": "Literal" },
+    { "from": "PROGRAMS/05_TFL_AE_SUMMARY.SAS", "kind": "Writes", "to": "WORK.TEAE", "resolution": "Literal" },
+    { "from": "PROGRAMS/05_TFL_AE_SUMMARY.SAS", "kind": "Reads", "to": "ADAM.ADAE", "resolution": "Literal" },
+    { "from": "PROGRAMS/05_TFL_AE_SUMMARY.SAS", "kind": "Reads", "to": "WORK.TEAE", "resolution": "Literal" },
+    { "from": "PROGRAMS/05_TFL_AE_SUMMARY.SAS", "kind": "Writes", "to": "WORK.AE_COUNTS", "resolution": "Literal" },
+    { "from": "PROGRAMS/05_TFL_AE_SUMMARY.SAS", "kind": "Writes", "to": "WORK.AE_SUBJECTS", "resolution": "Literal" },
+    { "from": "PROGRAMS/05_TFL_AE_SUMMARY.SAS", "kind": "Writes", "to": "WORK.AE_TABLE", "resolution": "Literal" },
+    { "from": "PROGRAMS/05_TFL_AE_SUMMARY.SAS", "kind": "Reads", "to": "WORK.AE_COUNTS", "resolution": "Literal" },
+    { "from": "PROGRAMS/05_TFL_AE_SUMMARY.SAS", "kind": "Reads", "to": "WORK.AE_SUBJECTS", "resolution": "Literal" },
+    { "from": "PROGRAMS/05_TFL_AE_SUMMARY.SAS", "kind": "UsesMacroVar", "to": "N_SAFETY", "resolution": "Unresolvable" },
+    { "from": "PROGRAMS/05_TFL_AE_SUMMARY.SAS", "kind": "Defines", "to": "AE_BODY", "resolution": "Literal" },
+    { "from": "PROGRAMS/05_TFL_AE_SUMMARY.SAS", "kind": "Reads", "to": "WORK.AE_TABLE", "resolution": "Literal" },
+    { "from": "PROGRAMS/05_TFL_AE_SUMMARY.SAS", "kind": "Calls", "to": "STANDARD_OUTPUT", "resolution": "Literal" },
+    { "from": "PROGRAMS/05_TFL_AE_SUMMARY.SAS", "kind": "UsesMacroVar", "to": "REPORT", "resolution": "ResolvedMacroVar" },
+    { "from": "PROGRAMS/05_TFL_AE_SUMMARY.SAS", "kind": "UsesMacroVar", "to": "FILE", "resolution": "ResolvedMacroVar" }
+  ],
+
   "properties": {
     "acyclic": true,
-    "cycles": []
+    "cycles": [],
+    "lineage_backward_from": {
+      "_comment": [
+        "The chain that was broken before include-aware scope landed. ADAM.ADSL",
+        "is written by %population_flags, whose body lives in",
+        "macros/mac_population_flags.sas — so this trace only reaches RAW.DEMOG",
+        "if the macro was bound to program 03's call arguments across a file",
+        "boundary. If that regresses, the walk stops at ADAM.ADSL and a reviewer",
+        "asking where ADSL came from gets no answer."
+      ],
+      "dataset": "ADAM.ADAE",
+      "expect": [
+        "PROGRAMS/04_ADAM_ADAE.SAS",
+        "SDTM.AE",
+        "PROGRAMS/02_SDTM_AE.SAS",
+        "RAW.AELOG",
+        "ADAM.ADSL",
+        "PROGRAMS/03_ADAM_ADSL.SAS",
+        "WORK.ADSL_PRE",
+        "SDTM.DM",
+        "PROGRAMS/01_SDTM_DM.SAS",
+        "RAW.DEMOG"
+      ]
+    }
   }
 }

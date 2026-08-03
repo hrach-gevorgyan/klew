@@ -1,0 +1,88 @@
+{
+  "_comment": [
+    "STATUS: not executed in SAS. Derived by reading the source (see fixtures/README.md).",
+    "",
+    "Hand-authored expected graph for broken_study, the survival test. Every one",
+    "of these files is deliberately malformed, and the question this fixture",
+    "asks is not 'is the lineage right' but 'does Klew produce a partial result",
+    "with diagnostics rather than nothing'.",
+    "",
+    "Entities are checked; the full edge list is not, because for a file whose",
+    "structure is broken the edge set is a statement about error recovery",
+    "rather than about the code, and pinning it would freeze recovery details",
+    "that should be free to improve.",
+    "",
+    "Notable, and deliberate:",
+    "",
+    "  - missing_mend.sas contributes only its two macro definitions. The",
+    "    %derive_flags call sits inside the macro's own unterminated body, so",
+    "    the only call is unreachable and the body is never walked. %second_macro",
+    "    is nested inside it and called by nobody, so it IS walked unbound and",
+    "    yields one unresolvable read.",
+    "  - not_really_sas.sas and empty_program.sas contribute a Program node and",
+    "    nothing else. That is the correct answer, not a failure.",
+    "  - unterminated_string.sas and unterminated_comment.sas each lose the",
+    "    steps after the break, exactly as SAS would. The steps before survive.",
+    "  - truncated.sas ends mid-name, so ADAM.ADS is what is actually written",
+    "    in the file. Guessing ADAM.ADSL would be inventing source."
+  ],
+
+  "entities": [
+    { "kind": "Program", "name": "PROGRAMS/DUPLICATE_MACRO_DEF.SAS" },
+    { "kind": "Program", "name": "PROGRAMS/EMPTY_PROGRAM.SAS" },
+    { "kind": "Program", "name": "PROGRAMS/INFINITE_RECURSION.SAS" },
+    { "kind": "Program", "name": "PROGRAMS/LATIN1_PROGRAM.SAS" },
+    { "kind": "Program", "name": "PROGRAMS/MISSING_INCLUDE.SAS" },
+    { "kind": "Program", "name": "PROGRAMS/MISSING_MEND.SAS" },
+    { "kind": "Program", "name": "PROGRAMS/NOT_REALLY_SAS.SAS" },
+    { "kind": "Program", "name": "PROGRAMS/TRUNCATED.SAS" },
+    { "kind": "Program", "name": "PROGRAMS/UNRESOLVABLE.SAS" },
+    { "kind": "Program", "name": "PROGRAMS/UNTERMINATED_COMMENT.SAS" },
+    { "kind": "Program", "name": "PROGRAMS/UNTERMINATED_STRING.SAS" },
+
+    { "kind": "Macro", "name": "FLAG" },
+    { "kind": "Macro", "name": "PING" },
+    { "kind": "Macro", "name": "PONG" },
+    { "kind": "Macro", "name": "SELF" },
+    { "kind": "Macro", "name": "DERIVE_FLAGS" },
+    { "kind": "Macro", "name": "SECOND_MACRO" },
+    { "kind": "Macro", "name": "MISSING_MACRO" },
+    { "kind": "Macro", "name": "PICK" },
+
+    { "kind": "MacroVariable", "name": "N" },
+    { "kind": "MacroVariable", "name": "STAMP" },
+    { "kind": "MacroVariable", "name": "TARGET" },
+    { "kind": "MacroVariable", "name": "SRCLIB" },
+    { "kind": "MacroVariable", "name": "MODE" },
+    { "kind": "MacroVariable", "name": "SOURCE" },
+    { "kind": "MacroVariable", "name": "DS" },
+
+    { "kind": "ExternalFile", "name": "MACROS/DOES_NOT_EXIST.SAS" },
+    { "kind": "ExternalFile", "name": "/DATA/SHARED/GLOBAL_MACROS/SETUP.SAS" },
+
+    { "kind": "Dataset", "name": "SDTM.DM" },
+    { "kind": "Dataset", "name": "SDTM.AE" },
+    { "kind": "Dataset", "name": "SDTM.VS" },
+    { "kind": "Dataset", "name": "CONTROL.RUNLIST" },
+    { "kind": "Dataset", "name": "ADAM.ADS" },
+    { "kind": "Dataset", "name": "WORK.DM_FLAGGED" },
+    { "kind": "Dataset", "name": "WORK.PING_1" },
+    { "kind": "Dataset", "name": "WORK.PONG_1" },
+    { "kind": "Dataset", "name": "WORK.LEGACY_ENCODED" },
+    { "kind": "Dataset", "name": "WORK.USES_MISSING_MACRO" },
+    { "kind": "Dataset", "name": "WORK.PARTIAL" },
+    { "kind": "Dataset", "name": "WORK.BEFORE_COMMENT" },
+    { "kind": "Dataset", "name": "WORK.FIRST" },
+
+    { "kind": "Dataset", "name": "&DS@PROGRAMS/MISSING_MEND.SAS:17" },
+    { "kind": "Dataset", "name": "&SRCLIB..&TARGET._&STAMP@PROGRAMS/UNRESOLVABLE.SAS:19" },
+    { "kind": "Dataset", "name": "WORK.OUT_" },
+    { "kind": "Dataset", "name": "&SOURCE@PROGRAMS/UNRESOLVABLE.SAS:20" },
+    { "kind": "Dataset", "name": "&&DS&I@PROGRAMS/UNRESOLVABLE.SAS:27" }
+  ],
+
+  "properties": {
+    "acyclic": true,
+    "cycles": []
+  }
+}

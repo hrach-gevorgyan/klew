@@ -4,18 +4,25 @@
 use klew_graph::{build, include_matches, normalize_path, ProgramInput, ProjectGraph};
 use klew_lexer::lex;
 use klew_model::{EntityKind, FileId, Resolution};
-use klew_sas::{parse_file, ParsedFile};
+use klew_sas::{parse_project, ParsedFile, SourceFile};
 
 fn graph_of(files: &[(&str, &str)]) -> ProjectGraph {
-    let parsed: Vec<ParsedFile> = files
+    let lexed: Vec<_> = files
         .iter()
         .enumerate()
-        .map(|(i, (_, source))| {
-            let file = FileId(i as u32);
-            let lexed = lex(file, source.as_bytes());
-            parse_file(file, &lexed)
+        .map(|(i, (_, source))| lex(FileId(i as u32), source.as_bytes()))
+        .collect();
+    let sources: Vec<SourceFile> = files
+        .iter()
+        .zip(&lexed)
+        .enumerate()
+        .map(|(i, ((path, _), lexed))| SourceFile {
+            file: FileId(i as u32),
+            path,
+            lexed,
         })
         .collect();
+    let parsed: Vec<ParsedFile> = parse_project(&sources);
 
     let inputs: Vec<ProgramInput> = files
         .iter()

@@ -5,10 +5,9 @@ use klew_model::{
 };
 use klew_sas::{Fact, ParsedFile};
 
-use crate::{
-    entities::{include_matches, normalize_path, EntityRegistry},
-    ProjectGraph,
-};
+use klew_sas::{include_matches, normalize_path};
+
+use crate::{entities::EntityRegistry, ProjectGraph};
 
 /// One program and where it came from. The path is relative to the project
 /// root, which is what makes include resolution and reporting possible.

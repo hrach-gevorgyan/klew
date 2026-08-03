@@ -89,30 +89,3 @@ impl EntityRegistry {
         self.entities
     }
 }
-
-/// Normalizes a program path into an entity name: forward slashes, uppercase,
-/// no leading `./`. Case-insensitive because Windows and Linux disagree and a
-/// study is analysed on both.
-pub fn normalize_path(path: &str) -> String {
-    path.replace('\\', "/")
-        .trim_start_matches("./")
-        .to_ascii_uppercase()
-}
-
-/// Whether an `%include` target refers to a known program. Includes are
-/// written relative to wherever SAS happened to be run from, so matching is by
-/// path suffix rather than by exact equality.
-pub fn include_matches(program_path: &str, include_target: &str) -> bool {
-    let program = normalize_path(program_path);
-    let target = normalize_path(include_target);
-
-    if program == target {
-        return true;
-    }
-    match program.len().checked_sub(target.len()) {
-        Some(offset) if offset > 0 => {
-            program.ends_with(&target) && program.as_bytes().get(offset - 1) == Some(&b'/')
-        }
-        _ => false,
-    }
-}

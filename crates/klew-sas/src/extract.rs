@@ -5,7 +5,7 @@
 //! worse than a crash, because the resulting lineage graph looks authoritative
 //! and is wrong. Every construct this pass declines to interpret says so.
 
-use std::collections::HashMap;
+use std::collections::{HashMap, HashSet};
 
 use klew_lexer::{LexResult, Token, TokenKind};
 use klew_model::{
@@ -16,6 +16,7 @@ use klew_model::{
 use crate::{
     block::{Block, BlockKind},
     facts::{DatasetRef, Fact, ParsedFile},
+    project::{include_closures, SourceFile},
     structure::StructuralParse,
     symbols::{normalize_dataset, SymbolTable},
 };
@@ -52,39 +53,174 @@ const KNOWN_PROCS: &[&str] = &[
     "PRINTTO",
 ];
 
-/// Runs both passes and returns the frozen `ParsedFile` contract.
+/// Parses one file in isolation. Convenient for tests and for a single-file
+/// check; a real project should use [`parse_project`], because a program that
+/// includes a macro library cannot be understood without it.
 pub fn parse_file(file: FileId, lexed: &LexResult) -> ParsedFile {
-    let structure = crate::structure::parse_structure(file, lexed);
-    extract_facts(file, lexed, structure)
+    let source = SourceFile {
+        file,
+        path: "",
+        lexed,
+    };
+    parse_project(&[source])
+        .pop()
+        .unwrap_or_else(|| ParsedFile {
+            file,
+            blocks: Vec::new(),
+            facts: Vec::new(),
+            diagnostics: Vec::new(),
+        })
 }
 
-/// Pass 2 alone, over an existing structural parse.
-pub fn extract_facts(file: FileId, lexed: &LexResult, structure: StructuralParse) -> ParsedFile {
+/// Parses every file in a project, resolving `%include` so a program is
+/// analysed with the macros it actually has in scope.
+///
+/// Returns one `ParsedFile` per input, in the same order. Facts from an
+/// included macro body belong to the including program — it is what causes the
+/// write — while their spans stay in the file the code lives in.
+pub fn parse_project(files: &[SourceFile]) -> Vec<ParsedFile> {
+    let structures: HashMap<FileId, StructuralParse> = files
+        .iter()
+        .map(|source| {
+            (
+                source.file,
+                crate::structure::parse_structure(source.file, source.lexed),
+            )
+        })
+        .collect();
+
+    let closures = include_closures(files, &structures);
+
+    let contexts: HashMap<FileId, FileContext> = files
+        .iter()
+        .map(|source| {
+            (
+                source.file,
+                FileContext {
+                    source: &source.lexed.source,
+                    tokens: &source.lexed.tokens,
+                },
+            )
+        })
+        .collect();
+
+    // A macro called anywhere in the project is bound at those call sites. One
+    // called nowhere is walked once with its parameters unbound, because it may
+    // still be called from outside the project.
+    let called_anywhere: HashSet<String> = files
+        .iter()
+        .flat_map(|source| {
+            source
+                .lexed
+                .tokens
+                .iter()
+                .filter(|token| token.kind == TokenKind::MacroCall)
+                .map(|token| {
+                    token
+                        .text(&source.lexed.source)
+                        .trim_start_matches('%')
+                        .to_ascii_uppercase()
+                })
+        })
+        .collect();
+
+    files
+        .iter()
+        .map(|source| {
+            let structure =
+                structures
+                    .get(&source.file)
+                    .cloned()
+                    .unwrap_or_else(|| StructuralParse {
+                        blocks: Vec::new(),
+                        diagnostics: Vec::new(),
+                    });
+
+            // In scope: this file's macros, plus everything it includes.
+            let mut definitions = HashMap::new();
+            for included in closures.get(&source.file).into_iter().flatten() {
+                if let Some(other) = structures.get(included) {
+                    for block in &other.blocks {
+                        register_definitions(block, &mut definitions);
+                    }
+                }
+            }
+            for block in &structure.blocks {
+                register_definitions(block, &mut definitions);
+            }
+
+            extract_with_scope(
+                source.file,
+                structure,
+                &contexts,
+                definitions,
+                &called_anywhere,
+            )
+        })
+        .collect()
+}
+
+/// Records every macro definition in a block tree, at any depth.
+fn register_definitions(block: &Block, into: &mut HashMap<String, Block>) {
+    if let BlockKind::MacroDef { name, .. } = &block.kind {
+        into.insert(name.clone(), block.clone());
+    }
+    for child in &block.children {
+        register_definitions(child, into);
+    }
+}
+
+/// One file's text and tokens. The extractor swaps between these as it follows
+/// a macro call into the file that defines it.
+#[derive(Debug, Clone, Copy)]
+struct FileContext<'a> {
+    source: &'a str,
+    tokens: &'a [Token],
+}
+
+fn extract_with_scope(
+    file: FileId,
+    structure: StructuralParse,
+    contexts: &HashMap<FileId, FileContext>,
+    definitions: HashMap<String, Block>,
+    called_anywhere: &HashSet<String>,
+) -> ParsedFile {
+    let Some(own) = contexts.get(&file).copied() else {
+        return ParsedFile {
+            file,
+            blocks: structure.blocks,
+            facts: Vec::new(),
+            diagnostics: structure.diagnostics,
+        };
+    };
+
     let mut extractor = Extractor {
         file,
-        source: &lexed.source,
-        tokens: &lexed.tokens,
+        source: own.source,
+        tokens: own.tokens,
+        contexts,
         symbols: SymbolTable::new(),
         facts: Vec::new(),
         diagnostics: structure.diagnostics.clone(),
-        definitions: HashMap::new(),
+        definitions,
         expanding: Vec::new(),
         expansions: 0,
     };
 
-    for block in &structure.blocks {
-        extractor.register_definitions(block);
-    }
+    extractor.walk(0..own.tokens.len() as u32, &structure.blocks, None);
 
-    extractor.walk(0..lexed.tokens.len() as u32, &structure.blocks, None);
-
-    // A macro defined here but never called here still contributes lineage —
-    // it may be called from another program. Walk it once with its parameters
-    // unbound, which yields PartiallyResolved names rather than nothing.
+    // Macros defined in this file that nothing anywhere calls still contribute
+    // lineage — walked once unbound, which yields PartiallyResolved names
+    // rather than nothing at all.
     let uncalled: Vec<Block> = extractor
         .definitions
         .values()
-        .filter(|b| !extractor.was_called(b))
+        .filter(|block| match &block.kind {
+            BlockKind::MacroDef { name, .. } => {
+                block.span.file == file && !called_anywhere.contains(name)
+            }
+            _ => false,
+        })
         .cloned()
         .collect();
     for block in uncalled {
@@ -104,9 +240,13 @@ pub fn extract_facts(file: FileId, lexed: &LexResult, structure: StructuralParse
 const MAX_EXPANSIONS: usize = 500;
 
 struct Extractor<'a> {
+    /// The file whose tokens are currently being read. Changes while walking
+    /// a macro body that lives in an included file, so every span stays in
+    /// the file its code is actually in.
     file: FileId,
     source: &'a str,
     tokens: &'a [Token],
+    contexts: &'a HashMap<FileId, FileContext<'a>>,
     symbols: SymbolTable,
     facts: Vec<Fact>,
     diagnostics: Vec<ParseDiagnostic>,
@@ -118,30 +258,6 @@ struct Extractor<'a> {
 }
 
 impl<'a> Extractor<'a> {
-    /// Records every macro definition, at any depth, before extraction starts.
-    /// A macro may legally be called before its definition appears.
-    fn register_definitions(&mut self, block: &Block) {
-        if let BlockKind::MacroDef { name, .. } = &block.kind {
-            self.definitions.insert(name.clone(), block.clone());
-        }
-        for child in &block.children {
-            self.register_definitions(child);
-        }
-    }
-
-    /// Whether this macro is called anywhere in the file.
-    fn was_called(&self, block: &Block) -> bool {
-        let BlockKind::MacroDef { name, .. } = &block.kind else {
-            return false;
-        };
-        self.tokens.iter().any(|t| {
-            t.kind == TokenKind::MacroCall
-                && t.text(self.source)
-                    .trim_start_matches('%')
-                    .eq_ignore_ascii_case(name)
-        })
-    }
-
     fn visit(&mut self, block: &Block, parent: Option<&StepContext>) {
         match &block.kind {
             BlockKind::MacroDef { name, params } => {
@@ -251,6 +367,25 @@ impl<'a> Extractor<'a> {
             );
             return;
         }
+        // The definition may live in an included file. Read its tokens from
+        // that file while walking it, so every span points at the code as
+        // written rather than at wherever the call happened to be.
+        let definition_file = definition.span.file;
+        let previous = (self.file, self.source, self.tokens);
+        if definition_file != self.file {
+            let Some(context) = self.contexts.get(&definition_file).copied() else {
+                self.diagnose(
+                    definition.tokens.start as usize,
+                    DiagnosticKind::UnknownConstruct,
+                    format!("macro {name} is defined in a file that was not provided"),
+                );
+                return;
+            };
+            self.file = definition_file;
+            self.source = context.source;
+            self.tokens = context.tokens;
+        }
+
         self.expansions += 1;
         self.expanding.push(name.clone());
         self.symbols.enter_macro();
@@ -284,6 +419,7 @@ impl<'a> Extractor<'a> {
 
         self.symbols.leave_macro();
         self.expanding.pop();
+        (self.file, self.source, self.tokens) = previous;
     }
 
     /// `%name(a, b=1, c=x y)` — positional arguments in order, keyword
@@ -1172,10 +1308,18 @@ impl<'a> Extractor<'a> {
         (floor..from).rev().find(|i| !self.tokens[*i].is_trivia())
     }
 
+    /// Exclusive upper bound of the statement starting at `from`: the index of
+    /// its `;`, or the end of the range when the file stops first.
+    ///
+    /// Returning `to - 1` here dropped the last token of any statement that
+    /// never terminates, so a file cut off mid-name read `adam.` instead of
+    /// `adam.ads` — a silently truncated dataset name in exactly the files
+    /// least able to afford one.
     fn statement_end(&self, from: usize, to: usize) -> usize {
-        (from..to.min(self.tokens.len()))
+        let end = to.min(self.tokens.len());
+        (from..end)
             .find(|i| self.tokens[*i].kind == TokenKind::Semicolon)
-            .unwrap_or(to.saturating_sub(1))
+            .unwrap_or(end)
     }
 
     fn statement_text(&self, from: usize, to: usize) -> String {
