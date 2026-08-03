@@ -15,6 +15,12 @@ pub struct ReportInput<'a> {
     /// Unix seconds. Passed in rather than read from the clock so a run is
     /// reproducible and a test can pin it.
     pub generated_at: i64,
+    /// Identifies the exact code this report describes. Empty when not
+    /// computed; the report then says so rather than implying it is unknown.
+    pub code_identity: String,
+    pub hash_algorithm: String,
+    /// Present when this run was compared against a previous report.
+    pub comparison: Option<klew_model::Comparison>,
     pub files: Vec<FileEntry>,
     pub graph: &'a ProjectGraph,
     pub analysis: &'a ProjectAnalysis,
@@ -75,12 +81,22 @@ pub fn build(input: ReportInput) -> AuditResult {
             name: input.project_name,
             file_count: input.files.len() as u32,
             scanned_at: input.generated_at,
+            code_identity: input.code_identity,
+            hash_algorithm: input.hash_algorithm,
         },
         files: input.files,
         entities,
         edges: input.graph.edges().to_vec(),
         findings,
         metrics,
+        run_order: {
+            let order = input.graph.program_run_order();
+            klew_model::RunOrder {
+                waves: order.waves,
+                undetermined: order.undetermined,
+            }
+        },
+        comparison: input.comparison,
         diagnostics: input.graph.diagnostics().to_vec(),
         config: input.config,
     }

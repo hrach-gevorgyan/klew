@@ -8,7 +8,7 @@ use klew_lexer::{lex, LexResult};
 use klew_metrics::{analyse, modified_seconds};
 use klew_model::{AuditResult, FileEntry, FileId};
 use klew_report::{build as build_report, ReportInput};
-use klew_sas::{parse_project, ParsedFile, SourceFile};
+use klew_sas::{ParsedFile, SourceFile};
 
 use crate::{config::Config, discover::DiscoveredFile};
 
@@ -16,6 +16,10 @@ pub struct AuditOptions {
     pub include_snippets: bool,
     /// Unix seconds. Passed in so a run is reproducible and testable.
     pub now: i64,
+    /// Reviewed-and-accepted findings, from `klew-baseline.toml`.
+    pub baseline: crate::baseline::Baseline,
+    /// A previous report to measure change against.
+    pub previous: Option<klew_model::AuditResult>,
 }
 
 /// Runs every phase over the discovered files and returns the report.
@@ -46,7 +50,10 @@ pub fn run(
         })
         .collect();
 
-    let parsed: Vec<ParsedFile> = parse_project(&sources);
+    let extract_config = klew_sas::ExtractConfig {
+        output_macros: config.output_macros.clone(),
+    };
+    let parsed: Vec<ParsedFile> = klew_sas::parse_project_with(&sources, &extract_config);
 
     let graph_inputs: Vec<klew_graph::ProgramInput> = sources
         .iter()
@@ -119,16 +126,46 @@ pub fn run(
             .unwrap_or(0.05),
         now: options.now,
     };
-    let findings = klew_findings::evaluate(&context);
+    let mut findings = klew_findings::evaluate(&context);
 
+    // Identity, acceptance and comparison all key off the file table, so it is
+    // built before the findings are annotated rather than after.
     let file_entries: Vec<FileEntry> = files
         .iter()
         .enumerate()
         .map(|(index, file)| FileEntry {
             id: FileId(index as u32),
             path: file.path.clone(),
+            content_hash: crate::identity::content_hash(&file.bytes),
         })
         .collect();
+
+    let path_of = |id: FileId| {
+        file_entries
+            .iter()
+            .find(|entry| entry.id == id)
+            .map(|entry| entry.path.as_str())
+            .unwrap_or("")
+    };
+
+    for finding in &mut findings {
+        let path = finding
+            .locations
+            .first()
+            .map(|span| path_of(span.file))
+            .unwrap_or("");
+        finding.key = klew_model::Finding::key(finding.rule.as_str(), path, &finding.title);
+
+        if let Some(acceptance) = options.baseline.acceptance_of(&finding.key) {
+            finding.acceptance = Some(acceptance.clone());
+            finding.status = klew_model::FindingStatus::Accepted;
+        }
+    }
+
+    let comparison = options
+        .previous
+        .as_ref()
+        .map(|previous| crate::compare::apply(&mut findings, previous));
 
     let source_text: HashMap<FileId, String> = lexed
         .iter()
@@ -141,10 +178,18 @@ pub fn run(
         .map(|n| n.to_string_lossy().to_string())
         .unwrap_or_else(|| "project".to_string());
 
+    let identity: Vec<(String, String)> = file_entries
+        .iter()
+        .map(|entry| (entry.path.clone(), entry.content_hash.clone()))
+        .collect();
+
     build_report(ReportInput {
         project_root: root.to_string_lossy().replace('\\', "/"),
         project_name: name,
         generated_at: options.now,
+        code_identity: crate::identity::code_identity(&identity),
+        hash_algorithm: crate::identity::ALGORITHM.to_string(),
+        comparison,
         files: file_entries,
         graph: &graph,
         analysis: &analysis,

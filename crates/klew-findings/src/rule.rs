@@ -9,7 +9,9 @@
 //!   - **Detail text is a template over structured evidence.** The same input
 //!     always produces the same string; nothing is free prose.
 
-use klew_model::{Evidence, Finding, FindingCategory, FindingId, RuleId, Severity, SourceSpan};
+use klew_model::{
+    Evidence, Finding, FindingCategory, FindingId, FindingKind, RuleId, Severity, SourceSpan,
+};
 
 use crate::context::AnalysisContext;
 
@@ -22,6 +24,13 @@ pub trait Rule: Send + Sync {
     fn enabled_by_default(&self) -> bool {
         true
     }
+    /// Whether this rule reports a defect or a limit of the analysis. The two
+    /// are presented separately in the report, because a list that mixes
+    /// "delete this dead macro" with "I could not follow this name" reads as
+    /// noise and gets ignored wholesale.
+    fn kind(&self) -> FindingKind {
+        FindingKind::Problem
+    }
     fn evaluate(&self, context: &AnalysisContext) -> Vec<Draft>;
 }
 
@@ -32,6 +41,7 @@ pub trait Rule: Send + Sync {
 pub struct Draft {
     pub title: String,
     pub detail: String,
+    pub remedy: Option<String>,
     pub locations: Vec<SourceSpan>,
     pub entities: Vec<klew_model::EntityId>,
     pub evidence: Evidence,
@@ -43,6 +53,7 @@ pub struct Draft {
 pub struct DraftBuilder {
     title: String,
     detail: String,
+    remedy: Option<String>,
     locations: Vec<SourceSpan>,
     entities: Vec<klew_model::EntityId>,
     evidence: Evidence,
@@ -57,6 +68,7 @@ impl DraftBuilder {
         DraftBuilder {
             title: String::new(),
             detail: String::new(),
+            remedy: None,
             locations: vec![span],
             entities: Vec::new(),
             evidence,
@@ -72,6 +84,13 @@ impl DraftBuilder {
 
     pub fn detail(mut self, detail: impl Into<String>) -> Self {
         self.detail = detail.into();
+        self
+    }
+
+    /// What the reader should actually do. Phrased as an instruction, not as a
+    /// restatement of the problem.
+    pub fn remedy(mut self, remedy: impl Into<String>) -> Self {
+        self.remedy = Some(remedy.into());
         self
     }
 
@@ -104,6 +123,7 @@ impl DraftBuilder {
         Draft {
             title: self.title,
             detail: self.detail,
+            remedy: self.remedy,
             locations: self.locations,
             entities: self.entities,
             evidence: self.evidence,
@@ -120,14 +140,22 @@ pub(crate) fn finalize(
     rule: RuleId,
     category: FindingCategory,
     severity: Severity,
+    kind: FindingKind,
 ) -> Finding {
     Finding {
         id,
         rule,
+        kind,
+        // Status, key and acceptance need the file table, which rules do not
+        // have. The CLI fills them in once the report is being assembled.
+        status: klew_model::FindingStatus::default(),
+        acceptance: None,
+        key: String::new(),
         severity: draft.severity.unwrap_or(severity),
         category,
         title: draft.title,
         detail: draft.detail,
+        remedy: draft.remedy,
         locations: draft.locations,
         entities: draft.entities,
         evidence: draft.evidence,

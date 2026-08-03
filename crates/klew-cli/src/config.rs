@@ -106,6 +106,9 @@ pub struct Config {
     pub disabled_rules: Vec<String>,
     pub severity_overrides: BTreeMap<String, Severity>,
     pub rule_ignores: BTreeMap<String, Vec<String>>,
+    /// The study's own output macros. Empty by default: Klew reports no
+    /// deliverable it has not been shown how to recognise.
+    pub output_macros: Vec<klew_sas::OutputMacro>,
 }
 
 impl Default for Config {
@@ -125,6 +128,7 @@ impl Default for Config {
                 .collect(),
             severity_overrides: BTreeMap::new(),
             rule_ignores: BTreeMap::new(),
+            output_macros: Vec::new(),
         }
     }
 }
@@ -178,6 +182,30 @@ struct RawConfig {
     risk: RawRisk,
     #[serde(default)]
     rules: RawRules,
+    #[serde(default)]
+    outputs: RawOutputs,
+}
+
+#[derive(Debug, Default, Deserialize)]
+#[serde(deny_unknown_fields)]
+struct RawOutputs {
+    /// The study's own deliverable-producing macros. Klew recognises `ods
+    /// <destination> file=` and `proc export outfile=` without being told,
+    /// because those mean the same thing everywhere; wrapper macros differ per
+    /// organisation and are never guessed at.
+    #[serde(default)]
+    macros: Vec<RawOutputMacro>,
+}
+
+#[derive(Debug, Deserialize)]
+#[serde(deny_unknown_fields)]
+struct RawOutputMacro {
+    name: String,
+    /// The keyword argument naming the file. Only a named argument is read.
+    file_param: String,
+    /// `rtf`, `pdf`, `excel`, `csv`, `html`, or omitted.
+    #[serde(default)]
+    kind: Option<String>,
 }
 
 #[derive(Debug, Default, Deserialize)]
@@ -258,6 +286,21 @@ impl RawConfig {
             if let Some(entities) = table.ignore_entities {
                 config.rule_ignores.insert(rule, entities);
             }
+        }
+
+        for entry in self.outputs.macros {
+            // An unrecognised kind is a typo worth surfacing, but not worth
+            // failing a run over: the deliverable is still found, and grouping
+            // it as `Other` loses nothing a reader depends on.
+            let kind = match entry.kind.as_deref() {
+                None => klew_model::OutputKind::Other,
+                Some(text) => klew_model::OutputKind::from_hint(text),
+            };
+            config.output_macros.push(klew_sas::OutputMacro {
+                name: entry.name.to_ascii_uppercase(),
+                file_param: entry.file_param,
+                kind,
+            });
         }
 
         Ok(config)

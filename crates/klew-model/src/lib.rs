@@ -13,10 +13,15 @@ mod span;
 
 pub use diagnostic::{DiagnosticKind, ParseDiagnostic};
 pub use edge::{Edge, EdgeKind, StepContext, StepKind};
-pub use entity::{Entity, EntityKind};
-pub use finding::{Evidence, Finding, FindingCategory, Severity};
+pub use entity::{Entity, EntityKind, OutputKind};
+pub use finding::{
+    Acceptance, Evidence, Finding, FindingCategory, FindingKind, FindingStatus, Severity,
+};
 pub use ids::{EntityId, FileId, FindingId, RuleId};
 pub use metrics::{EntityMetrics, ProjectMetrics, RiskComponent, RiskScore};
 pub use resolution::{Resolution, UnresolvableReason};
-pub use result::{AuditResult, ConfigSnapshot, FileEntry, ProjectMeta, SCHEMA_VERSION};
+pub use result::{
+    AuditResult, Comparison, ConfigSnapshot, FileEntry, FixedFinding, ProjectMeta, RunOrder,
+    SCHEMA_VERSION,
+};
 pub use span::SourceSpan;

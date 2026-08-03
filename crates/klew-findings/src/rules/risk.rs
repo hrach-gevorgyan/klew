@@ -60,10 +60,20 @@ impl Rule for SinglePointOfFailure {
                             fan_in,
                         },
                     )
-                    .title(format!("{} has {fan_in} dependents", entity.name))
+                    .title(format!(
+                        "{} other places depend on the {noun} {}",
+                        fan_in, entity.name
+                    ))
                     .detail(format!(
-                        "The {noun} {} is depended on by {fan_in} other entities. A change \
-                         to it, or an error in it, affects all of them.",
+                        "{} is used in {fan_in} places across this study. That is not wrong — \
+                         it is what shared code is for — but it does mean a mistake in it \
+                         produces wrong numbers in {fan_in} places at once, and nothing in the \
+                         output would obviously point back here.",
+                        entity.name
+                    ))
+                    .remedy(format!(
+                        "Make sure {} is the best-tested thing in the study. If it has no \
+                         test program of its own, it is carrying more weight than it can hold.",
                         entity.name
                     ))
                     // Severity scales: twice the threshold is a different
@@ -126,17 +136,24 @@ impl Rule for ComplexityHotspot {
                             comment_ratio: metrics.comment_ratio,
                         },
                     )
-                    .title(format!("{} is complex and undocumented", program.path))
+                    .title(format!(
+                        "{} has a lot of branching and almost no comments",
+                        program.path
+                    ))
                     .detail(format!(
-                        "{} has a cyclomatic complexity of {} against a threshold of \
-                         {complexity_threshold}, and {:.1}% of its lines are comments \
-                         against a floor of {:.1}%. Complex and undocumented together is \
-                         what makes code unhandoverable.",
-                        program.path,
+                        "This program has {} decision points — %if, if/then, where, by-group \
+                         handling — and only {:.0}% of its lines are comments. Either on its \
+                         own would be fine. Together they mean the next person to open it has \
+                         to reconstruct the logic from the code, which is where errors get \
+                         introduced during a rush.",
                         metrics.cyclomatic_complexity,
                         metrics.comment_ratio * 100.0,
-                        comment_threshold * 100.0
                     ))
+                    .remedy(
+                        "You do not need to rewrite it. Add a short header saying what it \
+                         produces and what the tricky conditions are, and comment the two or \
+                         three branches you would have to explain out loud to a colleague.",
+                    )
                     .severity(
                         if metrics.cyclomatic_complexity >= complexity_threshold * 2 {
                             Severity::High
@@ -188,6 +205,17 @@ impl Rule for CircularDependency {
                         })
                 })?;
 
+                // Written as a loop rather than a list. "A, B depend on each
+                // other" is a fact the reader then has to draw; "A needs B,
+                // and B needs A" is the same fact already drawn.
+                let loop_text = {
+                    let mut path = names.clone();
+                    if let Some(first) = names.first() {
+                        path.push(first.clone());
+                    }
+                    path.join(" needs ")
+                };
+
                 Some(
                     DraftBuilder::at(
                         span,
@@ -196,14 +224,28 @@ impl Rule for CircularDependency {
                         },
                     )
                     .title(format!(
-                        "Circular dependency between {} entities",
-                        cycle.len()
+                        "{} and {} depend on each other in a loop",
+                        names.first().map(String::as_str).unwrap_or("?"),
+                        if cycle.len() == 2 {
+                            names.get(1).map(String::as_str).unwrap_or("?").to_string()
+                        } else {
+                            format!("{} others", cycle.len() - 1)
+                        }
                     ))
                     .detail(format!(
-                        "{} depend on each other in a cycle. Execution order is \
-                             undefined and any change has to be reasoned about as a group.",
-                        names.join(", ")
+                        "{loop_text}. Because the loop closes, there is no order in which all \
+                         of these are fully set up before the others use them — whichever runs \
+                         first sees the other half-finished. In practice it works today only \
+                         because of the order things happen to be called in, and changing any \
+                         one of them can break the others in ways the log will not obviously \
+                         blame on this."
                     ))
+                    .remedy(
+                        "Find the one link that closes the loop and break it. Usually that \
+                         means moving the shared thing — the %let block, the format, the lookup \
+                         dataset — into its own file that both sides include, so neither has \
+                         to reach into the other.",
+                    )
                     .about_all(cycle)
                     .build(),
                 )
@@ -270,18 +312,24 @@ impl Rule for StaleComplexProgram {
                         },
                     )
                     .title(format!(
-                        "{} is complex, undocumented and untouched",
-                        program.path
+                        "Nobody has opened {} in {} months, and it is complicated",
+                        program.path,
+                        (days / 30.44) as u32
                     ))
                     .detail(format!(
-                        "{} has a complexity of {}, {:.1}% comment lines, and has not been \
-                         modified in {} months. Nobody has needed to touch it recently, \
-                         which means nobody currently has it in mind.",
-                        program.path,
+                        "{} decision points, {:.0}% comments, untouched for {} months. The \
+                         combination matters more than any one part: this is a program nobody \
+                         currently holds in their head, and the code does not explain itself. \
+                         If a query lands on it during a submission, whoever picks it up starts \
+                         from nothing.",
                         metrics.cyclomatic_complexity,
                         metrics.comment_ratio * 100.0,
                         (days / 30.44) as u32
                     ))
+                    .remedy(
+                        "Cheapest insurance in the study: half an hour reading it now, while \
+                         there is no deadline, and a header written down while it is fresh.",
+                    )
                     .about(program.entity)
                     .build(),
                 )
@@ -299,6 +347,9 @@ impl Rule for UnparseableProgram {
     }
     fn category(&self) -> FindingCategory {
         FindingCategory::Risk
+    }
+    fn kind(&self) -> klew_model::FindingKind {
+        klew_model::FindingKind::Limitation
     }
     fn default_severity(&self) -> Severity {
         Severity::Medium
@@ -341,12 +392,18 @@ impl Rule for UnparseableProgram {
                             first_message: first.message.clone(),
                         },
                     )
-                    .title(format!("{} was only partially understood", program.path))
+                    .title(format!("Klew could not finish reading {}", program.path))
                     .detail(format!(
-                        "Klew could not fully read {}: {}. Facts after that point may be \
-                         missing, so treat this program's lineage as incomplete.",
-                        program.path, first.message
+                        "Klew stopped understanding this file part way through: {}. Anything \
+                         below that point was not analysed, so this program may have problems \
+                         that are simply not in this report, and its lineage is incomplete.",
+                        first.message
                     ))
+                    .remedy(
+                        "If SAS runs this file without complaint, then Klew has the bug and \
+                         this is worth reporting. If SAS also complains, the file has an \
+                         unclosed quote or comment that is worth fixing regardless.",
+                    )
                     .about(program.entity)
                     .build(),
                 )

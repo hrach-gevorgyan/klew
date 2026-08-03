@@ -20,13 +20,15 @@
 mod block;
 mod extract;
 mod facts;
+mod outputs;
 mod project;
 mod structure;
 mod symbols;
 
 pub use block::{Block, BlockKind, MacroParam, Terminator};
-pub use extract::{parse_file, parse_project};
+pub use extract::{parse_file, parse_project, parse_project_with};
 pub use facts::{DatasetRef, Fact, ParsedFile};
+pub use outputs::{normalize_output, ExtractConfig, OutputMacro};
 pub use project::{
     include_matches, include_targets, normalize_path, SourceFile, MAX_INCLUDE_DEPTH,
 };

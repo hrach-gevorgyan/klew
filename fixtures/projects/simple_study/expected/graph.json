@@ -49,7 +49,10 @@
     { "kind": "Dataset", "name": "WORK.AE_SORTED" },
     { "kind": "Dataset", "name": "WORK.ADAE_TEAE" },
     { "kind": "Dataset", "name": "WORK.AE_COUNTS" },
-    { "kind": "Dataset", "name": "WORK.DM_LISTING" }
+    { "kind": "Dataset", "name": "WORK.DM_LISTING" },
+
+    { "kind": "Output", "name": "T_AE_SUMMARY.RTF" },
+    { "kind": "Output", "name": "L_SUBJECTS.RTF" }
   ],
 
   "edges": [
@@ -87,10 +90,12 @@
     { "from": "PROGRAMS/06_TLF_AE_SUMMARY.SAS", "kind": "Reads", "to": "WORK.ADAE_TEAE", "resolution": "Literal" },
     { "from": "PROGRAMS/06_TLF_AE_SUMMARY.SAS", "kind": "Writes", "to": "WORK.AE_COUNTS", "resolution": "Literal" },
     { "from": "PROGRAMS/06_TLF_AE_SUMMARY.SAS", "kind": "Reads", "to": "WORK.AE_COUNTS", "resolution": "Literal" },
+    { "from": "PROGRAMS/06_TLF_AE_SUMMARY.SAS", "kind": "Writes", "to": "T_AE_SUMMARY.RTF", "resolution": "Literal" },
 
     { "from": "PROGRAMS/07_LISTING_DM.SAS", "kind": "Writes", "to": "WORK.DM_LISTING", "resolution": "Literal" },
     { "from": "PROGRAMS/07_LISTING_DM.SAS", "kind": "Reads", "to": "ADAM.ADSL", "resolution": "Literal" },
-    { "from": "PROGRAMS/07_LISTING_DM.SAS", "kind": "Reads", "to": "WORK.DM_LISTING", "resolution": "Literal" }
+    { "from": "PROGRAMS/07_LISTING_DM.SAS", "kind": "Reads", "to": "WORK.DM_LISTING", "resolution": "Literal" },
+    { "from": "PROGRAMS/07_LISTING_DM.SAS", "kind": "Writes", "to": "L_SUBJECTS.RTF", "resolution": "Literal" }
   ],
 
   "properties": {
@@ -122,7 +127,12 @@
       "_comment": [
         "The raw -> SDTM -> ADaM -> output chain the Phase 4 gate names, walked",
         "downstream from SDTM.DM. SDTM.AE and the RAW datasets are absent:",
-        "they are upstream or on a parallel branch."
+        "they are upstream or on a parallel branch.",
+        "",
+        "The chain now ends at the two RTF deliverables rather than at the last",
+        "scratch dataset before them, which is the point of modelling outputs:",
+        "'what does SDTM.DM feed?' is only useful if the answer names the",
+        "tables a reviewer would actually ask about."
       ],
       "dataset": "SDTM.DM",
       "expect": [
@@ -136,7 +146,9 @@
         "WORK.AE_SORTED",
         "WORK.DM_LISTING",
         "WORK.ADAE_TEAE",
-        "WORK.AE_COUNTS"
+        "WORK.AE_COUNTS",
+        "T_AE_SUMMARY.RTF",
+        "L_SUBJECTS.RTF"
       ]
     }
   }

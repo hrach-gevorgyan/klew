@@ -324,9 +324,35 @@ fn audit_result_roundtrips() {
 }
 
 #[test]
-fn schema_version_is_0_1_0() {
-    assert_eq!(SCHEMA_VERSION, "0.1.0");
-    assert_eq!(audit_result().schema_version, "0.1.0");
+fn schema_version_is_0_2_0() {
+    // Pinned deliberately: a bump has to be a decision someone made and wrote
+    // down (D013), never something that drifted in with an unrelated change.
+    assert_eq!(SCHEMA_VERSION, "0.2.0");
+    assert_eq!(audit_result().schema_version, "0.2.0");
+}
+
+#[test]
+fn a_finding_written_before_kind_and_remedy_existed_still_reads() {
+    // The 0.1.0 → 0.2.0 bump adds two fields and must not orphan reports
+    // already written. An old finding is a Problem with no remedy.
+    let json = r#"{
+        "id": 3,
+        "rule": "HARD001",
+        "severity": "Medium",
+        "category": "Maintainability",
+        "title": "Hardcoded path",
+        "detail": "A path that will not exist elsewhere.",
+        "locations": [],
+        "entities": [],
+        "evidence": { "kind": "HardcodedPath", "path": "C:\\studies" },
+        "estimated_cost_hours": null,
+        "snippet": null
+    }"#;
+
+    let finding: Finding = serde_json::from_str(json).expect("0.1.0 finding still parses");
+    assert_eq!(finding.kind, klew_model::FindingKind::Problem);
+    assert_eq!(finding.remedy, None);
+    assert_eq!(finding.rule.as_str(), "HARD001");
 }
 
 #[test]
@@ -340,10 +366,19 @@ fn finding() -> Finding {
     Finding {
         id: FindingId(1),
         rule: RuleId::new("TRACE001"),
-        severity: Severity::High,
+        kind: klew_model::FindingKind::Limitation,
+        status: klew_model::FindingStatus::Accepted,
+        acceptance: Some(klew_model::Acceptance {
+            reason: "The name comes from the transfer spec, not this code.".to_string(),
+            who: "A. Lead".to_string(),
+            date: "2026-07-01".to_string(),
+        }),
+        key: "TRACE001|adam/adsl.sas|Dataset reference cannot be resolved".to_string(),
+        severity: Severity::Info,
         category: FindingCategory::Traceability,
         title: "Dataset reference cannot be resolved".to_string(),
         detail: "The input dataset at line 40 is named by &dsn, set at runtime.".to_string(),
+        remedy: Some("Nothing to fix; a run log is the only proof available.".to_string()),
         locations: vec![span()],
         entities: vec![EntityId(1)],
         evidence: Evidence::UnresolvableReference {
@@ -383,10 +418,29 @@ fn audit_result() -> AuditResult {
             name: "study".to_string(),
             file_count: 42,
             scanned_at: 1_700_000_000,
+            code_identity: "3f2a9c1d5e7b0846".to_string(),
+            hash_algorithm: "fnv1a-64".to_string(),
+        },
+        comparison: Some(klew_model::Comparison {
+            previous_generated_at: 1_699_000_000,
+            previous_code_identity: "0011223344556677".to_string(),
+            fixed: vec![klew_model::FixedFinding {
+                key: "DOC001|adam/adsl.sas|adsl.sas does not say what it is for".to_string(),
+                rule: "DOC001".to_string(),
+                title: "adsl.sas does not say what it is for".to_string(),
+                severity: Severity::Low,
+            }],
+            new_count: 2,
+            persisting_count: 5,
+        }),
+        run_order: klew_model::RunOrder {
+            waves: vec![vec![EntityId(1)], vec![EntityId(2)]],
+            undetermined: vec![EntityId(3)],
         },
         files: vec![FileEntry {
             id: FileId(3),
             path: "adam/adsl.sas".to_string(),
+            content_hash: "a1b2c3d4e5f60718".to_string(),
         }],
         entities: vec![Entity {
             id: EntityId(1),

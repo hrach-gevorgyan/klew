@@ -1,0 +1,308 @@
+//! Rules about the driver — the program that runs the study.
+//!
+//! A driver's `%include` list is a hand-maintained execution order sitting
+//! next to a dependency order Klew can compute. Nobody reviews the driver;
+//! people review the programs. So an ordering mistake there survives review,
+//! and on a clean run it produces wrong numbers with nothing in the log to
+//! blame.
+
+use std::collections::{BTreeMap, BTreeSet};
+
+use klew_model::{EdgeKind, EntityId, EntityKind, Evidence, FindingCategory, RuleId, Severity};
+
+use crate::{
+    context::AnalysisContext,
+    rule::{Draft, DraftBuilder, Rule},
+};
+
+/// A driver includes at least this many other programs.
+const MIN_INCLUDES_FOR_DRIVER: usize = 2;
+
+/// The programs a driver includes, in the order it includes them.
+///
+/// **What makes a program a driver**: it includes two or more other programs
+/// and creates no data of its own. The second half is what does the work.
+/// Counting includes alone classified every program in a well-structured study
+/// as a driver — they each include a setup file and a macro library, which is
+/// good practice, not orchestration. `clean_study` caught this: two ordinary
+/// ADaM programs were named drivers and every other program in the study was
+/// then reported as unreachable.
+///
+/// A program that produces a dataset is doing the study's work. A program that
+/// only pulls other programs in and produces nothing is running them.
+fn driver_steps(context: &AnalysisContext) -> BTreeMap<EntityId, Vec<EntityId>> {
+    let mut by_driver: BTreeMap<EntityId, Vec<(u32, EntityId)>> = BTreeMap::new();
+
+    for edge in context.graph.edges() {
+        if edge.kind != EdgeKind::Includes {
+            continue;
+        }
+        let Some(target) = context.graph.entity(edge.to) else {
+            continue;
+        };
+        // An include of something outside the project has no order to check.
+        if target.kind != EntityKind::Program {
+            continue;
+        }
+        by_driver
+            .entry(edge.from)
+            .or_default()
+            .push((edge.at.line_start, edge.to));
+    }
+
+    by_driver
+        .into_iter()
+        .filter(|(_, steps)| steps.len() >= MIN_INCLUDES_FOR_DRIVER)
+        .filter(|(candidate, _)| writes_of(context, *candidate).is_empty())
+        .map(|(driver, mut steps)| {
+            // Source order is execution order.
+            steps.sort_by_key(|(line, id)| (*line, id.0));
+            steps.dedup_by_key(|(_, id)| *id);
+            (driver, steps.into_iter().map(|(_, id)| id).collect())
+        })
+        .collect()
+}
+
+fn reads_of(context: &AnalysisContext, program: EntityId) -> BTreeSet<EntityId> {
+    context
+        .graph
+        .edges()
+        .iter()
+        .filter(|e| e.kind == EdgeKind::Reads && e.from == program)
+        .map(|e| e.to)
+        .collect()
+}
+
+fn writes_of(context: &AnalysisContext, program: EntityId) -> BTreeSet<EntityId> {
+    context
+        .graph
+        .edges()
+        .iter()
+        .filter(|e| e.kind == EdgeKind::Writes && e.from == program)
+        .map(|e| e.to)
+        .collect()
+}
+
+/// RISK006 — the driver runs a program before its input exists.
+pub struct DriverOrder;
+
+impl Rule for DriverOrder {
+    fn id(&self) -> RuleId {
+        RuleId::new("RISK006")
+    }
+    fn category(&self) -> FindingCategory {
+        FindingCategory::Risk
+    }
+    fn default_severity(&self) -> Severity {
+        // The highest Klew has, and the only rule that earns it: this is the
+        // one finding that means the numbers being shipped may be wrong.
+        Severity::Critical
+    }
+
+    fn evaluate(&self, context: &AnalysisContext) -> Vec<Draft> {
+        let mut drafts = Vec::new();
+
+        for (driver, steps) in driver_steps(context) {
+            let position: BTreeMap<EntityId, usize> = steps
+                .iter()
+                .enumerate()
+                .map(|(index, id)| (*id, index))
+                .collect();
+
+            let reads: BTreeMap<EntityId, BTreeSet<EntityId>> =
+                steps.iter().map(|p| (*p, reads_of(context, *p))).collect();
+            let writes: BTreeMap<EntityId, BTreeSet<EntityId>> =
+                steps.iter().map(|p| (*p, writes_of(context, *p))).collect();
+
+            // Reported once per (reader, dataset): a driver with one misplaced
+            // program should produce one finding, not one per step after it.
+            let mut seen: BTreeSet<(EntityId, EntityId)> = BTreeSet::new();
+
+            for reader in &steps {
+                let Some(reader_position) = position.get(reader).copied() else {
+                    continue;
+                };
+
+                for dataset in reads.get(reader).into_iter().flatten() {
+                    // A program that builds the dataset itself is self-
+                    // contained; Klew does not know statement order within a
+                    // program well enough to say otherwise, and guessing here
+                    // would fire on ordinary code.
+                    if writes.get(reader).is_some_and(|w| w.contains(dataset)) {
+                        continue;
+                    }
+
+                    let earlier_writer = steps.iter().any(|p| {
+                        position.get(p).copied().unwrap_or(usize::MAX) < reader_position
+                            && writes.get(p).is_some_and(|w| w.contains(dataset))
+                    });
+                    // Something earlier already made it. Whether a later step
+                    // rebuilds it is a different question, and a legitimate
+                    // pattern.
+                    if earlier_writer {
+                        continue;
+                    }
+
+                    let later_writer = steps
+                        .iter()
+                        .filter(|p| {
+                            position.get(*p).copied().unwrap_or(0) > reader_position
+                                && writes.get(*p).is_some_and(|w| w.contains(dataset))
+                        })
+                        .min_by_key(|p| position.get(*p).copied().unwrap_or(usize::MAX))
+                        .copied();
+
+                    // No writer anywhere in the driver means the dataset comes
+                    // from outside the study, which is TRACE004's business and
+                    // entirely normal.
+                    let Some(writer) = later_writer else {
+                        continue;
+                    };
+                    if !seen.insert((*reader, *dataset)) {
+                        continue;
+                    }
+
+                    let writer_position = position.get(&writer).copied().unwrap_or(0);
+                    let driver_path = context.entity_name(driver);
+                    let reader_name = context.entity_name(*reader);
+                    let writer_name = context.entity_name(writer);
+                    let dataset_name = context.entity_name(*dataset);
+
+                    // Point at the `%include` line in the driver: that is the
+                    // line someone has to move.
+                    let span = context
+                        .graph
+                        .edges()
+                        .iter()
+                        .find(|e| {
+                            e.kind == EdgeKind::Includes && e.from == driver && e.to == *reader
+                        })
+                        .map(|e| e.at);
+                    let Some(span) = span else { continue };
+
+                    drafts.push(
+                        DraftBuilder::at(
+                            span,
+                            Evidence::DriverOrderViolation {
+                                driver,
+                                reader: *reader,
+                                reader_position: reader_position as u32 + 1,
+                                writer,
+                                writer_position: writer_position as u32 + 1,
+                                dataset: *dataset,
+                            },
+                        )
+                        .title(format!(
+                            "{driver_path} runs {reader_name} before the program that creates \
+                             {dataset_name}"
+                        ))
+                        .detail(format!(
+                            "In {driver_path}, {reader_name} is step {} and {writer_name} is \
+                             step {}. But {reader_name} reads {dataset_name}, which \
+                             {writer_name} creates. On a clean run the data is not there yet. \
+                             The dangerous case is not the one that fails — it is the one \
+                             where a previous run left a copy behind, so the step succeeds \
+                             using last week's data and nothing in the log says so.",
+                            reader_position + 1,
+                            writer_position + 1
+                        ))
+                        .remedy(format!(
+                            "Move the %include for {writer_name} above {reader_name} in \
+                             {driver_path}, then re-run the whole study from a clean session \
+                             and reconcile anything downstream of {dataset_name}."
+                        ))
+                        .about(driver)
+                        .about(*reader)
+                        .about(writer)
+                        .about(*dataset)
+                        .build(),
+                    );
+                }
+            }
+        }
+
+        drafts
+    }
+}
+
+/// DEAD004 — a program no driver runs.
+pub struct UnreachableProgram;
+
+impl Rule for UnreachableProgram {
+    fn id(&self) -> RuleId {
+        RuleId::new("DEAD004")
+    }
+    fn category(&self) -> FindingCategory {
+        FindingCategory::Maintainability
+    }
+    fn default_severity(&self) -> Severity {
+        // A question, not a defect: a program can legitimately be run by hand,
+        // or by a driver that uses `call execute` and is therefore invisible.
+        Severity::Low
+    }
+
+    fn evaluate(&self, context: &AnalysisContext) -> Vec<Draft> {
+        let drivers = driver_steps(context);
+        // With no driver at all there is nothing to be absent from, and every
+        // program in the study would be reported.
+        if drivers.is_empty() {
+            return Vec::new();
+        }
+
+        // Everything a driver reaches, transitively: a program included by an
+        // included program is still part of the run.
+        let mut reachable: BTreeSet<EntityId> = BTreeSet::new();
+        let mut queue: Vec<EntityId> = drivers.keys().copied().collect();
+        reachable.extend(queue.iter().copied());
+
+        while let Some(current) = queue.pop() {
+            for edge in context.graph.edges() {
+                if edge.kind != EdgeKind::Includes || edge.from != current {
+                    continue;
+                }
+                if reachable.insert(edge.to) {
+                    queue.push(edge.to);
+                }
+            }
+        }
+
+        let driver_names: Vec<String> = drivers.keys().map(|id| context.entity_name(*id)).collect();
+        let driver_ids: Vec<EntityId> = drivers.keys().copied().collect();
+
+        context
+            .programs
+            .iter()
+            .filter(|program| !reachable.contains(&program.entity))
+            .filter(|program| !context.is_ignored("DEAD004", program.path))
+            .filter_map(|program| {
+                let span = crate::rules::risk::first_span_of(context, program.file)?;
+
+                Some(
+                    DraftBuilder::at(
+                        span,
+                        Evidence::UnreachableProgram {
+                            drivers: driver_ids.clone(),
+                        },
+                    )
+                    .title(format!("Nothing runs {}", program.path))
+                    .detail(format!(
+                        "{} is not reached from {}, directly or through anything it \
+                         includes. So it is not part of the run this study performs. That is \
+                         fine for a one-off or a program someone runs by hand — and not fine \
+                         if it was meant to be in the production run, because then a \
+                         deliverable is quietly missing.",
+                        program.path,
+                        driver_names.join(" or ")
+                    ))
+                    .remedy(
+                        "Decide which it is. If it belongs in the run, add it to the driver in \
+                         the right place. If it does not, move it out of the programs folder \
+                         so the next person does not have to work this out again.",
+                    )
+                    .about(program.entity)
+                    .build(),
+                )
+            })
+            .collect()
+    }
+}

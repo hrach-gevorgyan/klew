@@ -165,11 +165,129 @@ pre {
   overflow-x: auto;
 }
 
-.bar { display: flex; height: 6px; border-radius: 3px; overflow: hidden; background: var(--hairline); }
-.bar span { display: block; }
+h3 { font-size: 1rem; margin: 1.75rem 0 0.5rem; font-weight: 600; }
+h4 { font-size: 0.95rem; margin: 0; font-weight: 600; }
 
-.components { font-family: var(--mono); font-size: 0.78rem; width: auto; }
-.components td { padding: 0.2rem 0.9rem 0.2rem 0; border: 0; }
+/* One program in the list: a clickable summary line, then its problems. */
+.prog { border-bottom: 1px solid var(--hairline); }
+.prog-row {
+  display: flex;
+  align-items: baseline;
+  gap: 0.9rem;
+  padding: 0.6rem 0.25rem;
+  cursor: pointer;
+}
+.prog-row:hover { background: var(--surface); }
+.prog-name { font-family: var(--mono); font-size: 0.85rem; flex: 1 1 auto; }
+.prog-sum { color: var(--muted); font-size: 0.82rem; }
+
+.verdict {
+  font-size: 0.68rem;
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+  padding: 0.12rem 0.45rem;
+  border-radius: 2px;
+  border: 1px solid currentColor;
+  white-space: nowrap;
+  flex: 0 0 auto;
+  min-width: 8.5rem;
+  text-align: center;
+}
+.v-crit { color: var(--paper); background: var(--critical); border-color: var(--critical); }
+.v-bad { color: var(--high); }
+.v-mid { color: var(--medium); }
+.v-ok { color: var(--muted); }
+
+.prog-body { padding: 0.25rem 0 1rem 0.5rem; }
+.prog-body[hidden] { display: none; }
+.facts { color: var(--muted); font-size: 0.82rem; font-family: var(--mono); margin: 0 0 0.9rem; }
+
+/* One problem, written out. The remedy is the part people came for, so it is
+ * the part that is visually separated rather than buried in the paragraph. */
+.card {
+  background: var(--surface);
+  border: 1px solid var(--hairline);
+  border-left: 3px solid var(--medium);
+  padding: 0.8rem 1rem;
+  margin: 0 0 0.75rem;
+  max-width: 62rem;
+}
+.card-head { display: flex; align-items: baseline; gap: 0.6rem; margin-bottom: 0.35rem; }
+.card p { margin: 0 0 0.6rem; }
+.card p:last-child { margin-bottom: 0; }
+.card .remedy {
+  border-top: 1px solid var(--hairline);
+  padding-top: 0.55rem;
+  margin-top: 0.7rem;
+}
+.card .remedy b { font-size: 0.7rem; letter-spacing: 0.08em; text-transform: uppercase; color: var(--verified); }
+
+.tag {
+  font-size: 0.62rem;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+  padding: 0.1rem 0.4rem;
+  border-radius: 2px;
+  white-space: nowrap;
+  margin-left: auto;
+  flex: 0 0 auto;
+}
+.tag-new { background: var(--high); color: var(--paper); }
+.tag-accepted { border: 1px solid var(--hairline); color: var(--muted); }
+
+/* An accepted finding stays visible but stops shouting. */
+.card-accepted { border-left-color: var(--hairline); opacity: 0.85; }
+.accepted-box {
+  border-top: 1px solid var(--hairline);
+  padding-top: 0.55rem;
+  margin-top: 0.7rem;
+}
+.accepted-box p { margin: 0 0 0.3rem; }
+.accepted-box b { color: var(--verified); }
+details.accept { margin: 0.7rem 0 0; }
+
+.identity { margin-top: 0.6rem; font-size: 0.78rem; color: var(--muted); }
+.identity code { font-family: var(--mono); color: var(--ink); }
+.identity details { margin: 0.2rem 0 0; }
+.identity summary { font-size: 0.78rem; }
+
+.stats.inline { padding: 0.5rem 0 1rem; border-bottom: 0; gap: 0 2rem; }
+
+.callout {
+  border: 1px solid var(--hairline);
+  border-left: 3px solid var(--verified);
+  background: var(--surface);
+  padding: 0.8rem 1rem;
+  margin: 0.5rem 0 1.25rem;
+  max-width: 62rem;
+}
+.callout p { margin: 0 0 0.6rem; }
+.callout p:last-child { margin-bottom: 0; }
+
+/* A block shaped for pasting into a validation document or change form. */
+.copyblock { max-width: 62rem; margin: 0.5rem 0 1.25rem; }
+.copyhead { display: flex; align-items: center; gap: 0.75rem; margin-bottom: 0.35rem; }
+.copyhead b { font-size: 0.78rem; font-weight: 600; color: var(--muted); }
+pre.copyable { max-height: 26rem; overflow: auto; white-space: pre; }
+button.mini {
+  appearance: none;
+  font: inherit;
+  font-size: 0.72rem;
+  letter-spacing: 0.05em;
+  text-transform: uppercase;
+  padding: 0.15rem 0.5rem;
+  border: 1px solid var(--hairline);
+  border-radius: 2px;
+  background: var(--surface);
+  color: var(--muted);
+  cursor: pointer;
+}
+button.mini:hover { color: var(--ink); border-color: var(--verified); }
+button.mini:focus-visible { outline: 2px solid var(--verified); outline-offset: 1px; }
+
+details { margin: 0.5rem 0 1rem; }
+summary { cursor: pointer; color: var(--muted); font-size: 0.85rem; padding: 0.3rem 0; }
+summary:hover { color: var(--ink); }
 
 #graph { width: 100%; border: 1px solid var(--hairline); background: var(--surface); border-radius: 2px; }
 .node rect, .node ellipse { stroke-width: 1.2px; }
@@ -179,10 +297,10 @@ pre {
 .node.dim { opacity: 0.15; }
 .edge.dim { opacity: 0.06; }
 
-.legend { display: flex; gap: 1.5rem; font-size: 0.78rem; color: var(--muted); margin: 0.6rem 0 1rem; flex-wrap: wrap; }
-.legend span { display: inline-flex; align-items: center; gap: 0.4rem; }
-.swatch { width: 22px; height: 0; border-top: 2px solid var(--verified); }
-.swatch.dashed { border-top: 2px dashed var(--gap); }
+.legend { display: flex; gap: 1.5rem; font-size: 0.78rem; color: var(--muted); margin: 0.3rem 0 0.7rem; flex-wrap: wrap; align-items: center; }
+.legend .key { display: inline-flex; align-items: center; gap: 0.45rem; }
+.legend svg { flex: 0 0 auto; overflow: visible; }
+.legend rect { stroke-width: 1.2px; }
 
 .empty { color: var(--muted); font-style: italic; padding: 2rem 0; }
 .error { border: 1px solid var(--gap); border-left: 4px solid var(--gap); padding: 1rem 1.25rem; margin: 2rem; background: var(--surface); }

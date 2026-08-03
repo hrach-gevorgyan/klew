@@ -160,5 +160,36 @@ fn every_shipped_rule_has_a_distinct_id_and_a_category() {
         copy
     };
     assert_eq!(ids, unique, "rule ids are permanent and must not collide");
-    assert_eq!(rules.len(), 23, "every rule in RULES-CATALOG is registered");
+
+    // Read the catalog rather than hardcode a count. The assertion claimed to
+    // check that every documented rule is registered and actually checked a
+    // number, so adding a rule meant bumping a literal and the two could drift
+    // in either direction without anything noticing.
+    let catalog = std::fs::read_to_string(
+        std::path::PathBuf::from(env!("CARGO_MANIFEST_DIR")).join("../../docs/RULES-CATALOG.md"),
+    )
+    .expect("read RULES-CATALOG.md");
+
+    let mut documented: Vec<String> = catalog
+        .lines()
+        .filter_map(|line| line.strip_prefix("### "))
+        .filter_map(|heading| heading.split_whitespace().next())
+        .filter(|id| {
+            id.len() >= 5
+                && id
+                    .chars()
+                    .all(|c| c.is_ascii_uppercase() || c.is_ascii_digit())
+        })
+        .map(str::to_string)
+        .collect();
+    documented.sort();
+
+    assert!(
+        !documented.is_empty(),
+        "no rule headings found — the catalog format changed and this test is now vacuous"
+    );
+    assert_eq!(
+        ids, documented,
+        "the registry and RULES-CATALOG.md must list exactly the same rules"
+    );
 }

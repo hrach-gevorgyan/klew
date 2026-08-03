@@ -28,7 +28,14 @@ AUDIT OPTIONS:
     --no-snippets       omit source text from the report, keeping spans, for
                         when the report travels under looser controls than
                         the code it describes
+    --compare <file>    a previous audit.json; the report then says what is
+                        new, what persists and what has been fixed
     --now <unix>        fix the clock, for a reproducible run
+
+Findings the team has reviewed and accepted go in klew-baseline.toml beside
+the project. Each entry needs a reason, who accepted it and when — an
+acceptance without a rationale is refused. Accepted findings stay in the
+report, marked as accepted; they are never hidden.
 
 OPTIONS:
     --output <file>     write the diagram to a file instead of stdout
@@ -222,11 +229,19 @@ fn audit_command(args: &[String]) -> Result<(), String> {
     let mut output = PathBuf::from(".");
     let mut include_snippets = true;
     let mut now = 0i64;
+    let mut compare_to: Option<PathBuf> = None;
 
     let mut i = 0;
     while i < args.len() {
         match args[i].as_str() {
             "--no-snippets" => include_snippets = false,
+            "--compare" => {
+                i += 1;
+                compare_to = Some(PathBuf::from(
+                    args.get(i)
+                        .ok_or("--compare needs a path to a previous audit.json")?,
+                ));
+            }
             "--output-dir" => {
                 i += 1;
                 output = PathBuf::from(args.get(i).ok_or("--output-dir needs a path")?);
@@ -262,6 +277,27 @@ fn audit_command(args: &[String]) -> Result<(), String> {
         return Err(format!("no .sas files under {}", root.display()));
     }
 
+    // A malformed baseline stops the run. Ignoring it would mean reporting
+    // findings the team believes they have already accepted, which is exactly
+    // how a report loses its readers.
+    let baseline = klew_cli::baseline::Baseline::load(&root).map_err(|error| error.to_string())?;
+    if !baseline.is_empty() {
+        eprintln!(
+            "{}: {} accepted finding(s)",
+            klew_cli::baseline::FILE_NAME,
+            baseline.len()
+        );
+    }
+
+    let previous = match &compare_to {
+        Some(path) => {
+            let text = std::fs::read_to_string(path)
+                .map_err(|e| format!("cannot read {}: {e}", path.display()))?;
+            Some(klew_cli::compare::load_previous(&text).map_err(|e| e.to_string())?)
+        }
+        None => None,
+    };
+
     let audit = klew_cli::audit::run(
         &root,
         &files,
@@ -269,6 +305,8 @@ fn audit_command(args: &[String]) -> Result<(), String> {
         &klew_cli::audit::AuditOptions {
             include_snippets,
             now,
+            baseline,
+            previous,
         },
     );
 
@@ -293,26 +331,70 @@ fn audit_command(args: &[String]) -> Result<(), String> {
 }
 
 fn report_summary(audit: &klew_model::AuditResult, include_snippets: bool) {
-    let metrics = &audit.metrics;
-    eprintln!(
-        "\n{} programs, {} datasets, {} findings",
-        metrics.program_count,
-        metrics.dataset_count,
-        audit.findings.len()
-    );
-    eprintln!(
-        "resolution coverage: {:.1}% of dataset references could be verified",
-        metrics.resolution_coverage * 100.0
-    );
+    use klew_model::{FindingKind, Severity};
 
-    for (severity, count) in metrics.findings_by_severity.iter().rev() {
-        eprintln!("  {count:>4} {severity:?}");
+    let metrics = &audit.metrics;
+    let problems: Vec<_> = audit
+        .findings
+        .iter()
+        .filter(|f| f.kind == FindingKind::Problem)
+        .collect();
+    let limits = audit.findings.len() - problems.len();
+
+    eprintln!(
+        "\n{} programs read, {} datasets",
+        metrics.program_count, metrics.dataset_count
+    );
+    eprintln!("{} things to fix", problems.len());
+
+    // Counted here rather than read from `findings_by_severity`, which counts
+    // limitations too — and a limitation is not a thing to fix.
+    for severity in [
+        Severity::Critical,
+        Severity::High,
+        Severity::Medium,
+        Severity::Low,
+        Severity::Info,
+    ] {
+        let count = problems.iter().filter(|f| f.severity == severity).count();
+        if count > 0 {
+            eprintln!("  {count:>4} {severity:?}");
+        }
     }
-    if !audit.diagnostics.is_empty() {
+
+    if let Some(comparison) = &audit.comparison {
         eprintln!(
-            "{} diagnostic(s) — things Klew could not fully interpret",
-            audit.diagnostics.len()
+            "\nsince the last report: {} new, {} still there, {} fixed",
+            comparison.new_count,
+            comparison.persisting_count,
+            comparison.fixed.len()
         );
+        if comparison.previous_code_identity == audit.project.code_identity {
+            eprintln!("the code has not changed since that report");
+        }
+    }
+
+    let accepted = audit
+        .findings
+        .iter()
+        .filter(|f| f.status == klew_model::FindingStatus::Accepted)
+        .count();
+    if accepted > 0 {
+        eprintln!("{accepted} finding(s) reviewed and accepted in the baseline");
+    }
+
+    if limits > 0 {
+        eprintln!(
+            "\n{limits} thing(s) Klew could not follow — not defects, listed \
+             separately in the report"
+        );
+    }
+    eprintln!(
+        "\ncode identity: {} ({})",
+        audit.project.code_identity, audit.project.hash_algorithm
+    );
+    if !audit.diagnostics.is_empty() {
+        eprintln!("{} note(s) from reading the files", audit.diagnostics.len());
     }
     if !include_snippets {
         eprintln!("source snippets omitted (--no-snippets); spans are retained");

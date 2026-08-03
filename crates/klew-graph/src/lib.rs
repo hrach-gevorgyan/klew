@@ -26,6 +26,21 @@ use petgraph::{
     Direction,
 };
 
+/// The answer to "what do I re-run, and in what order?".
+///
+/// Every program appears exactly once, across `waves` and `undetermined`
+/// together. This is a re-run list, so a program silently missing from it is
+/// the worst failure the type can have.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct RunOrder {
+    /// Programs grouped into dependency levels. Everything in a wave can run
+    /// in any order once the previous waves have finished.
+    pub waves: Vec<Vec<EntityId>>,
+    /// Programs whose position cannot be determined because they are part of
+    /// a dependency cycle. Reported rather than given an invented order.
+    pub undetermined: Vec<EntityId>,
+}
+
 #[derive(Debug)]
 pub struct ProjectGraph {
     entities: Vec<Entity>,
@@ -230,6 +245,90 @@ impl ProjectGraph {
                 .filter_map(|n| self.graph.node_weight(*n).copied())
                 .collect()
         })
+    }
+
+    /// The order to run the programs in, as waves.
+    ///
+    /// Program A must run before program B when A writes a dataset B reads.
+    /// Programs within a wave have no such dependency on each other, so they
+    /// can be run in any order or in parallel — which is the form the answer
+    /// has to take to be usable on a real schedule.
+    ///
+    /// Cycles do not collapse the answer. `topological_order` returns `None`
+    /// for the whole graph if anything at all is circular, and real studies
+    /// are circular often enough that this would blank the view exactly when
+    /// it is most needed. Programs caught in a cycle are listed in
+    /// `undetermined` instead, and everything else keeps its order.
+    pub fn program_run_order(&self) -> RunOrder {
+        // Project onto programs: A -> B when A writes something B reads. A
+        // program reading a dataset it wrote itself is excluded, or every
+        // ordinary program would depend on itself and be undetermined.
+        let mut writers: HashMap<EntityId, Vec<EntityId>> = HashMap::new();
+        let mut readers: HashMap<EntityId, Vec<EntityId>> = HashMap::new();
+
+        // Both kinds are stored program -> dataset in `self.edges`; only the
+        // petgraph projection flips `Writes` so cycles are representable.
+        for edge in &self.edges {
+            match edge.kind {
+                EdgeKind::Writes => writers.entry(edge.to).or_default().push(edge.from),
+                EdgeKind::Reads => readers.entry(edge.to).or_default().push(edge.from),
+                _ => {}
+            }
+        }
+
+        let programs: Vec<EntityId> = self
+            .entities
+            .iter()
+            .filter(|e| e.kind == EntityKind::Program)
+            .map(|e| e.id)
+            .collect();
+
+        let mut needs: HashMap<EntityId, BTreeSet<EntityId>> =
+            programs.iter().map(|id| (*id, BTreeSet::new())).collect();
+
+        for (dataset, produced_by) in &writers {
+            for consumer in readers.get(dataset).into_iter().flatten() {
+                for producer in produced_by {
+                    if producer == consumer {
+                        continue;
+                    }
+                    if let Some(set) = needs.get_mut(consumer) {
+                        set.insert(*producer);
+                    }
+                }
+            }
+        }
+
+        // Kahn's algorithm by levels. Whatever still has unmet dependencies
+        // when no further wave can be emitted is circular.
+        let mut remaining: BTreeSet<EntityId> = programs.iter().copied().collect();
+        let mut waves: Vec<Vec<EntityId>> = Vec::new();
+
+        loop {
+            let ready: Vec<EntityId> = remaining
+                .iter()
+                .filter(|id| {
+                    needs
+                        .get(id)
+                        .map(|deps| !deps.iter().any(|d| remaining.contains(d)))
+                        .unwrap_or(true)
+                })
+                .copied()
+                .collect();
+
+            if ready.is_empty() {
+                break;
+            }
+            for id in &ready {
+                remaining.remove(id);
+            }
+            waves.push(ready);
+        }
+
+        RunOrder {
+            waves,
+            undetermined: remaining.into_iter().collect(),
+        }
     }
 
     /// Share of dataset references that are `Literal` or `ResolvedMacroVar`.

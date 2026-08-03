@@ -4,16 +4,29 @@ Every finding Klew can produce. Rule IDs are permanent — once published, an ID
 
 **Categories:** Maintainability, Risk, Efficiency, Traceability, Documentation
 
+**Kinds:** every rule is a `Problem` or a `Limitation` (D013). A Problem is
+something to fix; a Limitation is something Klew could not follow. Limitations
+are shown in their own section of the report with no severity badge, because
+listing "I could not resolve this name" beside "this path will break on another
+machine" is what made the first report unreadable. Unless a rule below says
+otherwise, it is a Problem.
+
+**Every Problem owes a remedy.** The `remedy` field says what to do, in the
+words a clinical programmer would use. A rule whose author cannot say what to
+do about it has not yet established that it is worth reporting — that is the
+test to apply before adding one, not a field to fill in afterwards.
+
 ---
 
 ## Traceability
 
 ### TRACE001 — Unresolvable dataset reference
-**Severity:** High
+**Kind:** Limitation
+**Severity:** Info
 **Detects:** A dataset name that could not be statically resolved, so lineage through it cannot be verified.
 **Evidence:** raw text, `UnresolvableReason`, span
-**Why it matters:** This is the finding that most directly serves an audit. If a regulator asks how a deliverable was derived and part of the chain is dynamic, that gap should be known in advance, not discovered during inspection.
-**Detail template:** `Dataset reference "{raw_text}" at {file}:{line} could not be resolved ({reason}). Lineage through this reference cannot be verified.`
+**Why it matters:** If a regulator asks how a deliverable was derived and part of the chain is dynamic, that gap should be known in advance, not discovered during inspection.
+**Why it is not a defect:** The code is almost always correct — a name built by `call symput` is ordinary SAS, not a mistake. It was originally High severity, which put six unfixable items at the top of the first report and taught the reader to distrust the list. The one reason worth acting on is `UnknownMacroVariable`, where the variable is never assigned anywhere and the name may be a typo; the remedy text says so and stays quiet for the rest.
 
 ### TRACE002 — Include outside project boundary
 **Severity:** Medium
@@ -26,9 +39,10 @@ Every finding Klew can produce. Rule IDs are permanent — once published, an ID
 **Note:** Distinguish from SAS built-in macro functions (`%sysfunc`, `%eval`, `%upcase`, `%str`, `%nrstr`, `%scan`, `%substr`, `%index`, `%length`, `%sysevalf`, `%symexist`) — maintain a built-in list and exclude them.
 
 ### TRACE004 — Dataset read but never written in project
+**Kind:** Limitation
 **Severity:** Info
 **Detects:** A dataset consumed but never produced inside the project.
-**Why it matters:** Usually legitimate (raw data from outside), but it marks the project's true input boundary — which is worth stating explicitly in a lineage report.
+**Why it matters:** It answers "what does this study take as given", which is worth being able to answer quickly. It is not a defect and never was — it is a statement of the project's input boundary. Presented as a finding titled "enters the project from outside" it read as jargon and was the largest group in the first report.
 
 ---
 
@@ -59,9 +73,19 @@ Every finding Klew can produce. Rule IDs are permanent — once published, an ID
 **Note:** Never attribute to an author. Per D010 this reports on the *program*, not the person. The finding says "this program is complex, undocumented, and untouched," never "X wrote this."
 
 ### RISK005 — Unparseable program
+**Kind:** Limitation
 **Severity:** Medium
 **Detects:** A file that produced parse diagnostics severe enough that facts could not be reliably extracted.
-**Why it matters:** Honest reporting of Klew's own coverage. A user must know which parts of their project weren't analysed.
+**Why it matters:** Honest reporting of Klew's own coverage. A user must know which parts of their project weren't analysed — a program with no findings because it was never read must not look like a clean one.
+**Remedy:** Points the reader at the fork that matters: if SAS runs the file happily then Klew has the bug, and if SAS complains too there is an unclosed quote or comment worth fixing.
+
+### RISK006 — Driver runs a program before its input exists
+**Severity:** Critical
+**Detects:** A driver whose `%include` order runs a program that reads a dataset before the program that creates it, where nothing earlier in the driver creates that dataset.
+**Evidence:** driver, reader and its step number, writer and its step number, dataset
+**Why it matters:** The only rule that means the numbers being shipped may be wrong, which is why it is the only Critical one. A driver's include list is a hand-maintained execution order sitting next to a dependency order Klew can compute. Nobody reviews the driver — people review the programs — so a mistake there survives review. The dangerous case is not the run that fails; it is the run that succeeds because a previous run left a copy of the dataset behind, so the step uses stale data and the log says nothing.
+**What makes something a driver:** it includes two or more other programs *and* creates no data of its own. Include count alone is not enough — in a well-structured study every program includes a setup file and a macro library, and counting those made every program a driver.
+**False-positive guards:** a reader that also writes the dataset is skipped (Klew does not model statement order within a program well enough to judge); a dataset created by an earlier step is fine even if a later step rebuilds it; a dataset no step creates is an external input and TRACE004's business. One finding per (reader, dataset), so one misplaced program does not produce a finding per step after it.
 
 ---
 
@@ -80,12 +104,19 @@ Every finding Klew can produce. Rule IDs are permanent — once published, an ID
 **Caveat:** may be called dynamically or from outside the project. Detail text should acknowledge this rather than asserting it's certainly dead.
 
 ### DEAD002 — Dataset written but never read
-**Severity:** Low
+**Severity:** Info
 **Detects:** A dataset with `Writes` edges but no `Reads` edges.
-**Caveat:** may be a final deliverable. Consider allowing a config pattern for known output datasets to suppress false positives.
+**Caveat:** there are three normal explanations — a final deliverable, a QC or debug dataset, and something the next study area picks up — and all three are fine. This can therefore only ever be a question, never an assertion, and it is worded as one. It sits at Info for that reason: ranked any higher it trains people to skim past the list it is in. A config pattern for known output datasets remains worth adding.
 
 ### DEAD003 — Macro variable assigned but never used
 **Severity:** Info
+
+### DEAD004 — Program no driver runs
+**Severity:** Low
+**Detects:** A program not reachable from any driver, directly or through anything a driver includes. Silent when the study has no driver at all — there is then nothing to be absent from, and every program would be reported.
+**Evidence:** the drivers that were searched
+**Why it matters:** Asked from the other side, this is "is a deliverable quietly missing from the production run?". A finished-looking program nothing runs is either an oversight or leftovers, and both are worth a minute before database lock.
+**Caveat, and why this is Low:** a program can legitimately be run by hand, and a driver built on `call execute` generates its calls at run time so Klew cannot see them at all. The text says so rather than asserting the program is dead.
 
 ### HARD001 — Hardcoded path
 **Severity:** Medium

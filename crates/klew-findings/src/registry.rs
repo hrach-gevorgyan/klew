@@ -47,14 +47,19 @@ pub fn evaluate(context: &AnalysisContext) -> Vec<Finding> {
                 id.clone(),
                 rule.category(),
                 severity,
+                rule.kind(),
             ));
             next_id += 1;
         }
     }
 
+    // Problems before limitations regardless of severity: a High-severity
+    // "could not follow this name" must never outrank a Medium "this path
+    // will break on another machine" in the list a programmer reads first.
     findings.sort_by(|a, b| {
-        b.severity
-            .cmp(&a.severity)
+        a.kind
+            .cmp(&b.kind)
+            .then_with(|| b.severity.cmp(&a.severity))
             .then_with(|| a.rule.as_str().cmp(b.rule.as_str()))
             .then_with(|| a.id.0.cmp(&b.id.0))
     });

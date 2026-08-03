@@ -85,6 +85,22 @@ pub enum Fact {
     },
     /// A format defined by `proc format`.
     DefinesFormat { name: String, at: SourceSpan },
+    /// A deliverable leaving SAS: an ODS destination with a `file=`, a
+    /// `PROC EXPORT`, or a configured output macro.
+    ///
+    /// The study's actual product. Without this, lineage ends at the last
+    /// scratch dataset and the tables the study exists to produce never appear.
+    ProducesOutput {
+        /// Normalized identity: the file name without its directory,
+        /// uppercased. Two programs writing the same report to different roots
+        /// produce one deliverable, not two.
+        name: String,
+        /// Exactly as written.
+        raw: String,
+        kind: klew_model::OutputKind,
+        at: SourceSpan,
+        resolution: Resolution,
+    },
 }
 
 impl Fact {
@@ -98,7 +114,8 @@ impl Fact {
             | Fact::AssignsLibref { at, .. }
             | Fact::AssignsMacroVar { at, .. }
             | Fact::UsesMacroVar { at, .. }
-            | Fact::DefinesFormat { at, .. } => *at,
+            | Fact::DefinesFormat { at, .. }
+            | Fact::ProducesOutput { at, .. } => *at,
         }
     }
 

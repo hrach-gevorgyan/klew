@@ -4,38 +4,47 @@ expression: "render(\"simple_study\")"
 ---
 9 findings
 
-[Medium] HARD001 Hardcoded path in programs/01_setup.sas @ 10:14
-  programs/01_setup.sas:10 contains the absolute path `/data/study/raw`. The study will not run anywhere that path does not exist, which is the most common reason a handover fails.
+[Problem/Medium] HARD001 This path only exists on one machine: /data/study/raw @ 10:14
+  Line 10 writes out the full path `/data/study/raw`. On anyone else's machine, on the validation server, or after a folder is reorganised, this line fails or — worse — silently points at the wrong data. It is the single most common reason a study will not run for the person who inherits it.
+  do: Set the root once in a %let at the top of the study (or in the autoexec) and build this path from it, so moving the study means changing one line.
   cost: —
 
-[Medium] HARD001 Hardcoded path in programs/01_setup.sas @ 11:14
-  programs/01_setup.sas:11 contains the absolute path `/data/study/sdtm`. The study will not run anywhere that path does not exist, which is the most common reason a handover fails.
+[Problem/Medium] HARD001 This path only exists on one machine: /data/study/sdtm @ 11:14
+  Line 11 writes out the full path `/data/study/sdtm`. On anyone else's machine, on the validation server, or after a folder is reorganised, this line fails or — worse — silently points at the wrong data. It is the single most common reason a study will not run for the person who inherits it.
+  do: Set the root once in a %let at the top of the study (or in the autoexec) and build this path from it, so moving the study means changing one line.
   cost: —
 
-[Medium] HARD001 Hardcoded path in programs/01_setup.sas @ 12:14
-  programs/01_setup.sas:12 contains the absolute path `/data/study/adam`. The study will not run anywhere that path does not exist, which is the most common reason a handover fails.
+[Problem/Medium] HARD001 This path only exists on one machine: /data/study/adam @ 12:14
+  Line 12 writes out the full path `/data/study/adam`. On anyone else's machine, on the validation server, or after a folder is reorganised, this line fails or — worse — silently points at the wrong data. It is the single most common reason a study will not run for the person who inherits it.
+  do: Set the root once in a %let at the top of the study (or in the autoexec) and build this path from it, so moving the study means changing one line.
   cost: —
 
-[Medium] HARD001 Hardcoded path in programs/06_tlf_ae_summary.sas @ 22:14
-  programs/06_tlf_ae_summary.sas:22 contains the absolute path `/data/study/output/t_ae_summary.rtf`. The study will not run anywhere that path does not exist, which is the most common reason a handover fails.
+[Problem/Medium] HARD001 This path only exists on one machine: /data/study/output/t_ae_summary.rtf @ 22:14
+  Line 22 writes out the full path `/data/study/output/t_ae_summary.rtf`. On anyone else's machine, on the validation server, or after a folder is reorganised, this line fails or — worse — silently points at the wrong data. It is the single most common reason a study will not run for the person who inherits it.
+  do: Set the root once in a %let at the top of the study (or in the autoexec) and build this path from it, so moving the study means changing one line.
   cost: —
 
-[Medium] HARD001 Hardcoded path in programs/07_listing_dm.sas @ 25:14
-  programs/07_listing_dm.sas:25 contains the absolute path `/data/study/output/l_subjects.rtf`. The study will not run anywhere that path does not exist, which is the most common reason a handover fails.
+[Problem/Medium] HARD001 This path only exists on one machine: /data/study/output/l_subjects.rtf @ 25:14
+  Line 25 writes out the full path `/data/study/output/l_subjects.rtf`. On anyone else's machine, on the validation server, or after a folder is reorganised, this line fails or — worse — silently points at the wrong data. It is the single most common reason a study will not run for the person who inherits it.
+  do: Set the root once in a %let at the top of the study (or in the autoexec) and build this path from it, so moving the study means changing one line.
   cost: —
 
-[Info] DEAD003 &CUTOFF is assigned and never used @ 8:1
-  &CUTOFF is set at programs/01_setup.sas:8 and never referenced in the scanned project. It may be read by code outside it.
+[Problem/Info] DEAD003 &CUTOFF is set but never used @ 8:1
+  Line 8 of programs/01_setup.sas does a %let for &CUTOFF, and nothing in this folder ever reads it back. Often a leftover from an earlier version; occasionally it means the place that should use it has a typo in the name.
+  do: Check whether something nearby was meant to use &CUTOFF. If not, delete the %let.
   cost: —
 
-[Info] DEAD003 &STUDYID is assigned and never used @ 7:1
-  &STUDYID is set at programs/01_setup.sas:7 and never referenced in the scanned project. It may be read by code outside it.
+[Problem/Info] DEAD003 &STUDYID is set but never used @ 7:1
+  Line 7 of programs/01_setup.sas does a %let for &STUDYID, and nothing in this folder ever reads it back. Often a leftover from an earlier version; occasionally it means the place that should use it has a typo in the name.
+  do: Check whether something nearby was meant to use &STUDYID. If not, delete the %let.
   cost: —
 
-[Info] TRACE004 RAW.DEMOG enters the project from outside @ 10:8
-  RAW.DEMOG is read by this project but never written in it, so it is one of the study's inputs. Usually expected for raw or external data; worth confirming that is what it is.
+[Limitation/Info] TRACE004 RAW.DEMOG is a starting input to this study @ 10:8
+  Some program here reads RAW.DEMOG, but nothing here creates it. So it arrives from somewhere else — raw data, a transfer, another study area, or a library set up before this code runs.
+  do: Nothing to fix if that is expected. If you thought this study built this dataset, then the program that builds it is missing from the folder you scanned.
   cost: —
 
-[Info] TRACE004 RAW.AELOG enters the project from outside @ 10:8
-  RAW.AELOG is read by this project but never written in it, so it is one of the study's inputs. Usually expected for raw or external data; worth confirming that is what it is.
+[Limitation/Info] TRACE004 RAW.AELOG is a starting input to this study @ 10:8
+  Some program here reads RAW.AELOG, but nothing here creates it. So it arrives from somewhere else — raw data, a transfer, another study area, or a library set up before this code runs.
+  do: Nothing to fix if that is expected. If you thought this study built this dataset, then the program that builds it is missing from the folder you scanned.
   cost: —

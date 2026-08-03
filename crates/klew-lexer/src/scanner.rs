@@ -101,6 +101,16 @@ impl<'a> Scanner<'a> {
         let Some(b) = self.byte(start) else { return };
 
         match b {
+            // A UTF-8 byte order mark at the very start of the file. Windows
+            // SAS editors write one routinely, and without this it fell to the
+            // `Unknown` arm below, which clears `at_statement_start` — so a
+            // `%macro` on line 1 stopped being a definition and the macro was
+            // reported as called-but-never-defined. It is emitted as trivia
+            // rather than skipped, because tokens must still tile the source.
+            0xEF if start == 0 && self.byte(1) == Some(0xBB) && self.byte(2) == Some(0xBF) => {
+                self.pos = start + 3;
+                self.push(start, TokenKind::Whitespace);
+            }
             b' ' | b'\t' | b'\r' | b'\n' | 0x0b | 0x0c => self.scan_whitespace(start),
             b'/' if self.byte(start + 1) == Some(b'*') => self.scan_block_comment(start),
             b'*' if self.at_statement_start => self.scan_to_semicolon(

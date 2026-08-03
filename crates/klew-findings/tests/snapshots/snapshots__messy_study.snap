@@ -2,224 +2,299 @@
 source: crates/klew-findings/tests/snapshots.rs
 expression: "render(\"messy_study\")"
 ---
-55 findings
+59 findings
 
-[High] RISK003 Circular dependency between 2 entities @ 9:1
-  MACROS/MSTD_SETUP.SAS, MACROS/MSTD_UTIL.SAS depend on each other in a cycle. Execution order is undefined and any change has to be reasoned about as a group.
+[Problem/High] RISK003 MACROS/MSTD_SETUP.SAS and MACROS/MSTD_UTIL.SAS depend on each other in a loop @ 9:1
+  MACROS/MSTD_SETUP.SAS needs MACROS/MSTD_UTIL.SAS needs MACROS/MSTD_SETUP.SAS. Because the loop closes, there is no order in which all of these are fully set up before the others use them — whichever runs first sees the other half-finished. In practice it works today only because of the order things happen to be called in, and changing any one of them can break the others in ways the log will not obviously blame on this.
+  do: Find the one link that closes the loop and break it. Usually that means moving the shared thing — the %let block, the format, the lookup dataset — into its own file that both sides include, so neither has to reach into the other.
   cost: —
 
-[High] TRACE001 Unresolvable dataset reference `&outds` @ 12:9
-  The dataset written at macros/m_unused_legacy.sas:12 is named `&outds`, which needs macro resolution Klew does not perform, such as && or a loop variable. Lineage through this reference cannot be verified.
-  cost: —
-
-[High] TRACE001 Unresolvable dataset reference `&inds` @ 13:11
-  The dataset read at macros/m_unused_legacy.sas:13 is named `&inds`, which needs macro resolution Klew does not perform, such as && or a loop variable. Lineage through this reference cannot be verified.
-  cost: —
-
-[High] TRACE001 Unresolvable dataset reference `&evtsrc` @ 15:8
-  The dataset read at programs/09_adam_adtte.sas:15 is named `&evtsrc`, which is set from data at run time by call symput, so its value is not in the source. Lineage through this reference cannot be verified.
-  cost: —
-
-[High] TRACE001 Unresolvable dataset reference `&ttelib..&ttends` @ 26:6
-  The dataset written at programs/09_adam_adtte.sas:26 is named `&ttelib..&ttends`, which is set from data at run time by call symput, so its value is not in the source. Lineage through this reference cannot be verified.
-  cost: —
-
-[High] TRACE001 Unresolvable dataset reference `&tgt` @ 20:9
-  The dataset written at programs/17_driver_call_execute.sas:20 is named `&tgt`, which needs macro resolution Klew does not perform, such as && or a loop variable. Lineage through this reference cannot be verified.
-  cost: —
-
-[High] TRACE001 Unresolvable dataset reference `&src` @ 21:11
-  The dataset read at programs/17_driver_call_execute.sas:21 is named `&src`, which needs macro resolution Klew does not perform, such as && or a loop variable. Lineage through this reference cannot be verified.
-  cost: —
-
-[Medium] DUP001 98-token block duplicated in 2 places @ 15:36
-  The same 98-token block appears at programs/06_adam_adae.sas:15, programs/07_adam_advs.sas:16. A change to one copy has to be made to all of them, and the copies drift apart when it is not.
+[Problem/Medium] DUP001 The same ~23 lines of code appear in 2 places @ 15:36
+  Copies at programs/06_adam_adae.sas:15, programs/07_adam_advs.sas:16. When a spec changes, all 2 have to be edited, and the one that gets missed is the one that produces a table nobody reconciles until late. This is the most common source of two outputs that disagree.
+  do: Pull the block into one macro and call it from each place. If the copies already differ slightly, the differences are the parameters.
   cost: 1.15h
 
-[Medium] HARD001 Hardcoded path in macros/mstd_setup.sas @ 14:17
-  macros/mstd_setup.sas:14 contains the absolute path `\\fileserver\studies\abc001\raw`. The study will not run anywhere that path does not exist, which is the most common reason a handover fails.
+[Problem/Medium] HARD001 This path only exists on one machine: \\fileserver\studies\abc001\raw @ 14:17
+  Line 14 writes out the full path `\\fileserver\studies\abc001\raw`. On anyone else's machine, on the validation server, or after a folder is reorganised, this line fails or — worse — silently points at the wrong data. It is the single most common reason a study will not run for the person who inherits it.
+  do: Set the root once in a %let at the top of the study (or in the autoexec) and build this path from it, so moving the study means changing one line.
   cost: —
 
-[Medium] HARD001 Hardcoded path in macros/mstd_setup.sas @ 15:17
-  macros/mstd_setup.sas:15 contains the absolute path `/data/study/abc001/sdtm`. The study will not run anywhere that path does not exist, which is the most common reason a handover fails.
+[Problem/Medium] HARD001 This path only exists on one machine: /data/study/abc001/sdtm @ 15:17
+  Line 15 writes out the full path `/data/study/abc001/sdtm`. On anyone else's machine, on the validation server, or after a folder is reorganised, this line fails or — worse — silently points at the wrong data. It is the single most common reason a study will not run for the person who inherits it.
+  do: Set the root once in a %let at the top of the study (or in the autoexec) and build this path from it, so moving the study means changing one line.
   cost: —
 
-[Medium] HARD001 Hardcoded path in macros/mstd_setup.sas @ 16:17
-  macros/mstd_setup.sas:16 contains the absolute path `/data/study/abc001/adam`. The study will not run anywhere that path does not exist, which is the most common reason a handover fails.
+[Problem/Medium] HARD001 This path only exists on one machine: /data/study/abc001/adam @ 16:17
+  Line 16 writes out the full path `/data/study/abc001/adam`. On anyone else's machine, on the validation server, or after a folder is reorganised, this line fails or — worse — silently points at the wrong data. It is the single most common reason a study will not run for the person who inherits it.
+  do: Set the root once in a %let at the top of the study (or in the autoexec) and build this path from it, so moving the study means changing one line.
   cost: —
 
-[Medium] HARD001 Hardcoded path in macros/mstd_setup.sas @ 17:17
-  macros/mstd_setup.sas:17 contains the absolute path `/data/study/abc001/qc`. The study will not run anywhere that path does not exist, which is the most common reason a handover fails.
+[Problem/Medium] HARD001 This path only exists on one machine: /data/study/abc001/qc @ 17:17
+  Line 17 writes out the full path `/data/study/abc001/qc`. On anyone else's machine, on the validation server, or after a folder is reorganised, this line fails or — worse — silently points at the wrong data. It is the single most common reason a study will not run for the person who inherits it.
+  do: Set the root once in a %let at the top of the study (or in the autoexec) and build this path from it, so moving the study means changing one line.
   cost: —
 
-[Medium] HARD001 Hardcoded path in macros/mstd_setup.sas @ 18:17
-  macros/mstd_setup.sas:18 contains the absolute path `/data/study/abc001/archive`. The study will not run anywhere that path does not exist, which is the most common reason a handover fails.
+[Problem/Medium] HARD001 This path only exists on one machine: /data/study/abc001/archive @ 18:17
+  Line 18 writes out the full path `/data/study/abc001/archive`. On anyone else's machine, on the validation server, or after a folder is reorganised, this line fails or — worse — silently points at the wrong data. It is the single most common reason a study will not run for the person who inherits it.
+  do: Set the root once in a %let at the top of the study (or in the autoexec) and build this path from it, so moving the study means changing one line.
   cost: —
 
-[Medium] HARD001 Hardcoded path in programs/13_listing_ae.sas @ 17:14
-  programs/13_listing_ae.sas:17 contains the absolute path `C:\studies\abc001\output\l_ae_listing.rtf`. The study will not run anywhere that path does not exist, which is the most common reason a handover fails.
+[Problem/Medium] HARD001 This path only exists on one machine: …\studies\abc001\output\l_ae_listing.rtf @ 17:14
+  Line 17 writes out the full path `C:\studies\abc001\output\l_ae_listing.rtf`. On anyone else's machine, on the validation server, or after a folder is reorganised, this line fails or — worse — silently points at the wrong data. It is the single most common reason a study will not run for the person who inherits it.
+  do: Set the root once in a %let at the top of the study (or in the autoexec) and build this path from it, so moving the study means changing one line.
   cost: —
 
-[Medium] HARD001 Hardcoded path in programs/15_run_all.sas @ 25:10
-  programs/15_run_all.sas:25 contains the absolute path `\\fileserver\global\macros\archive_outputs.sas`. The study will not run anywhere that path does not exist, which is the most common reason a handover fails.
+[Problem/Medium] HARD001 This path only exists on one machine: …erver\global\macros\archive_outputs.sas @ 25:10
+  Line 25 writes out the full path `\\fileserver\global\macros\archive_outputs.sas`. On anyone else's machine, on the validation server, or after a folder is reorganised, this line fails or — worse — silently points at the wrong data. It is the single most common reason a study will not run for the person who inherits it.
+  do: Set the root once in a %let at the top of the study (or in the autoexec) and build this path from it, so moving the study means changing one line.
   cost: —
 
-[Medium] HARD001 Hardcoded path in programs/18_import_external.sas @ 7:17
-  programs/18_import_external.sas:7 contains the absolute path `\\fileserver\studies\abc001\raw\site_enrollment.xlsx`. The study will not run anywhere that path does not exist, which is the most common reason a handover fails.
+[Problem/Medium] HARD001 This path only exists on one machine: …studies\abc001\raw\site_enrollment.xlsx @ 7:17
+  Line 7 writes out the full path `\\fileserver\studies\abc001\raw\site_enrollment.xlsx`. On anyone else's machine, on the validation server, or after a folder is reorganised, this line fails or — worse — silently points at the wrong data. It is the single most common reason a study will not run for the person who inherits it.
+  do: Set the root once in a %let at the top of the study (or in the autoexec) and build this path from it, so moving the study means changing one line.
   cost: —
 
-[Medium] HARD001 Hardcoded path in programs/18_import_external.sas @ 8:15
-  programs/18_import_external.sas:8 contains the absolute path `/data/study/abc001/sdtm`. The study will not run anywhere that path does not exist, which is the most common reason a handover fails.
+[Problem/Medium] HARD001 This path only exists on one machine: /data/study/abc001/sdtm @ 8:15
+  Line 8 writes out the full path `/data/study/abc001/sdtm`. On anyone else's machine, on the validation server, or after a folder is reorganised, this line fails or — worse — silently points at the wrong data. It is the single most common reason a study will not run for the person who inherits it.
+  do: Set the root once in a %let at the top of the study (or in the autoexec) and build this path from it, so moving the study means changing one line.
   cost: —
 
-[Medium] HARD001 Hardcoded path in programs/18_import_external.sas @ 19:22
-  programs/18_import_external.sas:19 contains the absolute path `\\fileserver\studies\abc001\raw\deviations.csv`. The study will not run anywhere that path does not exist, which is the most common reason a handover fails.
+[Problem/Medium] HARD001 This path only exists on one machine: …erver\studies\abc001\raw\deviations.csv @ 19:22
+  Line 19 writes out the full path `\\fileserver\studies\abc001\raw\deviations.csv`. On anyone else's machine, on the validation server, or after a folder is reorganised, this line fails or — worse — silently points at the wrong data. It is the single most common reason a study will not run for the person who inherits it.
+  do: Set the root once in a %let at the top of the study (or in the autoexec) and build this path from it, so moving the study means changing one line.
   cost: —
 
-[Medium] TRACE002 Include outside the project: "\\fileserver\global\macros\archive_outputs.sas" @ 25:1
-  programs/15_run_all.sas:25 includes `"\\fileserver\global\macros\archive_outputs.sas"`, which is outside the scanned project. That code is not versioned or reviewed with this study, so it can change underneath it.
+[Problem/Medium] TRACE002 This study runs code from outside it: "\\fileserver\global\macros\archive_outputs.sas" @ 25:1
+  Line 25 of programs/15_run_all.sas pulls in `"\\fileserver\global\macros\archive_outputs.sas"`, which lives outside the folder being audited. Whoever owns that file can change it without touching this study, and a rerun a year from now may not do what it does today.
+  do: Either copy the file into the study and include it from there, or record which version it was in the program header. If it is a shared standard macro library, that is normal — say so in the header so the next reader does not have to work it out.
   cost: —
 
-[Low] DEAD001 No call found to %LEGACY_FLAGS @ 10:1
-  %LEGACY_FLAGS is defined at macros/m_unused_legacy.sas:10 and nothing in the scanned project calls it by name. It may still be called from outside the project, or indirectly through a macro variable, which Klew cannot see.
+[Problem/Low] DEAD001 Nothing here calls %LEGACY_FLAGS @ 10:1
+  %LEGACY_FLAGS is defined in macros/m_unused_legacy.sas but no program in this folder calls it. Either it is left over from a previous version of the study, or it is called from somewhere Klew cannot see — a job outside this folder, or through a macro variable like %&name.
+  do: Search the wider study area for `%LEGACY_FLAGS` before deleting it. If nothing turns up, delete it — an unused macro that still compiles is one more thing a reviewer has to read and rule out.
   cost: —
 
-[Low] DEAD001 No call found to %DTC2NUM @ 19:1
-  %DTC2NUM is defined at macros/mstd_util.sas:19 and nothing in the scanned project calls it by name. It may still be called from outside the project, or indirectly through a macro variable, which Klew cannot see.
+[Problem/Low] DEAD001 Nothing here calls %DTC2NUM @ 19:1
+  %DTC2NUM is defined in macros/mstd_util.sas but no program in this folder calls it. Either it is left over from a previous version of the study, or it is called from somewhere Klew cannot see — a job outside this folder, or through a macro variable like %&name.
+  do: Search the wider study area for `%DTC2NUM` before deleting it. If nothing turns up, delete it — an unused macro that still compiles is one more thing a reviewer has to read and rule out.
   cost: —
 
-[Low] DEAD002 WORK.DUPCHECK is written and never read @ 7:9
-  WORK.DUPCHECK is produced at macros/m_check_dup.sas:7 and nothing in the project reads it. That is expected for a final deliverable, and worth checking otherwise.
+[Problem/Low] DEAD004 Nothing runs macros/m_unused_legacy.sas @ 1:1
+  macros/m_unused_legacy.sas is not reached from PROGRAMS/15_RUN_ALL.SAS, directly or through anything it includes. So it is not part of the run this study performs. That is fine for a one-off or a program someone runs by hand — and not fine if it was meant to be in the production run, because then a deliverable is quietly missing.
+  do: Decide which it is. If it belongs in the run, add it to the driver in the right place. If it does not, move it out of the programs folder so the next person does not have to work this out again.
   cost: —
 
-[Low] DEAD002 QC.ADSL_DIFF is written and never read @ 35:18
-  QC.ADSL_DIFF is produced at programs/14_qc_adsl.sas:35 and nothing in the project reads it. That is expected for a final deliverable, and worth checking otherwise.
+[Problem/Low] DEAD004 Nothing runs programs/16_adhoc_20240115.sas @ 1:1
+  programs/16_adhoc_20240115.sas is not reached from PROGRAMS/15_RUN_ALL.SAS, directly or through anything it includes. So it is not part of the run this study performs. That is fine for a one-off or a program someone runs by hand — and not fine if it was meant to be in the production run, because then a deliverable is quietly missing.
+  do: Decide which it is. If it belongs in the run, add it to the driver in the right place. If it does not, move it out of the programs folder so the next person does not have to work this out again.
   cost: —
 
-[Low] DEAD002 WORK.ENROLLMENT is written and never read @ 10:6
-  WORK.ENROLLMENT is produced at programs/18_import_external.sas:10 and nothing in the project reads it. That is expected for a final deliverable, and worth checking otherwise.
+[Problem/Low] DEAD004 Nothing runs programs/17_driver_call_execute.sas @ 1:1
+  programs/17_driver_call_execute.sas is not reached from PROGRAMS/15_RUN_ALL.SAS, directly or through anything it includes. So it is not part of the run this study performs. That is fine for a one-off or a program someone runs by hand — and not fine if it was meant to be in the production run, because then a deliverable is quietly missing.
+  do: Decide which it is. If it belongs in the run, add it to the driver in the right place. If it does not, move it out of the programs folder so the next person does not have to work this out again.
   cost: —
 
-[Low] DEAD002 WORK.DEV_FLAGGED is written and never read @ 27:6
-  WORK.DEV_FLAGGED is produced at programs/18_import_external.sas:27 and nothing in the project reads it. That is expected for a final deliverable, and worth checking otherwise.
+[Problem/Low] DEAD004 Nothing runs programs/18_import_external.sas @ 1:1
+  programs/18_import_external.sas is not reached from PROGRAMS/15_RUN_ALL.SAS, directly or through anything it includes. So it is not part of the run this study performs. That is fine for a one-off or a program someone runs by hand — and not fine if it was meant to be in the production run, because then a deliverable is quietly missing.
+  do: Decide which it is. If it belongs in the run, add it to the driver in the right place. If it does not, move it out of the programs folder so the next person does not have to work this out again.
   cost: —
 
-[Low] DOC001 macros/m_check_dup.sas has no header comment @ 1:1
-  No comment appears in the first 20 lines of macros/m_check_dup.sas. A reader has to infer what it does, what it needs and what it produces.
+[Problem/Low] DOC001 macros/m_check_dup.sas does not say what it is for @ 1:1
+  There is no comment in the first 20 lines. Anyone opening this file — including you in a year — has to read the whole thing to work out what it produces and what it needs to run.
+  do: Four lines at the top is enough: what it produces, what it reads, which spec or SAP section it implements, and anything surprising about how it does it.
   cost: —
 
-[Low] DOC001 programs/02_sdtm_ae.sas has no header comment @ 1:1
-  No comment appears in the first 20 lines of programs/02_sdtm_ae.sas. A reader has to infer what it does, what it needs and what it produces.
+[Problem/Low] DOC001 programs/02_sdtm_ae.sas does not say what it is for @ 1:1
+  There is no comment in the first 20 lines. Anyone opening this file — including you in a year — has to read the whole thing to work out what it produces and what it needs to run.
+  do: Four lines at the top is enough: what it produces, what it reads, which spec or SAP section it implements, and anything surprising about how it does it.
   cost: —
 
-[Low] DOC001 programs/03_sdtm_vs.sas has no header comment @ 1:1
-  No comment appears in the first 20 lines of programs/03_sdtm_vs.sas. A reader has to infer what it does, what it needs and what it produces.
+[Problem/Low] DOC001 programs/03_sdtm_vs.sas does not say what it is for @ 1:1
+  There is no comment in the first 20 lines. Anyone opening this file — including you in a year — has to read the whole thing to work out what it produces and what it needs to run.
+  do: Four lines at the top is enough: what it produces, what it reads, which spec or SAP section it implements, and anything surprising about how it does it.
   cost: —
 
-[Low] DOC001 programs/04_sdtm_lb.sas has no header comment @ 1:1
-  No comment appears in the first 20 lines of programs/04_sdtm_lb.sas. A reader has to infer what it does, what it needs and what it produces.
+[Problem/Low] DOC001 programs/04_sdtm_lb.sas does not say what it is for @ 1:1
+  There is no comment in the first 20 lines. Anyone opening this file — including you in a year — has to read the whole thing to work out what it produces and what it needs to run.
+  do: Four lines at the top is enough: what it produces, what it reads, which spec or SAP section it implements, and anything surprising about how it does it.
   cost: —
 
-[Low] DOC001 programs/10_tlf_demographics.sas has no header comment @ 1:1
-  No comment appears in the first 20 lines of programs/10_tlf_demographics.sas. A reader has to infer what it does, what it needs and what it produces.
+[Problem/Low] DOC001 programs/10_tlf_demographics.sas does not say what it is for @ 1:1
+  There is no comment in the first 20 lines. Anyone opening this file — including you in a year — has to read the whole thing to work out what it produces and what it needs to run.
+  do: Four lines at the top is enough: what it produces, what it reads, which spec or SAP section it implements, and anything surprising about how it does it.
   cost: —
 
-[Low] DOC001 programs/11_tlf_ae_summary.sas has no header comment @ 1:1
-  No comment appears in the first 20 lines of programs/11_tlf_ae_summary.sas. A reader has to infer what it does, what it needs and what it produces.
+[Problem/Low] DOC001 programs/11_tlf_ae_summary.sas does not say what it is for @ 1:1
+  There is no comment in the first 20 lines. Anyone opening this file — including you in a year — has to read the whole thing to work out what it produces and what it needs to run.
+  do: Four lines at the top is enough: what it produces, what it reads, which spec or SAP section it implements, and anything surprising about how it does it.
   cost: —
 
-[Low] DOC001 programs/12_tlf_vs_shift.sas has no header comment @ 1:1
-  No comment appears in the first 20 lines of programs/12_tlf_vs_shift.sas. A reader has to infer what it does, what it needs and what it produces.
+[Problem/Low] DOC001 programs/12_tlf_vs_shift.sas does not say what it is for @ 1:1
+  There is no comment in the first 20 lines. Anyone opening this file — including you in a year — has to read the whole thing to work out what it produces and what it needs to run.
+  do: Four lines at the top is enough: what it produces, what it reads, which spec or SAP section it implements, and anything surprising about how it does it.
   cost: —
 
-[Low] DOC001 programs/13_listing_ae.sas has no header comment @ 1:1
-  No comment appears in the first 20 lines of programs/13_listing_ae.sas. A reader has to infer what it does, what it needs and what it produces.
+[Problem/Low] DOC001 programs/13_listing_ae.sas does not say what it is for @ 1:1
+  There is no comment in the first 20 lines. Anyone opening this file — including you in a year — has to read the whole thing to work out what it produces and what it needs to run.
+  do: Four lines at the top is enough: what it produces, what it reads, which spec or SAP section it implements, and anything surprising about how it does it.
   cost: —
 
-[Low] DOC001 programs/16_adhoc_20240115.sas has no header comment @ 1:1
-  No comment appears in the first 20 lines of programs/16_adhoc_20240115.sas. A reader has to infer what it does, what it needs and what it produces.
+[Problem/Low] DOC001 programs/16_adhoc_20240115.sas does not say what it is for @ 1:1
+  There is no comment in the first 20 lines. Anyone opening this file — including you in a year — has to read the whole thing to work out what it produces and what it needs to run.
+  do: Four lines at the top is enough: what it produces, what it reads, which spec or SAP section it implements, and anything surprising about how it does it.
   cost: —
 
-[Low] DOC002 %CHECK_DUP is undocumented @ 1:1
-  %CHECK_DUP at macros/m_check_dup.sas:1 has no comment explaining what it does or what its parameters mean. Callers have to read the body to find out.
+[Problem/Low] DOC002 %CHECK_DUP has no comment explaining it @ 1:1
+  Defined at line 1 of macros/m_check_dup.sas and 15 lines long, with nothing saying what it does or what to pass it. Every caller has to read the body to find out, and read it again next time.
+  do: One line for what it does, and one line per parameter saying what a valid value looks like.
   cost: —
 
-[Low] EFF001 SDTM.AE is sorted twice by the same keys @ 33:1
-  SDTM.AE is sorted by `usubjid aestdtc` at programs/02_sdtm_ae.sas:33 and again at programs/02_sdtm_ae.sas:37, with no intervening write. The second sort has no effect.
+[Problem/Low] EFF001 SDTM.AE is sorted twice by the same variables @ 33:1
+  Sorted by `usubjid aestdtc` at line 33, then by the same variables again at line 37, and nothing changes the dataset in between. The second sort does no work. On a large dataset that is real run time for nothing.
+  do: Delete the sort at line 37.
   cost: —
 
-[Low] EFF001 WORK.AE_LISTING is sorted twice by the same keys @ 9:1
-  WORK.AE_LISTING is sorted by `trt01p usubjid aestdtc` at programs/13_listing_ae.sas:9 and again at programs/13_listing_ae.sas:13, with no intervening write. The second sort has no effect.
+[Problem/Low] EFF001 WORK.AE_LISTING is sorted twice by the same variables @ 9:1
+  Sorted by `trt01p usubjid aestdtc` at line 9, then by the same variables again at line 13, and nothing changes the dataset in between. The second sort does no work. On a large dataset that is real run time for nothing.
+  do: Delete the sort at line 13.
   cost: —
 
-[Low] EFF002 SDTM.AE is read 3 times in one program @ 33:16
-  programs/02_sdtm_ae.sas reads SDTM.AE 3 times. Worth a look at whether one pass could do the work of several — this is a suggestion, not a defect, and separate passes are often the clearer code.
+[Problem/Low] EFF002 SDTM.AE is read 3 times in one program @ 33:16
+  programs/02_sdtm_ae.sas opens SDTM.AE 3 separate times. Sometimes that is the clearest way to write it and the dataset is small. On a big one it is 3 full passes where one might do.
+  do: Only worth changing if this dataset is large. If it is, see whether a single pass with by-group processing, or one summary step feeding the rest, would replace the repeats. Clear code beats a marginal saving.
   cost: —
 
-[Low] EFF002 WORK.AE_LISTING is read 3 times in one program @ 9:16
-  programs/13_listing_ae.sas reads WORK.AE_LISTING 3 times. Worth a look at whether one pass could do the work of several — this is a suggestion, not a defect, and separate passes are often the clearer code.
+[Problem/Low] EFF002 WORK.AE_LISTING is read 3 times in one program @ 9:16
+  programs/13_listing_ae.sas opens WORK.AE_LISTING 3 separate times. Sometimes that is the clearest way to write it and the dataset is small. On a big one it is 3 full passes where one might do.
+  do: Only worth changing if this dataset is large. If it is, see whether a single pass with by-group processing, or one summary step feeding the rest, would replace the repeats. Clear code beats a marginal saving.
   cost: —
 
-[Info] EFF003 ADAM.ADAE is read in full, then subset @ 12:4
-  programs/11_tlf_ae_summary.sas:12 reads ADAM.ADAE and then discards rows with a subsetting if. A `where=` on the set statement would read fewer rows. Worth reviewing on a large dataset.
+[Problem/Info] DEAD002 WORK.DUPCHECK is created but nothing here uses it @ 7:9
+  WORK.DUPCHECK is written at line 7 of macros/m_check_dup.sas and no other program in this folder reads it. Normally that means it is a final deliverable, a QC or debug dataset, or something the next study area picks up — all fine.
+  do: Only worth acting on if it is none of those. A leftover work dataset from an earlier version costs run time and invites someone to read it by mistake.
   cost: —
 
-[Info] EFF003 ADAM.ADAE is read in full, then subset @ 5:4
-  programs/13_listing_ae.sas:5 reads ADAM.ADAE and then discards rows with a subsetting if. A `where=` on the set statement would read fewer rows. Worth reviewing on a large dataset.
+[Problem/Info] DEAD002 QC.ADSL_DIFF is created but nothing here uses it @ 35:18
+  QC.ADSL_DIFF is written at line 35 of programs/14_qc_adsl.sas and no other program in this folder reads it. Normally that means it is a final deliverable, a QC or debug dataset, or something the next study area picks up — all fine.
+  do: Only worth acting on if it is none of those. A leftover work dataset from an earlier version costs run time and invites someone to read it by mistake.
   cost: —
 
-[Info] EFF003 ADAM.ADSL is read in full, then subset @ 1:24
-  programs/16_adhoc_20240115.sas:1 reads ADAM.ADSL and then discards rows with a subsetting if. A `where=` on the set statement would read fewer rows. Worth reviewing on a large dataset.
+[Problem/Info] DEAD002 WORK.ENROLLMENT is created but nothing here uses it @ 10:6
+  WORK.ENROLLMENT is written at line 10 of programs/18_import_external.sas and no other program in this folder reads it. Normally that means it is a final deliverable, a QC or debug dataset, or something the next study area picks up — all fine.
+  do: Only worth acting on if it is none of those. A leftover work dataset from an earlier version costs run time and invites someone to read it by mistake.
   cost: —
 
-[Info] EFF003 ADAM.ADAE is read in full, then subset @ 5:1
-  programs/16_adhoc_20240115.sas:5 reads ADAM.ADAE and then discards rows with a subsetting if. A `where=` on the set statement would read fewer rows. Worth reviewing on a large dataset.
+[Problem/Info] DEAD002 WORK.DEV_FLAGGED is created but nothing here uses it @ 27:6
+  WORK.DEV_FLAGGED is written at line 27 of programs/18_import_external.sas and no other program in this folder reads it. Normally that means it is a final deliverable, a QC or debug dataset, or something the next study area picks up — all fine.
+  do: Only worth acting on if it is none of those. A leftover work dataset from an earlier version costs run time and invites someone to read it by mistake.
   cost: —
 
-[Info] TRACE004 RAW.DEMOG enters the project from outside @ 11:16
-  RAW.DEMOG is read by this project but never written in it, so it is one of the study's inputs. Usually expected for raw or external data; worth confirming that is what it is.
+[Problem/Info] EFF003 ADAM.ADAE is read in full, then thrown away @ 12:4
+  Line 12 reads every row of ADAM.ADAE and the next line drops most of them with a subsetting if. SAS still had to read them all first.
+  do: Move the condition onto the set statement as `where=(...)` so the rows never get read. Only worth it on a large dataset — and note that where and a subsetting if are not always interchangeable if the condition uses a variable created in the step.
   cost: —
 
-[Info] TRACE004 RAW.ENROLL enters the project from outside @ 15:16
-  RAW.ENROLL is read by this project but never written in it, so it is one of the study's inputs. Usually expected for raw or external data; worth confirming that is what it is.
+[Problem/Info] EFF003 ADAM.ADAE is read in full, then thrown away @ 5:4
+  Line 5 reads every row of ADAM.ADAE and the next line drops most of them with a subsetting if. SAS still had to read them all first.
+  do: Move the condition onto the set statement as `where=(...)` so the rows never get read. Only worth it on a large dataset — and note that where and a subsetting if are not always interchangeable if the condition uses a variable created in the step.
   cost: —
 
-[Info] TRACE004 RAW.AELOG enters the project from outside @ 5:8
-  RAW.AELOG is read by this project but never written in it, so it is one of the study's inputs. Usually expected for raw or external data; worth confirming that is what it is.
+[Problem/Info] EFF003 ADAM.ADSL is read in full, then thrown away @ 1:24
+  Line 1 reads every row of ADAM.ADSL and the next line drops most of them with a subsetting if. SAS still had to read them all first.
+  do: Move the condition onto the set statement as `where=(...)` so the rows never get read. Only worth it on a large dataset — and note that where and a subsetting if are not always interchangeable if the condition uses a variable created in the step.
   cost: —
 
-[Info] TRACE004 DICT.MEDDRA_MAP enters the project from outside @ 18:19
-  DICT.MEDDRA_MAP is read by this project but never written in it, so it is one of the study's inputs. Usually expected for raw or external data; worth confirming that is what it is.
+[Problem/Info] EFF003 ADAM.ADAE is read in full, then thrown away @ 5:1
+  Line 5 reads every row of ADAM.ADAE and the next line drops most of them with a subsetting if. SAS still had to read them all first.
+  do: Move the condition onto the set statement as `where=(...)` so the rows never get read. Only worth it on a large dataset — and note that where and a subsetting if are not always interchangeable if the condition uses a variable created in the step.
   cost: —
 
-[Info] TRACE004 RAW.VITALS enters the project from outside @ 4:8
-  RAW.VITALS is read by this project but never written in it, so it is one of the study's inputs. Usually expected for raw or external data; worth confirming that is what it is.
+[Limitation/Info] TRACE001 Klew could not work out the dataset name `&outds` @ 12:9
+  Line 12 of macros/m_unused_legacy.sas writes `&outds`. It needs macro resolution Klew deliberately does not do, such as && or a %do loop index. That is normal SAS and almost certainly fine — it just means the diagram cannot show what this connects to, so treat any lineage running through this line as unproven rather than absent.
+  do: Nothing to fix. If someone needs the lineage here proven, the answer is a log from a real run — static analysis cannot supply it.
   cost: —
 
-[Info] TRACE004 RAW.LABS enters the project from outside @ 9:14
-  RAW.LABS is read by this project but never written in it, so it is one of the study's inputs. Usually expected for raw or external data; worth confirming that is what it is.
+[Limitation/Info] TRACE001 Klew could not work out the dataset name `&inds` @ 13:11
+  Line 13 of macros/m_unused_legacy.sas reads `&inds`. It needs macro resolution Klew deliberately does not do, such as && or a %do loop index. That is normal SAS and almost certainly fine — it just means the diagram cannot show what this connects to, so treat any lineage running through this line as unproven rather than absent.
+  do: Nothing to fix. If someone needs the lineage here proven, the answer is a log from a real run — static analysis cannot supply it.
   cost: —
 
-[Info] TRACE004 REF.LB_RANGES enters the project from outside @ 10:19
-  REF.LB_RANGES is read by this project but never written in it, so it is one of the study's inputs. Usually expected for raw or external data; worth confirming that is what it is.
+[Limitation/Info] TRACE001 Klew could not work out the dataset name `&evtsrc` @ 15:8
+  Line 15 of programs/09_adam_adtte.sas reads `&evtsrc`. The name comes from a `call symput`, so its value is in the data, not in the code. That is normal SAS and almost certainly fine — it just means the diagram cannot show what this connects to, so treat any lineage running through this line as unproven rather than absent.
+  do: Nothing to fix. If someone needs the lineage here proven, the answer is a log from a real run — static analysis cannot supply it.
   cost: —
 
-[Info] TRACE004 REF.LB_UNITS enters the project from outside @ 13:19
-  REF.LB_UNITS is read by this project but never written in it, so it is one of the study's inputs. Usually expected for raw or external data; worth confirming that is what it is.
+[Limitation/Info] TRACE001 Klew could not work out the dataset name `&ttelib..&ttends` @ 26:6
+  Line 26 of programs/09_adam_adtte.sas writes `&ttelib..&ttends`. The name comes from a `call symput`, so its value is in the data, not in the code. That is normal SAS and almost certainly fine — it just means the diagram cannot show what this connects to, so treat any lineage running through this line as unproven rather than absent.
+  do: Nothing to fix. If someone needs the lineage here proven, the answer is a log from a real run — static analysis cannot supply it.
   cost: —
 
-[Info] TRACE004 CONTROL.ANALYSIS_CONFIG enters the project from outside @ 7:8
-  CONTROL.ANALYSIS_CONFIG is read by this project but never written in it, so it is one of the study's inputs. Usually expected for raw or external data; worth confirming that is what it is.
+[Limitation/Info] TRACE001 Klew could not work out the dataset name `&tgt` @ 20:9
+  Line 20 of programs/17_driver_call_execute.sas writes `&tgt`. It needs macro resolution Klew deliberately does not do, such as && or a %do loop index. That is normal SAS and almost certainly fine — it just means the diagram cannot show what this connects to, so treat any lineage running through this line as unproven rather than absent.
+  do: Nothing to fix. If someone needs the lineage here proven, the answer is a log from a real run — static analysis cannot supply it.
   cost: —
 
-[Info] TRACE004 CONTROL.DOMAIN_MAP enters the project from outside @ 12:8
-  CONTROL.DOMAIN_MAP is read by this project but never written in it, so it is one of the study's inputs. Usually expected for raw or external data; worth confirming that is what it is.
+[Limitation/Info] TRACE001 Klew could not work out the dataset name `&src` @ 21:11
+  Line 21 of programs/17_driver_call_execute.sas reads `&src`. It needs macro resolution Klew deliberately does not do, such as && or a %do loop index. That is normal SAS and almost certainly fine — it just means the diagram cannot show what this connects to, so treat any lineage running through this line as unproven rather than absent.
+  do: Nothing to fix. If someone needs the lineage here proven, the answer is a log from a real run — static analysis cannot supply it.
   cost: —
 
-[Info] TRACE004 XL.SITE ENROLLMENT enters the project from outside @ 11:8
-  XL.SITE ENROLLMENT is read by this project but never written in it, so it is one of the study's inputs. Usually expected for raw or external data; worth confirming that is what it is.
+[Limitation/Info] TRACE004 RAW.DEMOG is a starting input to this study @ 11:16
+  Some program here reads RAW.DEMOG, but nothing here creates it. So it arrives from somewhere else — raw data, a transfer, another study area, or a library set up before this code runs.
+  do: Nothing to fix if that is expected. If you thought this study built this dataset, then the program that builds it is missing from the folder you scanned.
   cost: —
 
-[Info] TRACE004 SDTM2.DM enters the project from outside @ 29:10
-  SDTM2.DM is read by this project but never written in it, so it is one of the study's inputs. Usually expected for raw or external data; worth confirming that is what it is.
+[Limitation/Info] TRACE004 RAW.ENROLL is a starting input to this study @ 15:16
+  Some program here reads RAW.ENROLL, but nothing here creates it. So it arrives from somewhere else — raw data, a transfer, another study area, or a library set up before this code runs.
+  do: Nothing to fix if that is expected. If you thought this study built this dataset, then the program that builds it is missing from the folder you scanned.
+  cost: —
+
+[Limitation/Info] TRACE004 RAW.AELOG is a starting input to this study @ 5:8
+  Some program here reads RAW.AELOG, but nothing here creates it. So it arrives from somewhere else — raw data, a transfer, another study area, or a library set up before this code runs.
+  do: Nothing to fix if that is expected. If you thought this study built this dataset, then the program that builds it is missing from the folder you scanned.
+  cost: —
+
+[Limitation/Info] TRACE004 DICT.MEDDRA_MAP is a starting input to this study @ 18:19
+  Some program here reads DICT.MEDDRA_MAP, but nothing here creates it. So it arrives from somewhere else — raw data, a transfer, another study area, or a library set up before this code runs.
+  do: Nothing to fix if that is expected. If you thought this study built this dataset, then the program that builds it is missing from the folder you scanned.
+  cost: —
+
+[Limitation/Info] TRACE004 RAW.VITALS is a starting input to this study @ 4:8
+  Some program here reads RAW.VITALS, but nothing here creates it. So it arrives from somewhere else — raw data, a transfer, another study area, or a library set up before this code runs.
+  do: Nothing to fix if that is expected. If you thought this study built this dataset, then the program that builds it is missing from the folder you scanned.
+  cost: —
+
+[Limitation/Info] TRACE004 RAW.LABS is a starting input to this study @ 9:14
+  Some program here reads RAW.LABS, but nothing here creates it. So it arrives from somewhere else — raw data, a transfer, another study area, or a library set up before this code runs.
+  do: Nothing to fix if that is expected. If you thought this study built this dataset, then the program that builds it is missing from the folder you scanned.
+  cost: —
+
+[Limitation/Info] TRACE004 REF.LB_RANGES is a starting input to this study @ 10:19
+  Some program here reads REF.LB_RANGES, but nothing here creates it. So it arrives from somewhere else — raw data, a transfer, another study area, or a library set up before this code runs.
+  do: Nothing to fix if that is expected. If you thought this study built this dataset, then the program that builds it is missing from the folder you scanned.
+  cost: —
+
+[Limitation/Info] TRACE004 REF.LB_UNITS is a starting input to this study @ 13:19
+  Some program here reads REF.LB_UNITS, but nothing here creates it. So it arrives from somewhere else — raw data, a transfer, another study area, or a library set up before this code runs.
+  do: Nothing to fix if that is expected. If you thought this study built this dataset, then the program that builds it is missing from the folder you scanned.
+  cost: —
+
+[Limitation/Info] TRACE004 CONTROL.ANALYSIS_CONFIG is a starting input to this study @ 7:8
+  Some program here reads CONTROL.ANALYSIS_CONFIG, but nothing here creates it. So it arrives from somewhere else — raw data, a transfer, another study area, or a library set up before this code runs.
+  do: Nothing to fix if that is expected. If you thought this study built this dataset, then the program that builds it is missing from the folder you scanned.
+  cost: —
+
+[Limitation/Info] TRACE004 CONTROL.DOMAIN_MAP is a starting input to this study @ 12:8
+  Some program here reads CONTROL.DOMAIN_MAP, but nothing here creates it. So it arrives from somewhere else — raw data, a transfer, another study area, or a library set up before this code runs.
+  do: Nothing to fix if that is expected. If you thought this study built this dataset, then the program that builds it is missing from the folder you scanned.
+  cost: —
+
+[Limitation/Info] TRACE004 XL.SITE ENROLLMENT is a starting input to this study @ 11:8
+  Some program here reads XL.SITE ENROLLMENT, but nothing here creates it. So it arrives from somewhere else — raw data, a transfer, another study area, or a library set up before this code runs.
+  do: Nothing to fix if that is expected. If you thought this study built this dataset, then the program that builds it is missing from the folder you scanned.
+  cost: —
+
+[Limitation/Info] TRACE004 SDTM2.DM is a starting input to this study @ 29:10
+  Some program here reads SDTM2.DM, but nothing here creates it. So it arrives from somewhere else — raw data, a transfer, another study area, or a library set up before this code runs.
+  do: Nothing to fix if that is expected. If you thought this study built this dataset, then the program that builds it is missing from the folder you scanned.
   cost: —

@@ -58,16 +58,20 @@ impl Rule for DuplicatedBlock {
                     },
                 )
                 .title(format!(
-                    "{}-token block duplicated in {} places",
-                    group.token_count,
+                    "The same ~{lines} lines of code appear in {} places",
                     group.occurrences.len()
                 ))
                 .detail(format!(
-                    "The same {}-token block appears at {}. A change to one copy has to be \
-                     made to all of them, and the copies drift apart when it is not.",
-                    group.token_count,
-                    places.join(", ")
+                    "Copies at {}. When a spec changes, all {} have to be edited, and the one \
+                     that gets missed is the one that produces a table nobody reconciles until \
+                     late. This is the most common source of two outputs that disagree.",
+                    places.join(", "),
+                    group.occurrences.len()
                 ))
+                .remedy(
+                    "Pull the block into one macro and call it from each place. If the copies \
+                     already differ slightly, the differences are the parameters.",
+                )
                 .cost_hours(cost)
                 .severity(
                     if group.occurrences.len() > 2 || group.token_count > 150 {
@@ -138,14 +142,20 @@ impl Rule for DeadMacro {
                             defined_at: span,
                         },
                     )
-                    .title(format!("No call found to %{}", entity.name))
+                    .title(format!("Nothing here calls %{}", entity.name))
                     .detail(format!(
-                        "%{} is defined at {}:{} and nothing in the scanned project calls \
-                         it by name. It may still be called from outside the project, or \
-                         indirectly through a macro variable, which Klew cannot see.",
+                        "%{} is defined in {} but no program in this folder calls it. Either \
+                         it is left over from a previous version of the study, or it is called \
+                         from somewhere Klew cannot see — a job outside this folder, or through \
+                         a macro variable like %&name.",
                         entity.name,
                         context.file_path(span.file),
-                        span.line_start
+                    ))
+                    .remedy(format!(
+                        "Search the wider study area for `%{}` before deleting it. If nothing \
+                         turns up, delete it — an unused macro that still compiles is one more \
+                         thing a reviewer has to read and rule out.",
+                        entity.name
                     ))
                     .about(entity.id)
                     .build(),
@@ -156,6 +166,11 @@ impl Rule for DeadMacro {
 }
 
 /// DEAD002 — written and never read.
+///
+/// Deliberately quiet. The three normal explanations — a deliverable, a QC or
+/// debug dataset, and a dataset the next study area picks up — are all fine,
+/// so this can only ever be a question, never an assertion. Ranking it any
+/// higher trains people to skim past the list it sits in.
 pub struct OrphanedOutput;
 
 impl Rule for OrphanedOutput {
@@ -166,7 +181,7 @@ impl Rule for OrphanedOutput {
         FindingCategory::Maintainability
     }
     fn default_severity(&self) -> Severity {
-        Severity::Low
+        Severity::Info
     }
 
     fn evaluate(&self, context: &AnalysisContext) -> Vec<Draft> {
@@ -188,6 +203,12 @@ impl Rule for OrphanedOutput {
             let Some(dataset) = context.graph.entity(edge.to) else {
                 continue;
             };
+            // A deliverable is *by definition* written and never read — that is
+            // what makes it the study's output. Firing here would put a finding
+            // on every table, listing and figure the study produces.
+            if dataset.kind != EntityKind::Dataset {
+                continue;
+            }
             // Saying "written and never read" about a name Klew could not resolve
             // claims to know something it does not: the reads could be anywhere.
             // TRACE001 already reports the gap.
@@ -203,14 +224,23 @@ impl Rule for OrphanedOutput {
 
             drafts.push(
                 DraftBuilder::at(edge.at, Evidence::OrphanedOutput { dataset: edge.to })
-                    .title(format!("{} is written and never read", dataset.name))
-                    .detail(format!(
-                        "{} is produced at {}:{} and nothing in the project reads it. That \
-                         is expected for a final deliverable, and worth checking otherwise.",
-                        dataset.name,
-                        context.file_path(edge.at.file),
-                        edge.at.line_start
+                    .title(format!(
+                        "{} is created but nothing here uses it",
+                        dataset.name
                     ))
+                    .detail(format!(
+                        "{} is written at line {} of {} and no other program in this folder \
+                         reads it. Normally that means it is a final deliverable, a QC or debug \
+                         dataset, or something the next study area picks up — all fine.",
+                        dataset.name,
+                        edge.at.line_start,
+                        context.file_path(edge.at.file),
+                    ))
+                    .remedy(
+                        "Only worth acting on if it is none of those. A leftover work dataset \
+                         from an earlier version costs run time and invites someone to read it \
+                         by mistake.",
+                    )
                     .about(edge.to)
                     .build(),
             );
@@ -260,12 +290,17 @@ impl Rule for UnusedMacroVariable {
             .filter(|(name, _)| !context.is_ignored("DEAD003", name))
             .map(|(name, at)| {
                 DraftBuilder::at(at, Evidence::UnusedMacroVariable { name: name.clone() })
-                    .title(format!("&{name} is assigned and never used"))
+                    .title(format!("&{name} is set but never used"))
                     .detail(format!(
-                        "&{name} is set at {}:{} and never referenced in the scanned \
-                         project. It may be read by code outside it.",
+                        "Line {} of {} does a %let for &{name}, and nothing in this folder ever \
+                         reads it back. Often a leftover from an earlier version; occasionally \
+                         it means the place that should use it has a typo in the name.",
+                        at.line_start,
                         context.file_path(at.file),
-                        at.line_start
+                    ))
+                    .remedy(format!(
+                        "Check whether something nearby was meant to use &{name}. If not, \
+                         delete the %let."
                     ))
                     .build()
             })
@@ -296,13 +331,23 @@ impl Rule for HardcodedPath {
             {
                 drafts.push(
                     DraftBuilder::at(span, Evidence::HardcodedPath { path: path.clone() })
-                        .title(format!("Hardcoded path in {}", program.path))
-                        .detail(format!(
-                            "{}:{} contains the absolute path `{path}`. The study will not \
-                             run anywhere that path does not exist, which is the most \
-                             common reason a handover fails.",
-                            program.path, span.line_start
+                        .title(format!(
+                            "This path only exists on one machine: {}",
+                            short_path(&path)
                         ))
+                        .detail(format!(
+                            "Line {} writes out the full path `{path}`. On anyone else's \
+                             machine, on the validation server, or after a folder is \
+                             reorganised, this line fails or — worse — silently points at the \
+                             wrong data. It is the single most common reason a study will not \
+                             run for the person who inherits it.",
+                            span.line_start
+                        ))
+                        .remedy(
+                            "Set the root once in a %let at the top of the study (or in the \
+                             autoexec) and build this path from it, so moving the study means \
+                             changing one line.",
+                        )
                         .about(program.entity)
                         .build(),
                 );
@@ -368,12 +413,20 @@ impl Rule for HardcodedThreshold {
                             context: "conditional expression".to_string(),
                         },
                     )
-                    .title(format!("Hardcoded threshold {text} in {}", program.path))
+                    .title(format!(
+                        "The number {text} is written directly into a condition"
+                    ))
                     .detail(format!(
-                        "{}:{} compares against the literal {text}. If that value is a \
-                         clinical threshold it belongs in one place, not spread through \
-                         the derivations.",
-                        program.path, token.span.line_start
+                        "Line {} compares against {text}. If that is a clinical cut-off, it \
+                         probably appears in other programs too, and a protocol amendment then \
+                         has to find every copy.",
+                        token.span.line_start
+                    ))
+                    .remedy(format!(
+                        "If {text} is a real threshold, move it to a %let near the top and use \
+                         the macro variable here. If it is a row count or an array bound, \
+                         ignore this — the rule cannot tell the difference, which is why it \
+                         ships switched off."
                     ))
                     .about(program.entity)
                     .build(),
@@ -383,6 +436,24 @@ impl Rule for HardcodedThreshold {
 
         drafts
     }
+}
+
+/// Trims a long path to its tail for use in a title, where the interesting
+/// part is the end and the full text is one line below anyway.
+fn short_path(path: &str) -> String {
+    const MAX: usize = 40;
+    if path.chars().count() <= MAX {
+        return path.to_string();
+    }
+    let tail: String = path
+        .chars()
+        .rev()
+        .take(MAX - 1)
+        .collect::<Vec<_>>()
+        .into_iter()
+        .rev()
+        .collect();
+    format!("…{tail}")
 }
 
 /// Whether the statement containing this token started with `if` or `where`.
@@ -435,9 +506,15 @@ impl Rule for ExcessiveParameters {
                     )
                     .title(format!("%{name} takes {count} parameters"))
                     .detail(format!(
-                        "%{name} at {}:{} has {count} parameters against a threshold of \
-                         {threshold}. Every caller has to get all of them right.",
-                        program.path, block.span.line_start
+                        "Defined at line {} of {}. Every call site has to get all {count} \
+                         right, and with this many it is easy to pass one in the wrong \
+                         position or leave one at a default nobody checked.",
+                        block.span.line_start, program.path
+                    ))
+                    .remedy(format!(
+                        "Look at what the callers actually pass. If most of them repeat the \
+                         same handful of values, those belong in a wrapper macro rather than \
+                         in every call to %{name}."
                     ))
                     .build(),
                 );
@@ -484,15 +561,21 @@ impl Rule for DeepNesting {
                         },
                     )
                     .title(format!(
-                        "{} nests {} levels deep",
+                        "Logic in {} is nested {} levels deep",
                         program.path, metrics.max_nesting_depth
                     ))
                     .detail(format!(
-                        "{} reaches a nesting depth of {} against a threshold of \
-                         {threshold}. Deeply nested logic is hard to read and harder to \
-                         change safely.",
-                        program.path, metrics.max_nesting_depth
+                        "At the deepest point, {} conditions have to all be true before a line \
+                         runs. Past about {threshold} levels nobody can hold the full condition \
+                         in mind while reading, so it becomes hard to say with confidence which \
+                         records reach the bottom.",
+                        metrics.max_nesting_depth
                     ))
+                    .remedy(
+                        "The usual fix is to leave early instead of nesting further: subset \
+                         once at the top with a where or a delete, so the body only handles \
+                         the records that matter.",
+                    )
                     .severity(if metrics.max_nesting_depth >= threshold * 2 {
                         Severity::Medium
                     } else {

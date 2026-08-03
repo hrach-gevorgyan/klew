@@ -26,22 +26,116 @@ pub enum FindingCategory {
     Documentation,
 }
 
+/// Whether this is something wrong with the code, or something Klew could not
+/// determine about it.
+///
+/// The distinction is the difference between a report a programmer can act on
+/// and a list they have to triage. "This macro is never called" is a problem.
+/// "This dataset name is built at run time so I could not follow it" is not a
+/// defect in their code — it is a limit of static analysis, and presenting the
+/// two the same way makes the whole report read as noise.
+#[derive(
+    Debug, Clone, Copy, PartialEq, Eq, PartialOrd, Ord, Hash, Default, Serialize, Deserialize,
+)]
+#[non_exhaustive]
+pub enum FindingKind {
+    /// Something to fix, or at least to decide about.
+    #[default]
+    Problem,
+    /// Something Klew could not follow. Shown separately, without a severity
+    /// badge, because it says more about the analysis than about the code.
+    Limitation,
+}
+
+/// Where a finding stands relative to the previous run and to the study's
+/// review decisions.
+///
+/// A tool with no memory gets run once. A lead who fixed six things last week
+/// and cannot see that they are gone has no reason to open the report again,
+/// and a finding the team has already reviewed and accepted must not come back
+/// wearing the same badge as a genuinely new one.
+#[derive(
+    Debug, Clone, Copy, PartialEq, Eq, PartialOrd, Ord, Hash, Default, Serialize, Deserialize,
+)]
+#[non_exhaustive]
+pub enum FindingStatus {
+    /// Appeared since the run this was compared against. With no comparison
+    /// run, everything is `New` — which is honest: nothing is known to be old.
+    #[default]
+    New,
+    /// Present in the previous run too, and not accepted.
+    Persisting,
+    /// Reviewed and accepted in `klew-baseline.toml`. Still reported, never
+    /// hidden: a tool that silently drops findings cannot be audit evidence.
+    Accepted,
+}
+
+/// A recorded decision that a finding is understood and not going to be acted
+/// on. The rationale is the point — in a regulated setting "reviewed, accepted,
+/// because X, by Y, on Z" is the artifact an inspector asks for, and it is
+/// worth more than the finding it dismisses.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+pub struct Acceptance {
+    pub reason: String,
+    pub who: String,
+    /// As written in the baseline file. Free text so an organisation's own
+    /// date convention survives; Klew does not parse or validate it.
+    pub date: String,
+}
+
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
 pub struct Finding {
     pub id: FindingId,
     pub rule: RuleId,
+    #[serde(default)]
+    pub kind: FindingKind,
+    #[serde(default)]
+    pub status: FindingStatus,
+    /// Set when `klew-baseline.toml` matched this finding.
+    #[serde(default)]
+    pub acceptance: Option<Acceptance>,
+    /// Stable across runs and insensitive to line-number drift, so a finding
+    /// can be recognised as the same one after the file around it is edited.
+    /// See `Finding::key`.
+    #[serde(default)]
+    pub key: String,
     pub severity: Severity,
     pub category: FindingCategory,
-    /// Short, template-generated.
+    /// Short, template-generated. Written for the person who owns the code,
+    /// not for whoever wrote the rule.
     pub title: String,
-    /// Longer, template-generated from `evidence` — never free prose.
+    /// What was found and why it matters here. Template-generated from
+    /// `evidence` — never free prose.
     pub detail: String,
+    /// What to do about it. `None` only where there is genuinely nothing to
+    /// do, which for a `Problem` means the rule needs rethinking.
+    #[serde(default)]
+    pub remedy: Option<String>,
     pub locations: Vec<SourceSpan>,
     pub entities: Vec<EntityId>,
     pub evidence: Evidence,
     pub estimated_cost_hours: Option<f32>,
     /// Omitted under `--no-snippets`; the spans remain.
     pub snippet: Option<String>,
+}
+
+impl Finding {
+    /// Identity across runs: rule, file, and title.
+    ///
+    /// Deliberately excludes the line number. Adding a comment at the top of a
+    /// program shifts every line below it, and a key built on line numbers
+    /// would report the whole file as newly broken and the old findings as
+    /// fixed — the exact opposite of the truth, on the most ordinary edit
+    /// there is. The title carries the entity names, which is what actually
+    /// distinguishes two findings of the same rule in the same file.
+    ///
+    /// The residual cost: two findings of one rule in one file with identical
+    /// titles collapse to one key. `HARD001` on two identical paths in the
+    /// same file is the realistic case, and treating those as one reviewable
+    /// decision is defensible.
+    pub fn key(rule: &str, file_path: &str, title: &str) -> String {
+        format!("{rule}|{file_path}|{title}")
+    }
 }
 
 /// Structured, machine-readable basis for a finding — one variant per rule.
@@ -154,5 +248,20 @@ pub enum Evidence {
     UnparseableProgram {
         diagnostics: u32,
         first_message: String,
+    },
+    /// RISK006 — a driver runs a program before the program that creates its
+    /// input. Positions are 1-based steps in the driver's `%include` order,
+    /// because that is how a reader counts them when they open the file.
+    DriverOrderViolation {
+        driver: EntityId,
+        reader: EntityId,
+        reader_position: u32,
+        writer: EntityId,
+        writer_position: u32,
+        dataset: EntityId,
+    },
+    /// DEAD004 — a program no driver runs.
+    UnreachableProgram {
+        drivers: Vec<EntityId>,
     },
 }

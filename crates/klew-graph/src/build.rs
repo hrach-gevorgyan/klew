@@ -236,6 +236,29 @@ pub fn build(programs: &[ProgramInput]) -> ProjectGraph {
                     });
                 }
 
+                // A deliverable. Modelled as a `Writes` edge to an `Output`
+                // entity so every existing lineage traversal reaches it
+                // without a special case — walking forward from a dataset now
+                // ends at the table it feeds rather than at a scratch dataset.
+                Fact::ProducesOutput {
+                    name,
+                    raw,
+                    at,
+                    resolution,
+                    ..
+                } => {
+                    let output_id =
+                        registry.intern(EntityKind::Output, name, raw, resolution.clone());
+                    edges.push(Edge {
+                        from: *program_id,
+                        to: output_id,
+                        kind: EdgeKind::Writes,
+                        at: *at,
+                        resolution: resolution.clone(),
+                        context: None,
+                    });
+                }
+
                 // `Fact` is non-exhaustive. A variant added later and not
                 // handled here would vanish from the graph without a trace,
                 // which is the one failure mode this project cannot have.

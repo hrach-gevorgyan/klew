@@ -74,6 +74,11 @@ const CASES: &[Case] = &[
         age_seconds: 0,
     },
     Case {
+        rule: "RISK006",
+        thresholds: &[],
+        age_seconds: 0,
+    },
+    Case {
         rule: "DUP001",
         thresholds: &[("DUP001.min_tokens", 40.0)],
         age_seconds: 0,
@@ -90,6 +95,11 @@ const CASES: &[Case] = &[
     },
     Case {
         rule: "DEAD003",
+        thresholds: &[],
+        age_seconds: 0,
+    },
+    Case {
+        rule: "DEAD004",
         thresholds: &[],
         age_seconds: 0,
     },

@@ -51,12 +51,17 @@ impl Rule for MissingHeader {
                             searched_lines: searched,
                         },
                     )
-                    .title(format!("{} has no header comment", program.path))
+                    .title(format!("{} does not say what it is for", program.path))
                     .detail(format!(
-                        "No comment appears in the first {searched} lines of {}. A reader \
-                         has to infer what it does, what it needs and what it produces.",
-                        program.path
+                        "There is no comment in the first {searched} lines. Anyone opening this \
+                         file — including you in a year — has to read the whole thing to work \
+                         out what it produces and what it needs to run.",
                     ))
+                    .remedy(
+                        "Four lines at the top is enough: what it produces, what it reads, \
+                         which spec or SAP section it implements, and anything surprising \
+                         about how it does it.",
+                    )
                     .about(program.entity)
                     .build(),
                 )
@@ -125,12 +130,17 @@ impl Rule for UndocumentedMacro {
                         block.span,
                         Evidence::UndocumentedMacro { name: name.clone() },
                     )
-                    .title(format!("%{name} is undocumented"))
+                    .title(format!("%{name} has no comment explaining it"))
                     .detail(format!(
-                        "%{name} at {}:{} has no comment explaining what it does or what \
-                         its parameters mean. Callers have to read the body to find out.",
-                        program.path, block.span.line_start
+                        "Defined at line {} of {} and {lines} lines long, with nothing saying \
+                         what it does or what to pass it. Every caller has to read the body \
+                         to find out, and read it again next time.",
+                        block.span.line_start, program.path
                     ))
+                    .remedy(
+                        "One line for what it does, and one line per parameter saying what a \
+                         valid value looks like.",
+                    )
                     .build(),
                 );
             }
@@ -189,20 +199,20 @@ impl Rule for LowCommentRatio {
                         },
                     )
                     .title(format!(
-                        "{} is {:.0}% comments over {} lines",
-                        program.path,
-                        metrics.comment_ratio * 100.0,
-                        metrics.loc
+                        "{} lines of code in {}, almost none of it explained",
+                        metrics.loc, program.path
                     ))
                     .detail(format!(
-                        "{} runs to {} lines with {:.1}% comment lines, below the {:.1}% \
-                         floor. Long and unexplained is the combination that makes a \
-                         handover expensive.",
-                        program.path,
-                        metrics.loc,
+                        "{:.0}% of the lines are comments. Length on its own is fine and \
+                         comments on their own prove nothing, but a long file that never says \
+                         why it does what it does is the kind that gets rewritten from scratch \
+                         rather than changed.",
                         metrics.comment_ratio * 100.0,
-                        threshold * 100.0
                     ))
+                    .remedy(
+                        "Not a call to comment every line. Mark the two or three places where \
+                         the code does something a reader would not predict from the spec.",
+                    )
                     .about(program.entity)
                     .build(),
                 )

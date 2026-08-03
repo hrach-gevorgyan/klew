@@ -9,13 +9,14 @@ use std::collections::{HashMap, HashSet};
 
 use klew_lexer::{LexResult, Token, TokenKind};
 use klew_model::{
-    DiagnosticKind, FileId, ParseDiagnostic, Resolution, SourceSpan, StepContext, StepKind,
-    UnresolvableReason,
+    DiagnosticKind, FileId, OutputKind, ParseDiagnostic, Resolution, SourceSpan, StepContext,
+    StepKind, UnresolvableReason,
 };
 
 use crate::{
     block::{Block, BlockKind},
     facts::{DatasetRef, Fact, ParsedFile},
+    outputs::ExtractConfig,
     project::{include_closures, SourceFile},
     structure::StructuralParse,
     symbols::{normalize_dataset, SymbolTable},
@@ -79,6 +80,12 @@ pub fn parse_file(file: FileId, lexed: &LexResult) -> ParsedFile {
 /// included macro body belong to the including program — it is what causes the
 /// write — while their spans stay in the file the code lives in.
 pub fn parse_project(files: &[SourceFile]) -> Vec<ParsedFile> {
+    parse_project_with(files, &ExtractConfig::default())
+}
+
+/// As [`parse_project`], with the study's own conventions — currently the
+/// output macros that produce its deliverables.
+pub fn parse_project_with(files: &[SourceFile], config: &ExtractConfig) -> Vec<ParsedFile> {
     let structures: HashMap<FileId, StructuralParse> = files
         .iter()
         .map(|source| {
@@ -156,6 +163,7 @@ pub fn parse_project(files: &[SourceFile]) -> Vec<ParsedFile> {
                 &contexts,
                 definitions,
                 &called_anywhere,
+                config,
             )
         })
         .collect()
@@ -186,6 +194,7 @@ fn extract_with_scope(
     contexts: &HashMap<FileId, FileContext>,
     definitions: HashMap<String, Block>,
     called_anywhere: &HashSet<String>,
+    config: &ExtractConfig,
 ) -> ParsedFile {
     let Some(own) = contexts.get(&file).copied() else {
         return ParsedFile {
@@ -215,6 +224,7 @@ fn extract_with_scope(
         definitions,
         expanding: Vec::new(),
         expansions: 0,
+        config,
     };
 
     extractor.walk(0..own.tokens.len() as u32, &structure.blocks, None);
@@ -265,6 +275,8 @@ struct Extractor<'a> {
     /// Names currently being expanded, so recursion terminates.
     expanding: Vec<String>,
     expansions: usize,
+    /// The study's own conventions — which macros produce deliverables.
+    config: &'a ExtractConfig,
 }
 
 impl<'a> Extractor<'a> {
@@ -621,7 +633,11 @@ impl<'a> Extractor<'a> {
                 named_an_input = true;
             }
             self.extract_ods_output(statement_start, statement_end, context);
+            self.extract_ods_destination(statement_start, statement_end);
 
+            if proc_name == "EXPORT" {
+                self.extract_export_outfile(statement_start, statement_end);
+            }
             if proc_name == "DATASETS" {
                 self.diagnose_datasets_statement(statement_start, statement_end);
             }
@@ -729,6 +745,199 @@ impl<'a> Extractor<'a> {
         }
 
         saw_input
+    }
+
+    /// `ods rtf file="output/t_ae.rtf";` — a deliverable leaving SAS.
+    ///
+    /// Only a destination with a `file=` (or `body=`) counts. `ods rtf close;`
+    /// names the destination and writes nothing, and counting it would double
+    /// every output in the study.
+    fn extract_ods_destination(&mut self, from: usize, to: usize) {
+        if !self.word_at(from).eq_ignore_ascii_case("ods") {
+            return;
+        }
+        let Some(second) = self.next_significant(from + 1, to) else {
+            return;
+        };
+        let destination = self.word_at(second).to_string();
+        if !crate::outputs::is_file_destination(&destination) {
+            return;
+        }
+
+        // `file=` is the usual spelling; `body=` is the HTML-family equivalent.
+        let mut i = second + 1;
+        while i < to {
+            let Some(key) = self.next_significant(i, to) else {
+                break;
+            };
+            let word = self.word_at(key).to_ascii_lowercase();
+            let Some(equals) = self.next_significant(key + 1, to) else {
+                break;
+            };
+            if self.text_at(equals) != "=" || (word != "file" && word != "body") {
+                i = key + 1;
+                continue;
+            }
+            let Some(value) = self.next_significant(equals + 1, to) else {
+                break;
+            };
+
+            let raw = self.text_at(value).to_string();
+            let span = self.span_of(value);
+            self.push_output(&raw, OutputKind::from_hint(&destination), span);
+            return;
+        }
+    }
+
+    /// `proc export data=adam.adsl outfile="transfer/adsl.csv" dbms=csv;`
+    fn extract_export_outfile(&mut self, from: usize, to: usize) {
+        let mut i = from;
+        while i < to {
+            let Some(key) = self.next_significant(i, to) else {
+                break;
+            };
+            if !self.word_at(key).eq_ignore_ascii_case("outfile") {
+                i = key + 1;
+                continue;
+            }
+            let Some(equals) = self.next_significant(key + 1, to) else {
+                break;
+            };
+            if self.text_at(equals) != "=" {
+                i = key + 1;
+                continue;
+            }
+            let Some(value) = self.next_significant(equals + 1, to) else {
+                break;
+            };
+
+            let raw = self.text_at(value).to_string();
+            let span = self.span_of(value);
+            let hint = crate::outputs::normalize_output(&raw);
+            self.push_output(&raw, OutputKind::from_hint(&hint), span);
+            return;
+        }
+    }
+
+    /// Records a deliverable, resolving `&name` references as far as they go.
+    ///
+    /// An unresolvable name is still recorded. The deliverable exists either
+    /// way, and dropping it because Klew cannot name it is exactly the silent
+    /// omission the project forbids.
+    fn push_output(&mut self, raw: &str, kind: OutputKind, at: SourceSpan) {
+        let resolved = self.symbols.resolve_text(raw, at);
+
+        for name in crate::symbols::reference_names(raw) {
+            let resolution = self
+                .symbols
+                .resolve_text(&format!("&{name}"), at)
+                .resolution;
+            self.facts.push(Fact::UsesMacroVar {
+                name: name.to_ascii_uppercase(),
+                at,
+                resolution,
+            });
+        }
+
+        if let Resolution::Unresolvable { raw_text, reason } = &resolved.resolution {
+            self.diagnostics.push(ParseDiagnostic {
+                file: self.file,
+                span: Some(at),
+                kind: DiagnosticKind::UnknownConstruct,
+                message: format!(
+                    "output file `{raw_text}` cannot be resolved statically ({reason:?})"
+                ),
+            });
+        }
+
+        // Mirrors `make_ref`. When only part of the path resolved, the useful
+        // answer is what *did*: in `"&outpath.\&file..rtf"` with `&file` bound
+        // at the call site but `&outpath` set in a file Klew was not given, the
+        // deliverable is still `T_AE_SUMMARY.RTF`. Using the raw text instead
+        // would name every table in the study `&FILE..RTF` and collapse them
+        // into one node.
+        let name = match &resolved.resolution {
+            Resolution::Literal | Resolution::ResolvedMacroVar { .. } => {
+                crate::outputs::normalize_output(&resolved.text)
+            }
+            Resolution::PartiallyResolved { .. } => {
+                crate::outputs::normalize_output(&resolved.known_part)
+            }
+            Resolution::Unresolvable { .. } => crate::outputs::normalize_output(raw),
+        };
+        // The stem must carry something a person would recognise. If every
+        // identifying part of the name was a macro variable Klew could not
+        // resolve, all that survives is punctuation and an extension — and a
+        // node called `.RTF`, shared by every table in the study, is worse than
+        // no node at all. Declining is reported, never silent (C4).
+        let stem = name.rsplit_once('.').map(|(s, _)| s).unwrap_or(&name);
+        if !stem.chars().any(|c| c.is_ascii_alphanumeric()) {
+            self.diagnostics.push(ParseDiagnostic {
+                file: self.file,
+                span: Some(at),
+                kind: DiagnosticKind::UnknownConstruct,
+                message: format!(
+                    "an output file is written here, but its name `{raw}` is built \
+                     entirely from macro variables Klew could not resolve, so the \
+                     deliverable could not be identified"
+                ),
+            });
+            return;
+        }
+        self.facts.push(Fact::ProducesOutput {
+            name,
+            raw: raw.to_string(),
+            kind,
+            at,
+            resolution: resolved.resolution,
+        });
+    }
+
+    /// `%export_rtf(ds=work.ae_table, file=t_ae_summary);` — a study's own
+    /// wrapper. Only fires for macros named in `klew.toml`, and only on a
+    /// named argument: guessing by position would attach the wrong name to a
+    /// real deliverable.
+    fn extract_output_macro(&mut self, call: usize, name: &str) {
+        let Some(pattern) = self.config.output_macro(name).cloned() else {
+            return;
+        };
+        let Some(open) = self.next_significant(call + 1, self.tokens.len()) else {
+            return;
+        };
+        if self.text_at(open) != "(" {
+            return;
+        }
+
+        let mut depth = 0usize;
+        let mut i = open;
+        while i < self.tokens.len() {
+            match self.text_at(i) {
+                "(" => depth += 1,
+                ")" => {
+                    depth -= 1;
+                    if depth == 0 {
+                        break;
+                    }
+                }
+                _ => {
+                    if depth == 1 && self.word_at(i).eq_ignore_ascii_case(&pattern.file_param) {
+                        if let Some(equals) = self.next_significant(i + 1, self.tokens.len()) {
+                            if self.text_at(equals) == "=" {
+                                if let Some(value) =
+                                    self.next_significant(equals + 1, self.tokens.len())
+                                {
+                                    let raw = self.text_at(value).to_string();
+                                    let span = self.span_of(value);
+                                    self.push_output(&raw, pattern.kind, span);
+                                    return;
+                                }
+                            }
+                        }
+                    }
+                }
+            }
+            i += 1;
+        }
     }
 
     /// `ods output survivalplot=work.km_plot_data;`
@@ -1000,6 +1209,10 @@ impl<'a> Extractor<'a> {
                     at: span,
                 });
 
+                // A configured wrapper such as `%export_rtf(file=t_ae)` is how
+                // most studies actually produce a deliverable.
+                self.extract_output_macro(i, &name);
+
                 // Walk the body here, with this call's arguments bound. A macro
                 // Klew cannot see — autocall, a compiled catalog, another file
                 // — yields the call fact and nothing more, which is the honest
@@ -1160,6 +1373,9 @@ impl<'a> Extractor<'a> {
                 // not happen, which is a different kind of unknown from a
                 // value that was never written down.
                 "%if" | "%else" => self.extract_conditional_let(statement_start, statement_end),
+                // `ods rtf file="…";` normally sits between steps rather than
+                // inside one, so the deliverable is found here.
+                "ods" => self.extract_ods_destination(statement_start, statement_end),
                 _ => {}
             }
 

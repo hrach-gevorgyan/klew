@@ -379,3 +379,89 @@ fn significant_tokens_of_a_small_program_are_exactly_as_expected() {
 
     assert_eq!(significant(&result), expected);
 }
+
+// ----------------------------------------------------------------- byte order mark
+
+// Windows SAS editors routinely save UTF-8 with a byte order mark. Before this
+// was handled, the BOM became an `Unknown` token, which cleared the
+// statement-start flag and stopped the `%macro` on line 1 from being recognised
+// as a definition — so Klew reported the macro as called-but-never-defined and
+// lost the parameter binding for its whole body. A comment added at the top of
+// a file was enough to trigger it, because that is when an editor rewrites the
+// file and adds the mark.
+
+const BOM: &str = "\u{feff}";
+
+#[test]
+fn a_leading_byte_order_mark_is_trivia() {
+    let source = format!("{BOM}%macro build(ds=);");
+    let result = lex_str(&source);
+
+    let first = result.tokens.first().expect("a token");
+    assert!(
+        first.is_trivia(),
+        "the mark must not start a statement, got {:?}",
+        first.kind
+    );
+    assert_eq!(
+        first.text(&result.source),
+        BOM,
+        "and it must cover exactly the mark"
+    );
+}
+
+#[test]
+fn a_byte_order_mark_does_not_hide_the_first_token() {
+    let with = lex_str(&format!("{BOM}%macro build(ds=);"));
+    let without = lex_str("%macro build(ds=);");
+
+    assert_eq!(
+        significant(&with),
+        significant(&without),
+        "a byte order mark must not change what the file means"
+    );
+}
+
+#[test]
+fn a_file_with_a_byte_order_mark_still_reconstructs_exactly() {
+    // The critical property (CONSTRAINTS): tokens tile the source. Handling the
+    // mark by deleting it would break this and every span after it.
+    let source = format!("{BOM}data work.x;\n   set raw.y;\nrun;\n");
+    let result = lex_str(&source);
+
+    let rebuilt: String = result
+        .tokens
+        .iter()
+        .map(|t| t.text(&result.source))
+        .collect();
+    assert_eq!(rebuilt, result.source);
+}
+
+#[test]
+fn a_mark_in_the_middle_of_a_file_is_not_treated_as_whitespace() {
+    // Only a *leading* mark is an encoding artifact. One in the middle is real
+    // corruption and must stay visible rather than being quietly swallowed.
+    let source = format!("data work.x;{BOM}\nrun;\n");
+    let result = lex_str(&source);
+
+    // It lexes as a Word, because a non-ASCII byte can begin a Latin-1
+    // identifier. What matters is only that it is not trivia: swallowing it as
+    // whitespace would hide real file corruption.
+    let mark = result
+        .tokens
+        .iter()
+        .find(|t| t.text(&result.source) == BOM)
+        .expect("the mark is still in the token stream");
+
+    assert!(
+        !mark.is_trivia(),
+        "only a leading mark is an encoding artifact; this one is corruption"
+    );
+}
+
+#[test]
+fn a_bare_byte_order_mark_is_not_a_panic() {
+    let result = lex_str(BOM);
+    assert_eq!(result.tokens.len(), 1);
+    assert_eq!(result.source, BOM);
+}

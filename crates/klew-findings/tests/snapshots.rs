@@ -19,12 +19,17 @@ fn render(name: &str) -> String {
             .first()
             .map(|s| format!("{}:{}", s.line_start, s.col_start))
             .unwrap_or_default();
+        // The remedy is snapshotted too. It is the part of a finding a reader
+        // actually acts on, so it needs the same protection against a careless
+        // edit as the detail text.
         out.push_str(&format!(
-            "\n[{:?}] {} {} @ {where_}\n  {}\n  {}\n",
+            "\n[{:?}/{:?}] {} {} @ {where_}\n  {}\n  do: {}\n  {}\n",
+            finding.kind,
             finding.severity,
             finding.rule.as_str(),
             finding.title,
             finding.detail,
+            finding.remedy.as_deref().unwrap_or("—"),
             finding
                 .estimated_cost_hours
                 .map(|h| format!("cost: {h:.2}h"))

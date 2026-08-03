@@ -159,6 +159,375 @@ verifiable lineage on any study that uses a macro library.
 
 ---
 
+## D013 — A finding says what to do, and says whether it is a defect at all
+**Status:** accepted
+**Date:** 2026-08-03
+**Schema:** 0.1.0 → 0.2.0
+
+**Context:** The first end-to-end report was reviewed by a working programmer
+and was not usable. The specific failures are worth recording, because each is
+a design error and not a presentation detail:
+
+- Every finding stated a fact and stopped. "Circular dependency between 2
+  entities" names what was found without saying why it matters here or what to
+  do, so acting on it required opening the code and reconstructing Klew's
+  reasoning. Doing that for every finding is more work than not running Klew.
+- Things Klew *could not determine* were presented as defects, with severities,
+  in the same list as things that were actually wrong. TRACE001 was High. On
+  the messy fixture, 18 of 55 findings were of this kind, so the majority of
+  the list was noise wearing the same badge as the signal. The reasonable
+  reader response is to distrust the whole list.
+- The report exposed Klew's internal vocabulary — entities, resolution, fan-in,
+  coverage, Cx, Cmt. These are the tool's model of the world, not the
+  programmer's.
+
+**Decision:** Three changes, all of them contract-level rather than cosmetic.
+
+1. `Finding` gains `remedy: Option<String>`. It is template-generated like
+   `detail`. For a `Problem` it says what to do; a `Problem` that cannot say
+   what to do is a rule that needs rethinking, not a finding that needs a
+   blank field.
+2. `Finding` gains `kind: FindingKind` — `Problem` or `Limitation`. A
+   limitation is something Klew could not follow. It carries no severity badge
+   in the report and is listed in its own section. TRACE001, TRACE004 and
+   RISK005 are limitations; they were never defects.
+3. Finding text is written for the person who owns the code. Rule ids remain,
+   as a filter and as a stable handle for configuration, but they are no
+   longer the organising principle of the report.
+
+Both new fields carry `#[serde(default)]`, so a 0.1.0 report still
+deserializes. The major version is unchanged and the viewer still accepts it.
+
+**Consequences:** The messy fixture went from "55 findings" to "37 things to
+fix" plus 18 separately-stated gaps, and the clean fixture from 2 findings to
+0 problems — a false-positive control that now reads as clean rather than as
+merely quiet. Snapshots cover `remedy` and `kind`, so weakening a remedy back
+into a restatement of the problem shows up as a reviewable diff.
+
+The cost is that every new rule now owes a remedy, and remedies are harder to
+write than descriptions: they require knowing what a clinical programmer would
+actually do about the thing. That cost is the point — a rule whose author
+cannot say what to do about it has not established that it is worth reporting.
+
+Rejected: dropping the limitations entirely, which would make the cleanest
+report but would discard the "lineage cannot be verified here" evidence that
+CONSTRAINTS C6 treats as Klew's most valuable output for an auditor. Also
+rejected: keeping them as findings at Info severity, which leaves them
+outnumbering the real problems in the same list and does not fix the reading
+problem at all.
+
+---
+
+## D014 — The graph is the product, not an illustration
+**Status:** accepted
+**Date:** 2026-08-03
+**Schema:** 0.2.0 (folded in — 0.2.0 is not yet released)
+
+**Context:** Reviewed by someone in the target role — a lead statistical
+programmer six weeks from database lock — the report was a code-hygiene
+linter. Every finding was about style: hardcoded paths, missing headers,
+duplication. Useful, but nothing in it would catch a wrong number, and nothing
+in it answered a question a lead actually has.
+
+The damning part was that the expensive asset was already built and unused.
+`lineage_forward`, `lineage_backward` and `topological_order` had existed in
+klew-graph since Phase 4 and the report used none of them — the DAG appeared
+once, as a picture on a tab, which cannot be pasted into a validation document
+or a change-control form.
+
+The questions that matter to the four audiences named in the project's goal
+are almost all single traversals of that graph:
+
+- *"Spec change on ADSL — what breaks, and what do I re-run?"* (lead)
+- *"Prove where Table 14.1.1 came from."* (statistician, and every auditor)
+- *"What does this study take as given?"* (data manager)
+
+**Decision:** Expose the graph as the answer to those questions.
+
+`ProjectGraph::program_run_order` is new, returning waves rather than a flat
+list: programs within a wave have no dependency on each other, so the answer
+maps onto a real schedule. It is cycle-tolerant by construction —
+`topological_order` returns `None` if anything at all is circular, and real
+studies are circular often enough that using it would blank the view exactly
+when it is most needed. Programs in a cycle go to `undetermined`; everything
+else keeps its order. The invariant, tested: every program appears exactly
+once across `waves` and `undetermined`, because this is a re-run list and a
+silently missing program is the worst failure it can have.
+
+`AuditResult` carries `run_order`. The viewer gains impact, provenance and
+input-inventory views, each rendering as a selectable plain-text block —
+because the artifacts these feed are Word documents, not screenshots.
+
+**Consequences:** The report now answers "what do I re-run" in the form the
+question is asked. On the messy fixture, changing `ADAM.ADSL` correctly yields
+three steps — rebuild ADSL, then the four ADaM datasets and the QC program,
+then the TLFs.
+
+The forward/backward walk now exists twice: `ProjectGraph::trace` in Rust and
+`walkLineage` in the viewer. That is a real duplication risk and both carry a
+comment saying so. It was accepted because storing per-entity impact in
+`audit.json` is O(V·E) and would dominate the file, and because the walk is
+fifteen lines. If a third copy is ever wanted, precompute instead.
+
+Not addressed here, and the larger gap: none of Klew's rules yet catch a wrong
+*number*. `MERGE` without `in=`, cross-program `WORK` dependencies, hardcoded
+subject IDs, and derived outputs with no QC counterpart are what would make
+this a clinical tool rather than a generic linter, and they need new fact
+extraction in klew-sas. That is the next phase. QC-counterpart detection is to
+support folder convention, filename pattern, and `PROC COMPARE` presence, all
+configurable, and to stay silent unless configured.
+
+---
+
+## D015 — Klew is a process, not a scan
+**Status:** accepted
+**Date:** 2026-08-03
+**Schema:** 0.2.0 (folded in — 0.2.0 is not yet released)
+
+**Context:** Simulating a week as a lead statistical programmer surfaced three
+failures that no amount of better finding text would fix, because they are
+about the tool's shape rather than its output:
+
+- **Nothing could be accepted.** Told that `DICT.MEDDRA_MAP` is a study input,
+  a lead knows. There was no way to say so. Every static analysis tool that
+  survives contact with a real team has "we know, it's fine, here's why";
+  without it Klew nags, and by the third run its real findings are ignored
+  along with the rest.
+- **Nothing was remembered.** Fix six things, re-run, and the report looks the
+  same. A snapshot with no trend answers "how are we doing?" with silence, so
+  there is no reason to open it twice.
+- **Nothing proved what code it described.** `ProjectMeta` was `{root, name,
+  file_count, scanned_at}`. Handed to an inspector, the first question — "how
+  do I know this describes the locked version?" — had no answer, which makes
+  the document decorative rather than evidence.
+
+**Decision:**
+
+`klew-baseline.toml`, checked in beside the study. `reason`, `who` and `date`
+are mandatory; an entry missing any of them fails the run rather than being
+accepted with a blank rationale, because an unexplained waiver is precisely
+what the file exists to prevent. A malformed baseline is fatal for the same
+reason — silently ignoring it would report findings the team believes they
+have accepted.
+
+**Accepted findings stay in the report**, marked, never hidden. A tool that
+drops findings on request cannot be audit evidence, and the waived set is as
+interesting to a reviewer as the fixed set. They are excluded from the "things
+to fix" count but not from the document.
+
+Findings gain a `key` — `rule|file|title`, deliberately excluding the line
+number. A key including the line would report an entire file as newly broken
+whenever a comment is added at the top, which is both the commonest edit there
+is and the exact remedy `DOC001` asks for.
+
+`--compare <previous audit.json>` marks findings New or Persisting and lists
+what is gone. Comparison across a schema major is refused rather than
+attempted, and the version is read before deserialization so the user gets
+"these cannot be compared" instead of a serde error.
+
+Per-file content hashes and a project `code_identity`, with the algorithm named
+in the report. It is FNV-1a: it detects change, including deliberate change,
+but it is not a cryptographic seal and the report says so in those words.
+Overclaiming here would be worse than claiming nothing. Upgrading to SHA-256
+means a dependency, which is the project owner's call.
+
+**Consequences:** The intended workflow now runs end to end and was exercised
+before this was written: run, fix one finding, accept another with a reason,
+re-run with `--compare` — 37 things to fix became 35, with 2 fixed, 0 new, 1
+accepted, and a changed code identity.
+
+Counts shown beside "things to fix" are computed from open problems in the
+viewer rather than from `new_count` / `persisting_count` in the JSON, which
+include limitations and accepted items. Those are the right numbers for a
+machine and the wrong ones next to that headline: a reader who cannot
+reconcile two numbers on one page stops trusting both.
+
+---
+
+## D016 — A byte order mark silently destroyed macro resolution
+**Status:** accepted
+**Date:** 2026-08-03
+
+**Context:** Found by running the D015 workflow rather than by testing: the
+simulation added a header comment to a macro file — the fix `DOC001` asks for —
+re-ran, and Klew reported three *new* findings including `%CHECK_DUP is called
+but never defined here`, for a macro defined on line 1 of the file it was
+looking at.
+
+The editor had rewritten the file with a UTF-8 byte order mark. Nothing in the
+lexer handled one, so its bytes fell through to the `Unknown` arm, which clears
+`at_statement_start`. The `%macro` was then not at a statement boundary, the
+definition was not recorded, its parameters never bound, and every dataset name
+in its body degraded to unresolvable.
+
+This is the failure mode `CLAUDE.md` calls the most dangerous in the project: a
+confidently wrong lineage graph, with a false finding on top, from a file that
+looks completely ordinary. Windows SAS editors write byte order marks
+routinely, so this would have hit real studies immediately — and worst on the
+well-documented files, since adding a header is what triggers the rewrite.
+
+**Decision:** A UTF-8 byte order mark at offset 0 is lexed as `Whitespace`.
+Trivia, not skipped: tokens must still tile the source byte for byte, and
+deleting the mark would break that invariant and every span after it. Only a
+*leading* mark is treated this way; one in the middle of a file is real
+corruption and stays visible as a `Word`.
+
+**Consequences:** Re-running the same simulation gives 0 new findings, 2 fixed
+— the two the header genuinely resolved. Five lexer regression tests and two
+parser-level tests, the latter asserting that a macro definition and a data
+step yield identical facts with and without the mark.
+
+The lesson is about method: this class of bug is invisible to unit tests
+written against hand-authored fixtures, because no one hand-authors a byte
+order mark. It took using the tool the way a user would. Worth repeating
+before the v1.0 gate — deliberately round-trip fixtures through a Windows
+editor and re-run.
+
+---
+
+## D017 — Deliverables are entities; lineage ends at the table, not the scratch dataset
+**Status:** accepted
+**Date:** 2026-08-03
+**Schema:** 0.2.0 (folded in — 0.2.0 is not yet released)
+
+**Context:** `11_tlf_ae_summary.sas` ends with `%export_rtf(ds=work.ae_table,
+file=t_ae_summary, ...)`. Klew modelled `WORK.AE_TABLE` — a throwaway — as a
+graph node, and `t_ae_summary`, the thing the program exists to produce, did
+not exist in its world at all.
+
+So the right-hand edge of every lineage picture was scratch datasets. "What
+does `SDTM.DM` feed?" answered with `WORK.AE_COUNTS`, which is true and
+useless: nobody asks that question about a work dataset. A study's purpose is
+its tables, listings and figures, and Klew could not see one.
+
+**Decision:** `EntityKind::Output`, produced by a new `Fact::ProducesOutput`,
+joined to its program by an ordinary `Writes` edge so every existing traversal
+reaches it with no special case.
+
+Detection splits on whether the construct means the same thing everywhere:
+
+- **Recognised unprompted**: `ods <destination> file=` / `body=` for the
+  destinations that write a shippable file, and `PROC EXPORT`'s `outfile=`.
+  `ods listing` and `ods output` are excluded — the first writes no file, the
+  second writes a dataset.
+- **Configured, never guessed**: a study's own wrapper macro, via
+  `[[outputs.macros]]` in `klew.toml`. Only a *named* argument is read.
+  Inventing a deliverable from any macro with a `file=` argument would attach
+  confident wrong names to real outputs, which is worse than missing them.
+
+Identity is the file name without its directory, uppercased, so the same report
+written to a development root and a production root is one deliverable rather
+than two.
+
+A partially resolved name keeps the part that *did* resolve, mirroring
+`make_ref`. This is what makes the feature work at all on real code: in
+`"&outpath.\&file..rtf"`, `&file` binds at the call site while `&outpath` comes
+from a file outside the include closure, and using the raw text would name
+every table in the study `&FILE..RTF` and collapse them into a single node.
+
+Where nothing identifying survives, the node is **declined and diagnosed**
+rather than created. A node called `.RTF` would be written by every such
+program, inventing a convergence between deliverables that have nothing to do
+with each other — the confidently-wrong-graph failure this project exists to
+prevent. Declining is reported, so C4 holds.
+
+**Consequences:** On the messy fixture Klew now finds four deliverables, three
+of them through the wrapper macro, and can produce the chain from
+`T_AE_SUMMARY.RTF` back to `RAW.AELOG` and `RAW.DEMOG` as copyable text
+stamped with the code identity — which is the artifact a statistician needs for
+a validation document and an auditor asks for by name.
+
+Two consequences worth recording because they were caught by tests rather than
+foreseen:
+
+- `DEAD002` fired on every deliverable, since "written and never read" is the
+  definition of an output. It is now restricted to datasets. The snapshot
+  fixtures caught this immediately.
+- The hand-authored golden graphs for `simple_study` and `clean_study` were
+  missing the outputs. Each was verified against the SAS by hand before being
+  added, per the rule that a golden expectation is never taken from Klew's own
+  output.
+
+Not done here: the driver-order check — comparing the `%include` order in
+`15_run_all.sas` against the computed dependency order. Klew has both and a
+mismatch produces wrong numbers on a clean run, so it remains the highest-value
+rule not yet written.
+
+---
+
+## D018 — The driver is checked against the dependency order
+**Status:** accepted
+**Date:** 2026-08-03
+
+**Context:** A driver's `%include` list is a hand-maintained execution order
+sitting next to a dependency order Klew has been able to compute since D014,
+and nothing compared them. Nobody reviews the driver — people review the
+programs — so a mistake there survives review. Move one `%include` and the
+study produces wrong numbers on a clean run.
+
+**Decision:** Two rules.
+
+**RISK006** — Critical, the only rule at that severity, because it is the only
+thing Klew says that means the numbers being shipped may be wrong. It fires
+where a driver runs a program that reads a dataset before the program that
+creates it, and nothing earlier in the driver creates it. Four guards keep it
+from firing on ordinary code: a reader that also writes the dataset is skipped
+(Klew does not model statement order within a program well enough to judge);
+an earlier writer settles the question regardless of later rebuilds; a dataset
+no step creates is an external input; and it reports once per (reader,
+dataset), so one misplaced program yields one finding rather than one per step
+after it.
+
+The detail text names the case that actually costs money — not the run that
+fails, but the run that succeeds because a previous run left a copy of the
+dataset behind, so the step uses stale data and the log says nothing.
+
+**DEAD004** — Low. A program no driver reaches. The useful phrasing is "is a
+deliverable quietly missing from the production run?". Low, not higher,
+because a program can legitimately be run by hand and a `call execute` driver
+generates its calls at run time where Klew cannot see them; the text says so
+rather than asserting the program is dead. Silent when the study has no driver
+at all, or every program would be reported.
+
+**What makes a program a driver** turned out to be the whole difficulty. The
+first definition — includes two or more programs — classified two ordinary
+ADaM programs in `clean_study` as drivers, because in a well-structured study
+every program includes a setup file and a macro library. Every other program
+was then reported unreachable. The false-positive control caught it on the
+first run.
+
+The definition that works adds: **and creates no data of its own.** A program
+that produces a dataset is doing the study's work; one that only pulls other
+programs in and produces nothing is running them.
+
+**Consequences:** Verified end to end by swapping two `%include` lines in the
+messy fixture's driver, which is exactly how the mistake happens in practice.
+Klew reports one Critical naming both steps, the dataset, and the line to move.
+Unmodified, the fixture's driver is correctly ordered and RISK006 stays silent
+— the near-miss that matters.
+
+DEAD004 finds four programs in the messy fixture that `15_run_all.sas` never
+reaches, including one that drives itself with `call execute` and is therefore
+invisible to Klew. That one is a true positive by Klew's lights and a
+half-truth in fact, which is why the rule is worded as a question.
+
+Two things fixed as a consequence, both found by running the result rather than
+by reasoning about it:
+
+- The programs list sorted on total severity weight, so a program with five
+  Mediums outranked one with a Critical. It now sorts on the worst single
+  finding first. A Critical has to be the first row however tidy the rest of
+  that file is.
+- `Critical` now reads "Results at risk" rather than sharing "Needs attention"
+  with High. A finding that means the output may be wrong must not look like a
+  documentation gap.
+
+Also corrected: the invariant test asserting "every rule in RULES-CATALOG is
+registered" compared a hardcoded count, so the catalog and the registry could
+drift in either direction unnoticed. It now reads the catalog headings.
+
+---
+
 ## Template for new entries
 
 ```

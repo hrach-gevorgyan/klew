@@ -63,17 +63,18 @@ impl Rule for RedundantSort {
                             },
                         )
                         .also_at(sort.span)
-                        .title(format!("{} is sorted twice by the same keys", sort.dataset))
-                        .detail(format!(
-                            "{} is sorted by `{}` at {}:{} and again at {}:{}, with no \
-                             intervening write. The second sort has no effect.",
-                            sort.dataset,
-                            sort.by,
-                            program.path,
-                            first.line_start,
-                            program.path,
-                            sort.span.line_start
+                        .title(format!(
+                            "{} is sorted twice by the same variables",
+                            sort.dataset
                         ))
+                        .detail(format!(
+                            "Sorted by `{}` at line {}, then by the same variables again at \
+                             line {}, and nothing changes the dataset in between. The second \
+                             sort does no work. On a large dataset that is real run time for \
+                             nothing.",
+                            sort.by, first.line_start, sort.span.line_start
+                        ))
+                        .remedy(format!("Delete the sort at line {}.", sort.span.line_start))
                         .about(entity.id)
                         .build(),
                     );
@@ -240,11 +241,16 @@ impl Rule for RepeatedRead {
                     )
                     .title(format!("{name} is read {count} times in one program"))
                     .detail(format!(
-                        "{} reads {name} {count} times. Worth a look at whether one pass \
-                         could do the work of several — this is a suggestion, not a \
-                         defect, and separate passes are often the clearer code.",
+                        "{} opens {name} {count} separate times. Sometimes that is the clearest \
+                         way to write it and the dataset is small. On a big one it is {count} \
+                         full passes where one might do.",
                         program.path
                     ))
+                    .remedy(
+                        "Only worth changing if this dataset is large. If it is, see whether a \
+                         single pass with by-group processing, or one summary step feeding the \
+                         rest, would replace the repeats. Clear code beats a marginal saving.",
+                    )
                     .about(entity.id)
                     .build(),
                 );
@@ -299,13 +305,19 @@ impl Rule for UnsubsettedRead {
 
                 drafts.push(
                     DraftBuilder::at(span, Evidence::UnsubsettedRead { dataset: entity.id })
-                        .title(format!("{normalized} is read in full, then subset"))
+                        .title(format!("{normalized} is read in full, then thrown away"))
                         .detail(format!(
-                            "{}:{} reads {normalized} and then discards rows with a \
-                             subsetting if. A `where=` on the set statement would read \
-                             fewer rows. Worth reviewing on a large dataset.",
-                            program.path, span.line_start
+                            "Line {} reads every row of {normalized} and the next line drops \
+                             most of them with a subsetting if. SAS still had to read them all \
+                             first.",
+                            span.line_start
                         ))
+                        .remedy(
+                            "Move the condition onto the set statement as `where=(...)` so the \
+                             rows never get read. Only worth it on a large dataset — and note \
+                             that where and a subsetting if are not always interchangeable if \
+                             the condition uses a variable created in the step.",
+                        )
                         .about(entity.id)
                         .build(),
                 );

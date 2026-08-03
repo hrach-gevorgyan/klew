@@ -371,3 +371,151 @@ fn two_macros_using_the_same_parameter_name_do_not_merge() {
     );
     assert_ne!(unresolvable[0], unresolvable[1]);
 }
+
+// ------------------------------------------------------- program run order
+
+// The lead's question: "I changed something — what do I re-run, in what
+// order?" Waves rather than a flat list, because programs in the same wave
+// have no dependency on each other and can be run in parallel or in any
+// order, which is what makes the answer actionable on a real schedule.
+
+fn wave_names(graph: &ProjectGraph, waves: &[Vec<klew_model::EntityId>]) -> Vec<Vec<String>> {
+    waves
+        .iter()
+        .map(|wave| {
+            let mut names: Vec<String> = wave
+                .iter()
+                .filter_map(|id| graph.entity(*id))
+                .map(|e| e.name.clone())
+                .collect();
+            names.sort();
+            names
+        })
+        .collect()
+}
+
+#[test]
+fn run_order_follows_the_data_a_program_needs() {
+    let graph = graph_of(&[
+        ("a.sas", "data sdtm.dm; set raw.demog; run;\n"),
+        ("b.sas", "data adam.adsl; set sdtm.dm; run;\n"),
+        ("c.sas", "proc print data=adam.adsl; run;\n"),
+    ]);
+
+    let order = graph.program_run_order();
+    assert!(
+        order.undetermined.is_empty(),
+        "nothing here is circular: {:?}",
+        order.undetermined
+    );
+    assert_eq!(
+        wave_names(&graph, &order.waves),
+        vec![vec!["A.SAS"], vec!["B.SAS"], vec!["C.SAS"]],
+        "each program waits only for the one that writes what it reads"
+    );
+}
+
+#[test]
+fn programs_that_do_not_depend_on_each_other_share_a_wave() {
+    // The point of waves: these two both need sdtm.dm and neither needs the
+    // other, so a lead can run them together rather than guessing an order.
+    let graph = graph_of(&[
+        ("dm.sas", "data sdtm.dm; set raw.demog; run;\n"),
+        ("ae.sas", "data adam.adae; set sdtm.dm; run;\n"),
+        ("vs.sas", "data adam.advs; set sdtm.dm; run;\n"),
+    ]);
+
+    assert_eq!(
+        wave_names(&graph, &graph.program_run_order().waves),
+        vec![vec!["DM.SAS"], vec!["AE.SAS", "VS.SAS"]]
+    );
+}
+
+#[test]
+fn a_program_reading_what_it_just_wrote_does_not_depend_on_itself() {
+    // Ordinary SAS: build a work dataset, then read it back in the same
+    // program. Treating that as a dependency would make every well-written
+    // program undetermined.
+    let graph = graph_of(&[(
+        "one.sas",
+        "data work.mid; set raw.demog; run;\ndata adam.adsl; set work.mid; run;\n",
+    )]);
+
+    let order = graph.program_run_order();
+    assert!(order.undetermined.is_empty());
+    assert_eq!(wave_names(&graph, &order.waves), vec![vec!["ONE.SAS"]]);
+}
+
+#[test]
+fn a_circular_pair_is_reported_as_undetermined_not_dropped_or_ordered() {
+    // Two programs each reading what the other writes. There is no correct
+    // order, and inventing one would be worse than saying so: the whole point
+    // of the view is that a lead can trust it.
+    let graph = graph_of(&[
+        ("x.sas", "data work.a; set work.b; run;\n"),
+        ("y.sas", "data work.b; set work.a; run;\n"),
+    ]);
+
+    let order = graph.program_run_order();
+    let mut undetermined: Vec<String> = order
+        .undetermined
+        .iter()
+        .filter_map(|id| graph.entity(*id))
+        .map(|e| e.name.clone())
+        .collect();
+    undetermined.sort();
+
+    assert_eq!(undetermined, vec!["X.SAS", "Y.SAS"]);
+    assert!(
+        order.waves.iter().flatten().count() == 0,
+        "neither program may appear in an ordered wave"
+    );
+}
+
+#[test]
+fn a_cycle_does_not_swallow_the_programs_around_it() {
+    // The failure that would make this view useless on a real study: one
+    // circular pair somewhere must not cost the ordering of everything else.
+    let graph = graph_of(&[
+        ("setup.sas", "data sdtm.dm; set raw.demog; run;\n"),
+        ("x.sas", "data work.a; set work.b; run;\n"),
+        ("y.sas", "data work.b; set work.a; run;\n"),
+        ("report.sas", "proc print data=sdtm.dm; run;\n"),
+    ]);
+
+    let order = graph.program_run_order();
+    assert_eq!(order.undetermined.len(), 2, "only the circular pair");
+    assert_eq!(
+        wave_names(&graph, &order.waves),
+        vec![vec!["SETUP.SAS"], vec!["REPORT.SAS"]],
+        "the acyclic programs keep a usable order"
+    );
+}
+
+#[test]
+fn every_program_appears_exactly_once_across_waves_and_undetermined() {
+    // The invariant a lead depends on: this is a re-run list, so a program
+    // silently missing from it is the worst possible failure.
+    let graph = graph_of(&[
+        ("a.sas", "data sdtm.dm; set raw.demog; run;\n"),
+        ("b.sas", "data adam.adsl; set sdtm.dm; run;\n"),
+        ("c.sas", "data work.p; set work.q; run;\n"),
+        ("d.sas", "data work.q; set work.p; run;\n"),
+        ("e.sas", "proc print data=adam.adsl; run;\n"),
+    ]);
+
+    let order = graph.program_run_order();
+    let mut listed: Vec<u32> = order
+        .waves
+        .iter()
+        .flatten()
+        .chain(order.undetermined.iter())
+        .map(|id| id.0)
+        .collect();
+    listed.sort_unstable();
+    let before = listed.len();
+    listed.dedup();
+
+    assert_eq!(before, listed.len(), "no program listed twice");
+    assert_eq!(listed.len(), 5, "every program accounted for");
+}

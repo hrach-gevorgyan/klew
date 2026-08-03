@@ -4,10 +4,12 @@ expression: "render(\"clean_study\")"
 ---
 2 findings
 
-[Info] TRACE004 RAW.DEMOG enters the project from outside @ 13:8
-  RAW.DEMOG is read by this project but never written in it, so it is one of the study's inputs. Usually expected for raw or external data; worth confirming that is what it is.
+[Limitation/Info] TRACE004 RAW.DEMOG is a starting input to this study @ 13:8
+  Some program here reads RAW.DEMOG, but nothing here creates it. So it arrives from somewhere else — raw data, a transfer, another study area, or a library set up before this code runs.
+  do: Nothing to fix if that is expected. If you thought this study built this dataset, then the program that builds it is missing from the folder you scanned.
   cost: —
 
-[Info] TRACE004 RAW.AELOG enters the project from outside @ 14:8
-  RAW.AELOG is read by this project but never written in it, so it is one of the study's inputs. Usually expected for raw or external data; worth confirming that is what it is.
+[Limitation/Info] TRACE004 RAW.AELOG is a starting input to this study @ 14:8
+  Some program here reads RAW.AELOG, but nothing here creates it. So it arrives from somewhere else — raw data, a transfer, another study area, or a library set up before this code runs.
+  do: Nothing to fix if that is expected. If you thought this study built this dataset, then the program that builds it is missing from the folder you scanned.
   cost: —

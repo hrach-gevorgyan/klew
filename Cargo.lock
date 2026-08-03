@@ -171,6 +171,7 @@ dependencies = [
  "klew-report",
  "klew-sas",
  "serde",
+ "serde_json",
  "thiserror",
  "toml",
 ]

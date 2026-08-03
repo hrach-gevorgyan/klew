@@ -3,7 +3,7 @@
 use std::collections::BTreeSet;
 
 use klew_model::{
-    EdgeKind, EntityKind, Evidence, FindingCategory, Resolution, RuleId, Severity,
+    EdgeKind, EntityKind, Evidence, FindingCategory, FindingKind, Resolution, RuleId, Severity,
     UnresolvableReason,
 };
 
@@ -12,11 +12,13 @@ use crate::{
     rule::{Draft, DraftBuilder, Rule},
 };
 
-/// TRACE001 — a dataset name that could not be resolved, so lineage through it
-/// cannot be verified.
+/// TRACE001 — a dataset name Klew could not work out, so the lineage picture
+/// has a gap here.
 ///
-/// The finding that most directly serves an audit, and the one that turns the
-/// project's hardest limitation into its most useful output.
+/// This is a limitation, not a defect. The code is very likely correct; Klew
+/// simply cannot see through a name that is assembled at run time. It reports
+/// it so nobody mistakes a gap in the diagram for an absence of data flow, and
+/// so an auditor asking "where does this come from" gets a straight answer.
 pub struct UnresolvableReference;
 
 impl Rule for UnresolvableReference {
@@ -26,8 +28,11 @@ impl Rule for UnresolvableReference {
     fn category(&self) -> FindingCategory {
         FindingCategory::Traceability
     }
+    fn kind(&self) -> FindingKind {
+        FindingKind::Limitation
+    }
     fn default_severity(&self) -> Severity {
-        Severity::High
+        Severity::Info
     }
 
     fn evaluate(&self, context: &AnalysisContext) -> Vec<Draft> {
@@ -42,9 +47,9 @@ impl Rule for UnresolvableReference {
             };
 
             let direction = if edge.kind == EdgeKind::Reads {
-                "read"
+                "reads"
             } else {
-                "written"
+                "writes"
             };
             let file = context.file_path(edge.at.file);
 
@@ -56,21 +61,18 @@ impl Rule for UnresolvableReference {
                         reason: *reason,
                     },
                 )
-                .title(format!("Unresolvable dataset reference `{raw_text}`"))
+                .title(format!(
+                    "Klew could not work out the dataset name `{raw_text}`"
+                ))
                 .detail(format!(
-                    "The dataset {direction} at {file}:{} is named `{raw_text}`, which \
-                     {}. Lineage through this reference cannot be verified.",
+                    "Line {} of {file} {direction} `{raw_text}`. {} That is normal SAS and \
+                     almost certainly fine — it just means the diagram cannot show what this \
+                     connects to, so treat any lineage running through this line as unproven \
+                     rather than absent.",
                     edge.at.line_start,
                     explain(*reason),
                 ))
-                // A name from a control table is a real lineage gap. A study
-                // root read from the environment is recommended practice, and
-                // ranking the two the same would train people to ignore both.
-                .severity(match reason {
-                    UnresolvableReason::SysfuncComputed => Severity::Low,
-                    UnresolvableReason::ConditionalAssignment => Severity::Medium,
-                    _ => Severity::High,
-                })
+                .remedy(remedy_for(*reason))
                 .about(edge.to)
                 .build(),
             );
@@ -83,21 +85,43 @@ impl Rule for UnresolvableReference {
 fn explain(reason: UnresolvableReason) -> &'static str {
     match reason {
         UnresolvableReason::CallSymput => {
-            "is set from data at run time by call symput, so its value is not in the source"
+            "The name comes from a `call symput`, so its value is in the data, not in the code."
         }
         UnresolvableReason::SysfuncComputed => {
-            "is computed at run time by a macro function such as %sysfunc or %sysget"
+            "The name is built by %sysfunc or %sysget, so it is only known while the job runs."
         }
         UnresolvableReason::ConditionalAssignment => {
-            "is assigned inside a %if, so which value applies depends on the run"
+            "The name is set inside a %if, so which value applies depends on how the job is run."
         }
         UnresolvableReason::UnknownMacroVariable => {
-            "uses a macro variable that is never assigned anywhere in the project"
+            "It uses a macro variable that is never given a value anywhere Klew was pointed at."
         }
         UnresolvableReason::RuntimeMacroVariable => {
-            "needs macro resolution Klew does not perform, such as && or a loop variable"
+            "It needs macro resolution Klew deliberately does not do, such as && or a %do loop \
+             index."
         }
-        _ => "could not be resolved statically",
+        _ => "Klew could not resolve the name from the source alone.",
+    }
+}
+
+/// The point of splitting this out: only one of these reasons is worth acting
+/// on. Telling someone to "fix" a `call symput` they wrote on purpose is how a
+/// report loses credibility.
+fn remedy_for(reason: UnresolvableReason) -> &'static str {
+    match reason {
+        UnresolvableReason::UnknownMacroVariable => {
+            "Worth a look: this macro variable is never assigned in the scanned code. Either it \
+             comes from an autoexec or a calling job Klew has not seen, or the name is a typo \
+             and the step is reading an empty dataset."
+        }
+        UnresolvableReason::ConditionalAssignment => {
+            "Nothing to fix. If this study needs documented lineage, note in the program header \
+             which value applies to which run."
+        }
+        _ => {
+            "Nothing to fix. If someone needs the lineage here proven, the answer is a log from \
+             a real run — static analysis cannot supply it."
+        }
     }
 }
 
@@ -135,13 +159,22 @@ impl Rule for ExternalInclude {
                             target: target.raw_name.clone(),
                         },
                     )
-                    .title(format!("Include outside the project: {}", target.raw_name))
+                    .title(format!(
+                        "This study runs code from outside it: {}",
+                        target.raw_name
+                    ))
                     .detail(format!(
-                        "{including}:{} includes `{}`, which is outside the scanned project. \
-                         That code is not versioned or reviewed with this study, so it can \
-                         change underneath it.",
+                        "Line {} of {including} pulls in `{}`, which lives outside the folder \
+                         being audited. Whoever owns that file can change it without touching \
+                         this study, and a rerun a year from now may not do what it does today.",
                         edge.at.line_start, target.raw_name
                     ))
+                    .remedy(
+                        "Either copy the file into the study and include it from there, or \
+                         record which version it was in the program header. If it is a shared \
+                         standard macro library, that is normal — say so in the header so the \
+                         next reader does not have to work it out.",
+                    )
                     .about(edge.to)
                     .build(),
                 )
@@ -187,12 +220,19 @@ impl Rule for UndefinedMacro {
                         name: target.name.clone(),
                     },
                 )
-                .title(format!("Call to undefined macro %{}", target.name))
+                .title(format!("%{} is called but never defined here", target.name))
                 .detail(format!(
-                    "{caller}:{} calls %{}, which is not defined anywhere in the scanned \
-                     project. It may come from an autocall library or a compiled catalog \
-                     Klew was not pointed at, or the name may be a typo.",
+                    "Line {} of {caller} calls %{}, and Klew found no %macro of that name in \
+                     the scanned folder. Usually that means an autocall library or a compiled \
+                     catalog it was not pointed at. Occasionally it means a typo, and SAS will \
+                     happily run past a misspelled macro call leaving the work half done.",
                     edge.at.line_start, target.name
+                ))
+                .remedy(format!(
+                    "Check whether %{} is one of your standard macros. If it is, point Klew at \
+                     that folder too so the rest of the analysis can see through it. If it is \
+                     not, this is a typo worth fixing.",
+                    target.name
                 ))
                 .about(edge.to)
                 .build(),
@@ -203,7 +243,11 @@ impl Rule for UndefinedMacro {
     }
 }
 
-/// TRACE004 — the project's true input boundary.
+/// TRACE004 — the datasets this study starts from.
+///
+/// Not a defect and never was. It is the answer to "what does this study take
+/// as given", which is a question worth being able to answer quickly, so it is
+/// reported as a fact about the project rather than as something to fix.
 pub struct ExternalInput;
 
 impl Rule for ExternalInput {
@@ -212,6 +256,9 @@ impl Rule for ExternalInput {
     }
     fn category(&self) -> FindingCategory {
         FindingCategory::Traceability
+    }
+    fn kind(&self) -> FindingKind {
+        FindingKind::Limitation
     }
     fn default_severity(&self) -> Severity {
         Severity::Info
@@ -247,13 +294,21 @@ impl Rule for ExternalInput {
 
             drafts.push(
                 DraftBuilder::at(edge.at, Evidence::ExternalInput { dataset: edge.to })
-                    .title(format!("{} enters the project from outside", dataset.name))
-                    .detail(format!(
-                        "{} is read by this project but never written in it, so it is one \
-                         of the study's inputs. Usually expected for raw or external data; \
-                         worth confirming that is what it is.",
+                    .title(format!(
+                        "{} is a starting input to this study",
                         dataset.name
                     ))
+                    .detail(format!(
+                        "Some program here reads {}, but nothing here creates it. So it arrives \
+                         from somewhere else — raw data, a transfer, another study area, or a \
+                         library set up before this code runs.",
+                        dataset.name
+                    ))
+                    .remedy(
+                        "Nothing to fix if that is expected. If you thought this study built \
+                         this dataset, then the program that builds it is missing from the \
+                         folder you scanned.",
+                    )
                     .about(edge.to)
                     .build(),
             );

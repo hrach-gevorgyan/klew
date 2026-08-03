@@ -2,6 +2,7 @@
 //! changing anything else — that is the point of the registry.
 
 pub mod documentation;
+pub mod driver;
 pub mod efficiency;
 pub mod maintainability;
 pub mod risk;
@@ -21,10 +22,12 @@ pub fn all() -> Vec<Box<dyn Rule>> {
         Box::new(risk::CircularDependency),
         Box::new(risk::StaleComplexProgram),
         Box::new(risk::UnparseableProgram),
+        Box::new(driver::DriverOrder),
         Box::new(maintainability::DuplicatedBlock),
         Box::new(maintainability::DeadMacro),
         Box::new(maintainability::OrphanedOutput),
         Box::new(maintainability::UnusedMacroVariable),
+        Box::new(driver::UnreachableProgram),
         Box::new(maintainability::HardcodedPath),
         Box::new(maintainability::HardcodedThreshold),
         Box::new(maintainability::ExcessiveParameters),

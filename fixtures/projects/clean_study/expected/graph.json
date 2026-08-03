@@ -76,7 +76,9 @@
     { "kind": "Dataset", "name": "WORK.TEAE" },
     { "kind": "Dataset", "name": "WORK.AE_COUNTS" },
     { "kind": "Dataset", "name": "WORK.AE_SUBJECTS" },
-    { "kind": "Dataset", "name": "WORK.AE_TABLE" }
+    { "kind": "Dataset", "name": "WORK.AE_TABLE" },
+
+    { "kind": "Output", "name": "T_AE_SUMMARY.RTF" }
   ],
 
   "edges": [
@@ -136,6 +138,8 @@
     { "from": "PROGRAMS/05_TFL_AE_SUMMARY.SAS", "kind": "Calls", "to": "STANDARD_OUTPUT", "resolution": "Literal" },
     { "from": "PROGRAMS/05_TFL_AE_SUMMARY.SAS", "kind": "UsesMacroVar", "to": "REPORT", "resolution": "ResolvedMacroVar" },
     { "from": "PROGRAMS/05_TFL_AE_SUMMARY.SAS", "kind": "UsesMacroVar", "to": "FILE", "resolution": "ResolvedMacroVar" },
+
+    { "from": "PROGRAMS/05_TFL_AE_SUMMARY.SAS", "kind": "Writes", "to": "T_AE_SUMMARY.RTF", "resolution": "PartiallyResolved" },
 
     { "from": "PROGRAMS/01_SDTM_DM.SAS", "kind": "UsesMacroVar", "to": "STUDYID", "resolution": "Unresolvable" },
     { "from": "PROGRAMS/02_SDTM_AE.SAS", "kind": "UsesMacroVar", "to": "STUDYID", "resolution": "Unresolvable" },

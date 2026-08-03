@@ -82,6 +82,7 @@ fn audit_of(files: &[(&str, &str)], include_snippets: bool) -> AuditResult {
         .map(|(i, (path, _))| FileEntry {
             id: FileId(i as u32),
             path: (*path).to_string(),
+            content_hash: format!("{i:016x}"),
         })
         .collect();
 
@@ -95,6 +96,9 @@ fn audit_of(files: &[(&str, &str)], include_snippets: bool) -> AuditResult {
         project_root: "study".to_string(),
         project_name: "study".to_string(),
         generated_at: 1_700_000_000,
+        code_identity: "0123456789abcdef".to_string(),
+        hash_algorithm: "fnv1a-64".to_string(),
+        comparison: None,
         files: file_entries,
         graph: &graph,
         analysis: &analysis,
@@ -119,10 +123,15 @@ fn sample_findings() -> Vec<klew_model::Finding> {
     vec![Finding {
         id: FindingId(0),
         rule: RuleId::new("HARD001"),
+        kind: FindingKind::Problem,
+        status: klew_model::FindingStatus::New,
+        acceptance: None,
+        key: "HARD001|a.sas|Hardcoded path".to_string(),
         severity: Severity::Medium,
         category: FindingCategory::Maintainability,
         title: "Hardcoded path".to_string(),
         detail: "A path that will not exist elsewhere.".to_string(),
+        remedy: Some("Build it from a %let at the top of the study.".to_string()),
         locations: vec![SourceSpan {
             file: FileId(0),
             line_start: 4,

@@ -12,7 +12,7 @@ use crate::{
 };
 
 /// Semver. Breaking changes require a bump and a `DECISIONS.md` entry (D005).
-pub const SCHEMA_VERSION: &str = "0.1.0";
+pub const SCHEMA_VERSION: &str = "0.2.0";
 
 /// The root of `audit.json` — a versioned public contract (`CONSTRAINTS.md` C9).
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
@@ -28,10 +28,30 @@ pub struct AuditResult {
     pub edges: Vec<Edge>,
     pub findings: Vec<Finding>,
     pub metrics: ProjectMetrics,
+    /// The order to run the programs in. Present so the report can answer
+    /// "what do I re-run, and in what order?" without the reader rebuilding
+    /// the dependency graph by hand.
+    #[serde(default)]
+    pub run_order: RunOrder,
+    /// Set when this run was given a previous report to compare against.
+    #[serde(default)]
+    pub comparison: Option<Comparison>,
     pub diagnostics: Vec<ParseDiagnostic>,
     /// Embedded deliberately: a report must be reproducible six months later,
     /// including which weights produced its scores.
     pub config: ConfigSnapshot,
+}
+
+/// Programs in dependency order, as waves.
+///
+/// Programs in the same wave do not depend on each other and can be run in any
+/// order or in parallel. `undetermined` holds those caught in a dependency
+/// cycle, which are reported rather than given an invented position — every
+/// program appears exactly once across the two.
+#[derive(Debug, Clone, Default, PartialEq, Serialize, Deserialize)]
+pub struct RunOrder {
+    pub waves: Vec<Vec<crate::ids::EntityId>>,
+    pub undetermined: Vec<crate::ids::EntityId>,
 }
 
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
@@ -40,6 +60,13 @@ pub struct FileEntry {
     /// Relative to `ProjectMeta::root`, forward-slash separated so reports are
     /// identical across platforms.
     pub path: String,
+    /// Content hash of the file as read. Empty when hashing was skipped.
+    ///
+    /// Without this a report cannot say which version of the code it describes,
+    /// and the first question an inspector asks about an audit document is
+    /// exactly that. See `ProjectMeta::code_identity`.
+    #[serde(default)]
+    pub content_hash: String,
 }
 
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
@@ -49,6 +76,45 @@ pub struct ProjectMeta {
     pub file_count: u32,
     /// Unix timestamp.
     pub scanned_at: i64,
+    /// One value standing for the exact set of file contents this report
+    /// describes, derived from every file's path and `content_hash`.
+    ///
+    /// Two reports with the same value examined identical code; different
+    /// values mean the code moved. It detects change, including deliberate
+    /// change. It is **not** a tamper-proof seal — see `hash_algorithm`.
+    #[serde(default)]
+    pub code_identity: String,
+    /// Names the hash so a reader can judge what the identity is worth, and so
+    /// a later change of algorithm is visible rather than silent.
+    #[serde(default)]
+    pub hash_algorithm: String,
+}
+
+/// What changed since a previous run.
+///
+/// The question a lead actually has on the second run is "did it get better?".
+/// A report that cannot answer it is a snapshot, and a snapshot gets opened
+/// once.
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
+pub struct Comparison {
+    /// `generated_at` of the report compared against.
+    pub previous_generated_at: i64,
+    pub previous_code_identity: String,
+    /// Findings present before and gone now. Carried in full because "what did
+    /// we fix" is evidence in its own right, and the previous report may not
+    /// be to hand.
+    pub fixed: Vec<FixedFinding>,
+    pub new_count: u32,
+    pub persisting_count: u32,
+}
+
+/// A finding that was in the previous run and is not in this one.
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
+pub struct FixedFinding {
+    pub key: String,
+    pub rule: String,
+    pub title: String,
+    pub severity: Severity,
 }
 
 /// The configuration actually used for this run.
