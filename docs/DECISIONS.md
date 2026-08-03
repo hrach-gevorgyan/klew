@@ -576,6 +576,99 @@ will build on it.
 
 ---
 
+## D020 — A realistic-scale fixture, and what it revealed
+**Status:** accepted
+**Date:** 2026-08-03
+
+**Context:** `KLEW-REBUILD-SPEC.md` §9 measured the corpus and found every
+threshold in the tool was calibrated against a toy: `messy_study` averaged
+thirty lines per program against a real 200–800, its largest file was
+forty-six lines, and it had seven macros against a real thirty to sixty. Any
+display or threshold work done before fixing that would have to be redone.
+
+**Decision:** `fixtures/projects/abc001_study` — 31 files, 2,931 lines,
+47 macros, written from scratch, reading-validated, never sanitised from real
+code (`FIXTURES.md`). It reproduces the shape of real work: five SDTM
+mappings, five ADaM datasets, four outputs produced through wrapper macros,
+two QC programs with `PROC COMPARE`, a driver, an adhoc program nothing runs,
+a four-level `%include` chain, a circular macro pair, and a legacy macro file
+nothing calls.
+
+`messy_study` is **kept**, not replaced. The spec asked for it to be rebuilt,
+but four rules' near-miss fixtures depend on its specific pathologies, and a
+small targeted fixture and a large realistic one answer different questions.
+`abc001_study` is the calibration fixture; `messy_study` stays the pathology
+one.
+
+| | messy_study | abc001_study |
+|---|---|---|
+| lines/program | 30 | 95 |
+| largest program | 46 | 586 |
+| macros | 7 | 47 |
+| avg complexity | 3.74 | 6.76 |
+
+**What it revealed, which is the point:**
+
+**`avg_complexity` measures nothing.** It averages programs and macros
+together. On this fixture programs average 13.5 and macros 2.3, so the
+reported 6.76 describes neither — and a study is scored *less* complex for
+having a large helper library. R7 called it "meaningless without a benchmark";
+it is worse than that, it is not a coherent population. It should be split or
+dropped.
+
+**RISK002's threshold is not yet tested at scale.** ADLB reaches complexity
+179 across 586 lines and the rule stays silent, correctly, because the file is
+well commented. Nothing in the corpus is both large and undocumented, so the
+complexity threshold of 20 remains unvalidated — and 20 is plainly too low for
+programs when an ordinary ADaM program reaches 15–26.
+
+**DUP001 holds up.** 47 macros and 2,931 lines produced four clone groups, not
+noise. The 50-token threshold looks right.
+
+Left for R22: the recalibration itself, which needs the display work first —
+retuning against a report that still enumerates every instance would tune the
+wrong thing.
+
+---
+
+## D021 — Uncalled macros were walked in hash order
+**Status:** accepted
+**Date:** 2026-08-03
+
+**Context:** Found by adding `abc001_study` to the invariant suite. Two runs
+over identical, unchanged code produced findings in different orders — the
+same rule, same file, same text, different line. `the_same_project_always_
+produces_the_same_findings` caught it on the first run at the new scale.
+
+The cause: a macro nothing calls is walked once with unbound parameters
+(D012), and the set of those was iterated straight out of a `HashMap`. Their
+facts were emitted in hash order, so every edge and every finding derived from
+them moved between runs.
+
+It had been latent since Phase 3. `messy_study` has two uncalled macros, where
+two runs usually agree by chance; `abc001_study` has sixteen, where they never
+do. **This is the second nondeterminism bug in the project from the same
+cause** — clone detection had it in Phase 5 — and both were invisible until a
+fixture was large enough.
+
+**Decision:** Sort by source position before walking. Regression test runs the
+parse twenty times and compares, because a single repeat proves nothing about
+a hash order that is stable within a process for a given key set.
+
+**Consequences:** A report that changes between runs over unchanged code
+cannot be audit evidence, and it silently breaks `--compare`, which reads
+reordering as findings appearing and disappearing — the exact opposite of what
+happened. Verified end to end: two full runs of `abc001_study` now produce
+byte-identical `audit.json`.
+
+The lesson is about fixtures, not about this bug. Both nondeterminism defects
+were found by scale, not by reasoning, and neither would have been caught by
+another hand-written unit test. Any remaining `HashMap` iteration that feeds
+output ordering is suspect and worth auditing deliberately rather than waiting
+for a third instance.
+
+---
+
 ## Template for new entries
 
 ```

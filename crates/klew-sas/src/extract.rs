@@ -232,7 +232,7 @@ fn extract_with_scope(
     // Macros defined in this file that nothing anywhere calls still contribute
     // lineage — walked once unbound, which yields PartiallyResolved names
     // rather than nothing at all.
-    let uncalled: Vec<Block> = extractor
+    let mut uncalled: Vec<Block> = extractor
         .definitions
         .values()
         .filter(|block| match &block.kind {
@@ -243,6 +243,18 @@ fn extract_with_scope(
         })
         .cloned()
         .collect();
+
+    // Source order, not `HashMap` order. Without this the uncalled macros are
+    // walked in whatever order the hash gives, so their facts — and every
+    // finding derived from them — come out in a different order on each run.
+    //
+    // It survived until a fixture had enough uncalled macros to make a
+    // collision likely: with two, two runs usually agree by chance; with
+    // sixteen they never do. A report that changes between runs over
+    // unchanged code cannot be audit evidence and breaks `--compare`, which
+    // reads reordering as findings appearing and disappearing.
+    uncalled.sort_by_key(|block| (block.span.line_start, block.tokens.start));
+
     for block in uncalled {
         extractor.expand_body(&block, None);
     }

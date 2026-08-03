@@ -1,0 +1,20 @@
+# Klew configuration for ABC-001.
+#
+# The study produces every table and listing through the wrappers in
+# macros/m_report.sas, so Klew is told which ones name a deliverable. Without
+# this it would report no outputs at all for this study.
+
+[[outputs.macros]]
+name       = "export_table"
+file_param = "file"
+kind       = "rtf"
+
+[[outputs.macros]]
+name       = "export_listing"
+file_param = "file"
+kind       = "rtf"
+
+[[outputs.macros]]
+name       = "export_transfer"
+file_param = "file"
+kind       = "csv"

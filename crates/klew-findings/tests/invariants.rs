@@ -10,7 +10,16 @@ use common::{findings, findings_with, load, only};
 use klew_findings::Thresholds;
 use klew_model::Severity;
 
-const PROJECTS: &[&str] = &["simple_study", "clean_study", "messy_study", "broken_study"];
+/// `abc001_study` is the realistic-scale fixture (D020). The others are small
+/// and targeted; every invariant here must hold at both scales, because the
+/// ones that break at size are the ones that matter on a real study.
+const PROJECTS: &[&str] = &[
+    "simple_study",
+    "clean_study",
+    "messy_study",
+    "broken_study",
+    "abc001_study",
+];
 
 #[test]
 fn no_finding_is_ever_produced_without_a_location() {

@@ -673,3 +673,49 @@ fn an_unquoted_argument_containing_spaces_does_not_break_the_other_bindings() {
     let names: Vec<String> = outputs_of(source).into_iter().map(|o| o.0).collect();
     assert_eq!(names, vec!["T_AE_SUMMARY.RTF".to_string()]);
 }
+
+#[test]
+fn a_file_of_uncalled_macros_parses_identically_every_time() {
+    // The bug this guards: uncalled macros were walked in `HashMap` order, so
+    // their facts came out in a different order on each run and every finding
+    // derived from them moved. It hid for as long as the fixtures had only two
+    // uncalled macros, where two runs usually agree by chance.
+    //
+    // Twenty runs, because one repeat proves nothing about a hash order that
+    // happens to be stable for a given set of keys within a process.
+    let source = "\
+%macro helper_a(data=, out=); data &out; set &data; run; %mend helper_a;
+%macro helper_b(data=, out=); data &out; set &data; run; %mend helper_b;
+%macro helper_c(data=, out=); data &out; set &data; run; %mend helper_c;
+%macro helper_d(data=, out=); data &out; set &data; run; %mend helper_d;
+%macro helper_e(data=, out=); data &out; set &data; run; %mend helper_e;
+%macro helper_f(data=, out=); data &out; set &data; run; %mend helper_f;
+%macro helper_g(data=, out=); data &out; set &data; run; %mend helper_g;
+%macro helper_h(data=, out=); data &out; set &data; run; %mend helper_h;
+";
+
+    let spans = || {
+        let lexed = lex(FileId(0), source.as_bytes());
+        parse_file(FileId(0), &lexed)
+            .facts
+            .iter()
+            .map(|fact| {
+                (
+                    format!("{fact:?}").chars().take(24).collect::<String>(),
+                    fact.span().line_start,
+                )
+            })
+            .collect::<Vec<_>>()
+    };
+
+    let first = spans();
+    assert!(first.len() > 8, "the macro bodies must actually be walked");
+
+    for run in 1..20 {
+        assert_eq!(
+            first,
+            spans(),
+            "run {run} produced facts in a different order"
+        );
+    }
+}
