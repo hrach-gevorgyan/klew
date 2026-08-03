@@ -1086,6 +1086,66 @@ read from config; they are now `DUP001.max_copies` and
 
 ---
 
+## D030 — A macro call in statement position ends the statement
+**Status:** accepted
+**Date:** 2026-08-03
+
+**Context:** Found by pointing Klew at `fixtures/harness/`, SAS written for the
+execution harness rather than as a fixture. Klew reported `%ENSURE_DIR is
+called but never defined here` about a macro defined 40 lines above the call,
+plus a `%mend` with no open definition.
+
+`at_statement_start` was set by one rule: the previous token was a semicolon.
+A macro invocation needs no terminating semicolon in SAS, so after
+
+```sas
+%require(KLEW_PROJECT, &project)
+```
+
+the statement never ended, and the `%macro` below it was never dispatched as a
+definition. Minimal case — Klew found `A` and did not find `B` at all:
+
+```sas
+%macro a(x); %put &x; %mend a;
+%a(1)
+%macro b(y); %put &y; %mend b;
+```
+
+Everything below such a call was lost: the definition, the datasets its body
+reads and writes, and its call edges. It surfaced as a false TRACE003 and a
+lineage graph missing whole programs' worth of references — rule 4's failure
+mode exactly, a confidently wrong graph rather than a reported gap.
+
+**Decision:** A `MacroCall` token in statement position whose name is not a
+macro-language keyword is a user macro invocation, and it ends the statement
+at its closing parenthesis — or at the name, when there is no argument list.
+`is_macro_keyword` in `extract.rs`, which already listed the macro statements
+and functions, became `pub(crate)` and is the test.
+
+**Consequences:** Two conditions carry the safety, and both have a test.
+
+*Statement position only.* `data out%suffix(1);` uses a call mid-statement,
+where it must not terminate anything. `dispatch` is only reached at a
+statement boundary, so this holds by construction.
+
+*Keywords excluded.* `%put Data is fine;` is a macro statement running to its
+semicolon. Ending it after `%put` would read `Data` as the start of a step and
+invent a data step that is not there. This is the near-miss test.
+
+An unbalanced `(` consumes only the macro name rather than the rest of the
+file, so a malformed call costs one statement and not the whole parse.
+
+No fixture project changed — all five produce byte-identical audits, which is
+why the bug survived to Phase 8. Every macro call in the corpus ended with a
+semicolon, so the corpus was tidier than real SAS. `fixtures/parser/
+macro_call_no_semicolon.sas` now carries the pattern, with hand-written
+entries in both `expected.toml` and `expected_blocks.toml`.
+
+The lesson is cheaper than the bug: running newly written SAS through Klew is
+itself a test, and one the fixture corpus could not perform on itself.
+
+---
+
 ## Template for new entries
 
 ```

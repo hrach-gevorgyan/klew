@@ -117,6 +117,11 @@ impl<'a> Parser<'a> {
                 "%let" => self.single_statement(index, |name| BlockKind::Let {
                     name: name.unwrap_or_default(),
                 }),
+                // Anything else in statement position is a call to a user
+                // macro, which needs no semicolon.
+                other if !crate::extract::is_macro_keyword(other) => {
+                    self.skip_macro_invocation(index)
+                }
                 _ => {}
             },
             _ => {}
@@ -175,6 +180,53 @@ impl<'a> Parser<'a> {
     }
 
     /// `(a, b=, c=default)` — positional parameters have no `=`.
+    /// Consumes a user macro invocation in statement position.
+    ///
+    /// SAS needs no semicolon after `%flag(inds=a, outds=b)` — the call ends
+    /// at its closing parenthesis, or at the name when there is no argument
+    /// list. Without consuming it the statement never ends, and every macro
+    /// defined below is missed along with its dataset references and call
+    /// edges (D030).
+    ///
+    /// Only reached in statement position and only for names that are not
+    /// macro-language keywords: `%put Data is fine;` is a statement running
+    /// to its semicolon, and ending it after `%put` would read `Data` as the
+    /// start of a step that does not exist.
+    fn skip_macro_invocation(&mut self, index: usize) {
+        let open_paren = self
+            .next_significant_after(index)
+            .filter(|i| self.tokens[*i].text(self.source) == "(");
+
+        let Some(open_paren) = open_paren else {
+            // `%setup` with no arguments is still a complete call.
+            self.pos = index + 1;
+            return;
+        };
+
+        // A `)` inside a quoted argument is one token from the lexer, not a
+        // Punct, so it cannot close the list by accident.
+        let mut depth = 0usize;
+        let mut i = open_paren;
+        while i < self.tokens.len() {
+            match self.tokens[i].text(self.source) {
+                "(" => depth += 1,
+                ")" => {
+                    depth -= 1;
+                    if depth == 0 {
+                        self.pos = i + 1;
+                        return;
+                    }
+                }
+                _ => {}
+            }
+            i += 1;
+        }
+
+        // Unbalanced. Consume the name only, so the caller keeps scanning
+        // rather than treating the rest of the file as one statement.
+        self.pos = index + 1;
+    }
+
     fn parse_params(&mut self, after: usize) -> Vec<MacroParam> {
         let Some(open_paren) = self.next_significant_after(after) else {
             return Vec::new();

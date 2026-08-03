@@ -78,6 +78,15 @@ blocks = [
   { depth = 1, block = "data step",    start = 16, end = 18, terminator = "Run" },
 ]
 
+[files."macro_call_no_semicolon.sas"]
+diagnostics = []
+blocks = [
+  { depth = 0, block = "macro STAMP",  start = 14, end = 16, terminator = "Mend" },
+  { depth = 0, block = "macro DERIVE", start = 20, end = 25, terminator = "Mend" },
+  { depth = 1, block = "data step",    start = 21, end = 24, terminator = "Run" },
+  { depth = 0, block = "data step",    start = 29, end = 31, terminator = "Run" },
+]
+
 [files."dataset_options.sas"]
 diagnostics = []
 blocks = [

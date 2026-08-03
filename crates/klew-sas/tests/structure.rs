@@ -417,3 +417,85 @@ fn binary_content_produces_diagnostics_but_no_panic() {
     // The point is only that we got here at all.
     let _ = parse.blocks.len();
 }
+
+// ------------------------------------------------- macro calls end statements
+
+#[test]
+fn a_macro_call_without_a_semicolon_does_not_swallow_the_next_definition() {
+    // A macro invocation needs no terminating semicolon in SAS, and real code
+    // routinely omits it. Every macro defined after such a call was being
+    // lost — the definition, its dataset references and its call edges.
+    let parse = parse(
+        "%macro a(x);\n   %put &x;\n%mend a;\n\n%a(1)\n\n%macro b(y);\n   %put &y;\n%mend b;\n",
+    );
+
+    assert_eq!(
+        outline(&parse),
+        vec![
+            (0, "macro A".to_string(), 1, 3, Terminator::Mend),
+            (0, "macro B".to_string(), 7, 9, Terminator::Mend),
+        ]
+    );
+    assert!(
+        parse.diagnostics.is_empty(),
+        "no orphaned %mend: {:?}",
+        diagnostic_kinds(&parse)
+    );
+}
+
+#[test]
+fn a_macro_call_with_no_arguments_also_ends_the_statement() {
+    let parse = parse("%setup\n\ndata adsl;\n   set sdtm.dm;\nrun;\n");
+
+    assert_eq!(
+        outline(&parse),
+        vec![(0, "data step".to_string(), 3, 5, Terminator::Run)]
+    );
+}
+
+#[test]
+fn a_macro_call_with_nested_parentheses_consumes_its_whole_argument_list() {
+    let parse = parse("%flag(inds=%upcase(a), outds=b)\n\ndata x;\nrun;\n");
+
+    assert_eq!(
+        outline(&parse),
+        vec![(0, "data step".to_string(), 3, 4, Terminator::Run)]
+    );
+}
+
+#[test]
+fn a_closing_paren_inside_a_string_does_not_end_the_argument_list() {
+    let parse = parse("%label(text=\"a) b\", out=c)\n\ndata x;\nrun;\n");
+
+    assert_eq!(
+        outline(&parse),
+        vec![(0, "data step".to_string(), 3, 4, Terminator::Run)]
+    );
+}
+
+#[test]
+fn a_macro_statement_is_not_an_invocation() {
+    // The near-miss that matters. `%put` is a macro *statement* and runs to
+    // its semicolon. Treating it as a call would end the statement right
+    // after `%put`, and the next word would be read as the start of one —
+    // opening a data step that does not exist.
+    let parse = parse("%put Data is fine;\n\ndata x;\nrun;\n");
+
+    assert_eq!(
+        outline(&parse),
+        vec![(0, "data step".to_string(), 3, 4, Terminator::Run)],
+        "only the real data step"
+    );
+}
+
+#[test]
+fn a_macro_call_inside_a_statement_does_not_end_it() {
+    // `%suffix(1)` here is mid-statement, not at a statement boundary, so it
+    // must not terminate anything. Only calls in statement position do.
+    let parse = parse("data out%suffix(1);\n   set a;\nrun;\n");
+
+    assert_eq!(
+        outline(&parse),
+        vec![(0, "data step".to_string(), 1, 3, Terminator::Run)]
+    );
+}

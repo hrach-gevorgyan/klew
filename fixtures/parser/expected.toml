@@ -112,6 +112,22 @@ notes = """
 is wrong. DSNAME is a %local %let, so WORK.OUTER_ABC001 is ResolvedMacroVar.
 """
 
+[files."macro_call_no_semicolon.sas"]
+reads  = ["SDTM.AE", "WORK.AE_FLAGGED"]
+writes = ["WORK.AE_FLAGGED", "ADAM.ADAE"]
+diagnostics = []
+notes = """
+A macro call with no trailing semicolon. %derive is defined after one, so a
+parser that ends statements only at `;` never sees the definition and loses
+both SDTM.AE and WORK.AE_FLAGGED — the whole chain into ADAM.ADAE breaks.
+
+Read from the call site, as in macro_in_macro.sas: %derive(inds=sdtm.ae,
+outds=work.ae_flagged) makes the body's &inds and &outds ResolvedMacroVar.
+
+The `%put` inside %stamp is the near miss. It is a macro statement, runs to
+its semicolon, and must not be treated as an invocation.
+"""
+
 [files."dataset_options.sas"]
 reads  = ["SDTM.VS", "SDTM.LB", "SDTM.AE", "WORK.OPTS_OUT"]
 writes = ["WORK.OPTS_OUT", "WORK.LB_CHEM", "WORK.SPACED", "WORK.NESTED_PARENS"]

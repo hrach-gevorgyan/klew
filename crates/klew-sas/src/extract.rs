@@ -1661,7 +1661,7 @@ fn needs_an_input(proc_name: &str) -> bool {
 /// processor, and recording it as a call to a user macro puts a node named
 /// LENGTH in every graph with fan-in across the whole study — noise that
 /// crowds out the real single-points-of-failure.
-fn is_macro_keyword(text: &str) -> bool {
+pub(crate) fn is_macro_keyword(text: &str) -> bool {
     matches!(
         text.to_ascii_lowercase().as_str(),
         // statements
