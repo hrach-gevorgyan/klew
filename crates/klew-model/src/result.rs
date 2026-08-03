@@ -47,6 +47,11 @@ pub struct AuditResult {
     /// that found nothing. Without this "31 of 47 passed" is unverifiable.
     #[serde(default)]
     pub checks: Vec<CheckSummary>,
+    /// Present only when Klew was pointed at a log directory. Empty means no
+    /// logs were given, which is not the same as no errors — the report says
+    /// which.
+    #[serde(default)]
+    pub logs: Vec<LogSummary>,
     pub diagnostics: Vec<ParseDiagnostic>,
     /// Embedded deliberately: a report must be reproducible six months later,
     /// including which weights produced its scores.
@@ -168,4 +173,52 @@ pub struct CheckSummary {
     /// False when the check did not run, so it counts as neither pass nor
     /// fail. A disabled check must never be reported as passed.
     pub ran: bool,
+}
+
+/// How severe a log line is, in Klew's reading rather than SAS's.
+///
+/// Four `NOTE:` patterns are promoted to `Error` here — an uninitialized
+/// variable, an implicit type conversion, a many-to-many merge, a step that
+/// stopped. SAS calls them notes; each one is how a program produces a wrong
+/// answer while the run finishes green, which is worse than an error.
+#[derive(
+    Debug, Clone, Copy, PartialEq, Eq, PartialOrd, Ord, serde::Serialize, serde::Deserialize,
+)]
+pub enum LogLevel {
+    Note,
+    Warning,
+    Error,
+}
+
+/// One reportable line.
+#[derive(Debug, Clone, PartialEq, serde::Serialize, serde::Deserialize)]
+pub struct LogEntry {
+    pub level: LogLevel,
+    /// 1-based, in the log file.
+    pub line: u32,
+    /// What it means, in Klew's words.
+    pub what: String,
+    /// The line itself, truncated.
+    pub text: String,
+}
+
+/// One log file, and what reading it found.
+#[derive(Debug, Clone, PartialEq, serde::Serialize, serde::Deserialize)]
+pub struct LogSummary {
+    pub path: String,
+    /// The program this log belongs to, matched by file stem. `None` where no
+    /// program matched — reported rather than dropped, because a log with no
+    /// program is evidence about the study too.
+    pub program: Option<String>,
+    pub errors: u32,
+    pub warnings: u32,
+    pub notes: u32,
+    pub entries: Vec<LogEntry>,
+    /// True where the file existed and could not be read. Distinct from a
+    /// clean log, which is the whole point of recording it.
+    #[serde(default)]
+    pub unreadable: bool,
+    /// Unix seconds, where the filesystem said.
+    #[serde(default)]
+    pub modified: Option<i64>,
 }

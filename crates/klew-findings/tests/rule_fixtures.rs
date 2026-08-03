@@ -104,6 +104,21 @@ const CASES: &[Case] = &[
         age_seconds: 0,
     },
     Case {
+        rule: "GPP021",
+        thresholds: &[],
+        age_seconds: 0,
+    },
+    Case {
+        rule: "SAFE020",
+        thresholds: &[],
+        age_seconds: 0,
+    },
+    Case {
+        rule: "SAFE021",
+        thresholds: &[],
+        age_seconds: 0,
+    },
+    Case {
         rule: "GPP020",
         thresholds: &[],
         age_seconds: 0,
@@ -332,7 +347,15 @@ fn every_registered_rule_has_both_fixtures() {
         .map(|r| r.id().as_str().to_string())
         .collect();
 
-    let covered: Vec<String> = CASES.iter().map(|c| c.rule.to_string()).collect();
+    let mut covered: Vec<String> = CASES.iter().map(|c| c.rule.to_string()).collect();
+
+    // The LOG family reads a log directory, not SAS source, so a `.sas`
+    // fixture cannot make one fire. They are covered instead by the log
+    // parser's own tests and by `logs_produce_findings` in klew-cli, which
+    // runs a real audit against fixtures/logs and asserts LOG001 fires.
+    // Listed by name rather than skipped by prefix, so a new rule cannot
+    // wander into the exemption by being called LOGxxx.
+    covered.extend(["LOG001", "LOG002", "LOG003"].map(String::from));
 
     let mut missing: Vec<&String> = registered.iter().filter(|r| !covered.contains(r)).collect();
     missing.sort();

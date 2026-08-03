@@ -36,6 +36,9 @@ AUDIT OPTIONS:
     --no-snippets       omit source text from the report, keeping spans, for
                         when the report travels under looser controls than
                         the code it describes
+    --logs <dir>        a directory of .log files from a real run. Optional:
+                        without it Klew reports that no logs were given,
+                        never that no errors were found
     --now <unix>        fix the clock, for a reproducible run
 
 Findings the team has reviewed and accepted go in klew-baseline.toml beside
@@ -392,12 +395,19 @@ fn audit_command(args: &[String]) -> Result<(), String> {
     let mut root: Option<PathBuf> = None;
     let mut output = PathBuf::from(".");
     let mut include_snippets = true;
+    let mut logs: Option<PathBuf> = None;
     let mut now = 0i64;
 
     let mut i = 0;
     while i < args.len() {
         match args[i].as_str() {
             "--no-snippets" => include_snippets = false,
+            "--logs" => {
+                i += 1;
+                logs = Some(PathBuf::from(
+                    args.get(i).ok_or("--logs needs a directory")?,
+                ));
+            }
             "--output-dir" => {
                 i += 1;
                 output = PathBuf::from(args.get(i).ok_or("--output-dir needs a path")?);
@@ -453,6 +463,7 @@ fn audit_command(args: &[String]) -> Result<(), String> {
             include_snippets,
             now,
             baseline,
+            logs,
         },
     );
 

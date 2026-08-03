@@ -49,6 +49,10 @@ pub struct AnalysisContext<'a> {
     pub severity_overrides: BTreeMap<String, Severity>,
     /// Entity names a rule was told to ignore, by rule ID.
     pub ignores: BTreeMap<String, Vec<String>>,
+    /// Logs from a real run, where Klew was given any. Empty means none were
+    /// provided — which is not the same as a clean run, and the rules that
+    /// read this must not treat it as one.
+    pub logs: Vec<klew_model::LogSummary>,
     /// Passed in rather than read from the clock, so a run is reproducible.
     pub now: i64,
 }

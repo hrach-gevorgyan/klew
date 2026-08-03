@@ -1,0 +1,6 @@
+1    proc report data=adam.adsl;
+2    run;
+
+ERROR: File ADAM.ADSL.DATA does not exist.
+NOTE: The SAS System stopped processing this step because of errors.
+WARNING: The data set WORK.T_DEMOG may be incomplete.

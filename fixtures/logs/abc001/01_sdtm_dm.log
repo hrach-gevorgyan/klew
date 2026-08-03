@@ -1,0 +1,9 @@
+1    /* Written from scratch as test scaffolding. Not from a real SAS run. */
+2    data sdtm.dm;
+3       set raw.demog;
+4    run;
+
+NOTE: There were 24 observations read from the data set RAW.DEMOG.
+NOTE: The data set SDTM.DM has 24 observations and 11 variables.
+NOTE: DATA statement used (Total process time):
+      real time           0.01 seconds

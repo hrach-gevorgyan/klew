@@ -366,7 +366,16 @@
       var passed = checks.filter(function (c) { return c.instances === 0; }).length;
       rows.push(["Practices", passed + " of " + checks.length + " checks passed", passed / checks.length]);
     }
-    rows.push(["Logs", "no .log files were given to Klew", null]);
+    // Logs are optional input. Given none, the row says so and draws no
+    // track — an empty bar reads as zero percent, and "not measured" is not
+    // "everything failed".
+    var logs = DATA.logs || [];
+    if (logs.length) {
+      var clean = logs.filter(function (l) { return !l.unreadable && !l.errors && !l.warnings; }).length;
+      rows.push(["Logs", clean + " of " + logs.length + " run logs are clean", clean / logs.length]);
+    } else {
+      rows.push(["Logs", "no .log files were given to Klew", null]);
+    }
     return rows;
   }
 
@@ -848,6 +857,48 @@
         },
       },
     ]);
+  }
+
+
+  /* One row per log. Only where logs were given — the section is absent
+   * otherwise rather than showing an empty table, which would read as a
+   * clean run. */
+  function logTable() {
+    var logs = DATA.logs || [];
+    if (!logs.length) return el("span", {});
+
+    var host = el("div");
+    host.appendChild(el("h3", { text: "Run logs" }));
+    host.appendChild(
+      el("p", {
+        class: "note",
+        text:
+          "From a real run. Klew counts four SAS notes as errors — a variable " +
+          "read before it was set, a value that changed type, a many-to-many " +
+          "merge, a step that stopped — because those finish green and give a " +
+          "wrong answer.",
+      })
+    );
+    host.appendChild(
+      table(
+        ["log", "program", "errors", "warnings", "notes", ""],
+        logs.map(function (l) {
+          var bad = l.unreadable || l.errors > 0;
+          return [
+            el("span", { class: "key", text: l.path }),
+            l.program ? baseName(l.program) : "—",
+            el("span", { class: "num", text: String(l.errors) }),
+            el("span", { class: "num", text: String(l.warnings) }),
+            el("span", { class: "num", text: String(l.notes) }),
+            el("span", {
+              class: "state " + (bad ? "bad" : "ok"),
+              text: l.unreadable ? "could not read" : bad ? "failed" : "clean",
+            }),
+          ];
+        })
+      )
+    );
+    return host;
   }
 
   function qcTable() {

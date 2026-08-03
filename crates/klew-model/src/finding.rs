@@ -237,6 +237,26 @@ pub enum Evidence {
         program: String,
         comparisons: u32,
     },
+    /// GPP021 — a logging option that removes evidence.
+    SuppressedLogging {
+        option: String,
+    },
+    /// SAFE020 — a step whose input the code does not name.
+    ImplicitReference {
+        detail: String,
+    },
+    /// SAFE021 — read earlier in the file than it is written.
+    ReadBeforeWrite {
+        dataset: String,
+        read_at: SourceSpan,
+        written_at: SourceSpan,
+    },
+    /// LOG001-003 — what a real run recorded.
+    LogFindings {
+        log: String,
+        level: String,
+        count: u32,
+    },
     /// QC010 — how much of a QC program is the same code as the program it
     /// checks. `ratio` is 0.0–1.0.
     QcSimilarity {

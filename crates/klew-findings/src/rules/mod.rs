@@ -5,6 +5,8 @@ pub mod documentation;
 pub mod driver;
 pub mod efficiency;
 pub mod formats;
+pub mod integrity;
+pub mod logs;
 pub mod maintainability;
 pub mod practice;
 pub mod risk;
@@ -49,8 +51,14 @@ pub fn all() -> Vec<Box<dyn Rule>> {
         Box::new(safeguards::MergeWithoutIn),
         Box::new(safeguards::QcIndependence),
         Box::new(practice::InconsistentOptions),
+        Box::new(integrity::SuppressedLogging),
+        Box::new(integrity::ImplicitDatasetReference),
+        Box::new(integrity::ReadBeforeWrite),
         Box::new(practice::WeakCompare),
         Box::new(practice::UncheckedCompare),
+        Box::new(logs::LogErrors),
+        Box::new(logs::LogWarnings),
+        Box::new(logs::LogNotes),
         Box::new(formats::DuplicateFormat),
         Box::new(formats::UndefinedFormat),
     ]

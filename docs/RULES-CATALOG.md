@@ -198,6 +198,11 @@ Fan-in relative to the project's own distribution was considered instead of a fi
 
 Deliberately narrower than "options set outside setup". Klew cannot tell a setup program from any other during rule evaluation — roles are attached when the report is assembled — and guessing from the filename would fire on half of every study. A *disagreement* needs no such guess: it is wrong whichever program is the setup one.
 
+### GPP021 — Logging switched off
+**Severity:** High
+**Detects:** `NONOTES`, `NOSOURCE`, `NOSOURCE2`, or `ERRORS=0`.
+**Why it matters:** The log is what proves a run happened and what it did. In a regulated setting it is the artefact an inspector asks for, and these remove part of it. `NODATE` and `NONUMBER` change page furniture rather than evidence, and do not fire — that is the near-miss.
+
 ### DUP002 — Same code over different names
 **Severity:** Medium
 **Detects:** Blocks that hash identically once identifiers are folded as well as literals.
@@ -237,6 +242,19 @@ Operations where the code compiles, the log is clean, and the result is wrong or
 
 **Always phrased as "review", never as an accusation.** Shared boilerplate is real: a house header, a libname block, the same `%include` list. The finding is a prompt to look at what the shared code actually is.
 
+### SAFE020 — Step relies on `_LAST_`
+**Severity:** Medium
+**Detects:** `set;` with no dataset, `proc sort;` with no `data=`, or an explicit `_LAST_`.
+**Why it matters:** SAS gives the step whichever dataset the one before it created. That works until someone inserts a step above, and then it reads something else with no error. It is also what makes lineage unfollowable — Klew cannot trace a reference the code does not make.
+
+Built on the diagnostics the extractor already emits for this, so the finding and the coverage note can never disagree about what was found.
+
+### SAFE021 — Dataset read before the same program writes it
+**Severity:** High
+**Detects:** A dataset whose first read in a program is above its first write.
+**Evidence:** the dataset, both line numbers
+**Why it matters:** The read gets whatever the previous run left behind. The first run fails or reads nothing; every run after that reads the last run's numbers, which is worse because it succeeds. One step doing both is SAFE001, not this.
+
 ### QC020 — Comparison that tolerates differences
 **Severity:** High where a `criterion=` is set, Medium otherwise
 **Detects:** `PROC COMPARE` with `criterion=`, with `method=absolute`, or with neither `listall` nor `allobs`.
@@ -268,6 +286,26 @@ Rounding to a published precision is legitimate; a criterion added to make a fai
 **Severity:** Info · reported as a **limitation**, not a defect
 **Detects:** A format applied in a `FORMAT` statement with no definition in the scanned code.
 **Why it matters:** It comes from a site-wide catalog or an autoexec, which is normal. It is reported so the dependency is stated: whoever owns that catalog can change what this study's outputs say without touching this code.
+
+## Logs
+
+Only where Klew was given a log directory with `--logs`. Absent logs produce nothing at all — never "no errors found". A study that was not given logs has an unmeasured dimension, and Overview says so rather than showing a pass.
+
+### LOG001 — Errors in the log
+**Severity:** Critical
+**Detects:** `ERROR` lines, plus four `NOTE:` patterns SAS does not call errors: a variable read before it was set, an implicit type conversion, a many-to-many merge, and a step that stopped.
+**Why it matters:** Those four are how a program produces a wrong answer while the run finishes green, which is worse than a failure. Every tool finds `ERROR`; these are the reason a log is worth reading.
+
+### LOG002 — Warnings in the log
+**Severity:** Medium
+**Why it matters:** A warning is SAS saying it did something other than what was asked. An unresolved macro variable usually means a step ran against an empty name.
+
+### LOG003 — Notes worth reading
+**Severity:** Info
+**Detects:** Missing values generated, division by zero, a format too small, a step producing zero observations, invalid data.
+**Why it matters:** Ordinary on their own, and also how a table comes out empty without anybody being told. Info deliberately — ranking these higher would train a reader to skim the family, including LOG001.
+
+`ERROR` and `WARNING` count only at the start of a line, where SAS writes them. A title reading "Standard error of the mean" is not a failed step, and that is the near-miss the parser tests hold.
 
 ## Design rules for all findings
 

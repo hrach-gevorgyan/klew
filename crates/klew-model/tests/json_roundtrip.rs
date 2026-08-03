@@ -508,6 +508,7 @@ fn audit_result() -> AuditResult {
             instances: 4,
             ran: true,
         }],
+        logs: Vec::new(),
         diagnostics: vec![ParseDiagnostic {
             file: FileId(3),
             span: Some(span()),

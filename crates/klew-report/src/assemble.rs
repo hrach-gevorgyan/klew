@@ -35,6 +35,8 @@ pub struct ReportInput<'a> {
     /// Every check in the catalogue and what it found, including the ones
     /// that found nothing — the denominator of the practices health figure.
     pub checks: Vec<klew_model::CheckSummary>,
+    /// Empty unless Klew was pointed at a log directory.
+    pub logs: Vec<klew_model::LogSummary>,
     pub config: ConfigSnapshot,
     /// Decoded source per file, for snippets.
     pub sources: HashMap<FileId, String>,
@@ -104,6 +106,7 @@ pub fn build(input: ReportInput) -> AuditResult {
 
     AuditResult {
         checks: input.checks,
+        logs: input.logs,
         schema_version: SCHEMA_VERSION.to_string(),
         klew_version: env!("CARGO_PKG_VERSION").to_string(),
         generated_at: input.generated_at,

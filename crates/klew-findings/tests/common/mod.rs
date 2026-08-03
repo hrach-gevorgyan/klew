@@ -158,6 +158,9 @@ pub fn context_for<'a>(
         disabled,
         severity_overrides: Default::default(),
         ignores: Default::default(),
+        // No logs in the rule fixtures: the LOG family is covered end to end
+        // by klew-cli/tests/logs.rs, which has real ones.
+        logs: Vec::new(),
         now: project.now,
     }
 }

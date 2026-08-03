@@ -18,6 +18,9 @@ pub struct AuditOptions {
     pub now: i64,
     /// Reviewed-and-accepted findings, from `klew-baseline.toml`.
     pub baseline: crate::baseline::Baseline,
+    /// Where the run logs are, if Klew was given them. Optional: everything
+    /// degrades to "no logs were provided", never to "no errors found".
+    pub logs: Option<std::path::PathBuf>,
 }
 
 /// Runs every phase over the discovered files and returns the report.
@@ -149,6 +152,15 @@ pub fn run(
         })
         .collect();
 
+    // Optional input. Absent logs give an empty list, which the report reads
+    // as "no logs were provided" — never as "no errors found".
+    let program_paths: Vec<String> = files.iter().map(|f| f.path.clone()).collect();
+    let logs = options
+        .logs
+        .as_ref()
+        .map(|dir| crate::logs::read_logs(dir, &program_paths))
+        .unwrap_or_default();
+
     let context = AnalysisContext {
         graph: &graph,
         programs: program_views,
@@ -158,6 +170,7 @@ pub fn run(
         disabled: config.disabled_rules.clone(),
         severity_overrides: config.severity_overrides.clone(),
         ignores: config.rule_ignores.clone(),
+        logs: logs.clone(),
         now: options.now,
     };
     let (mut findings, checks) = klew_findings::evaluate_with_checks(&context);
@@ -234,6 +247,7 @@ pub fn run(
         roles,
         qc_scope: config.qc_scope.clone(),
         checks,
+        logs,
         extra_diagnostics: stale
             .iter()
             .map(|key| klew_model::ParseDiagnostic {
