@@ -5,9 +5,14 @@ edition.workspace = true
 rust-version.workspace = true
 license.workspace = true
 repository.workspace = true
-description = "Rule registry: facts and metrics to findings."
+description = "Rule registry: facts, graph and metrics to findings."
 
 [dependencies]
 klew-model = { workspace = true }
+klew-lexer = { workspace = true }
+klew-sas = { workspace = true }
 klew-graph = { workspace = true }
 klew-metrics = { workspace = true }
+
+[dev-dependencies]
+insta = "1"

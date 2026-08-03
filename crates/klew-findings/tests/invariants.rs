@@ -1,0 +1,164 @@
+//! Properties that hold for every rule, checked across every fixture project.
+//!
+//! These are the ones that are easy to break one rule at a time and hard to
+//! notice: a finding with no location, text that changes between runs, a rule
+//! that ignores its configuration.
+
+mod common;
+
+use common::{findings, findings_with, load, only};
+use klew_findings::Thresholds;
+use klew_model::Severity;
+
+const PROJECTS: &[&str] = &["simple_study", "clean_study", "messy_study", "broken_study"];
+
+#[test]
+fn no_finding_is_ever_produced_without_a_location() {
+    // CONSTRAINTS.md C5. A finding a reviewer cannot open is not evidence.
+    for name in PROJECTS {
+        let project = load(name);
+        for finding in findings(&project) {
+            assert!(
+                !finding.locations.is_empty(),
+                "{name}: {} produced a finding with no span: {}",
+                finding.rule.as_str(),
+                finding.title
+            );
+            for span in &finding.locations {
+                assert!(
+                    span.line_start >= 1,
+                    "{name}: {} has a zero line number",
+                    finding.rule.as_str()
+                );
+            }
+        }
+    }
+}
+
+#[test]
+fn every_finding_has_a_title_and_a_detail() {
+    for name in PROJECTS {
+        let project = load(name);
+        for finding in findings(&project) {
+            assert!(
+                !finding.title.trim().is_empty(),
+                "{name}: {} has no title",
+                finding.rule.as_str()
+            );
+            assert!(
+                finding.detail.trim().len() > 20,
+                "{name}: {} detail is too thin to act on: {:?}",
+                finding.rule.as_str(),
+                finding.detail
+            );
+        }
+    }
+}
+
+#[test]
+fn the_same_project_always_produces_the_same_findings() {
+    // Determinism is what lets a report be diffed between runs, and what makes
+    // "template over structured evidence" more than an intention.
+    for name in PROJECTS {
+        let first = findings(&load(name));
+        let second = findings(&load(name));
+
+        assert_eq!(first.len(), second.len(), "{name}: finding count changed");
+        for (a, b) in first.iter().zip(&second) {
+            assert_eq!(a.rule, b.rule, "{name}: rule order changed");
+            assert_eq!(a.detail, b.detail, "{name}: detail text changed");
+            assert_eq!(a.id, b.id, "{name}: ids changed");
+        }
+    }
+}
+
+#[test]
+fn findings_are_ordered_most_severe_first() {
+    let project = load("messy_study");
+    let found = findings(&project);
+
+    let severities: Vec<Severity> = found.iter().map(|f| f.severity).collect();
+    let mut sorted = severities.clone();
+    sorted.sort_by(|a, b| b.cmp(a));
+    assert_eq!(severities, sorted, "a reader should meet the worst first");
+}
+
+#[test]
+fn a_disabled_rule_produces_nothing() {
+    let project = load("messy_study");
+
+    let all = findings(&project);
+    assert!(!only(&all, "TRACE001").is_empty(), "TRACE001 fires here");
+
+    let without = findings_with(
+        &project,
+        Thresholds::default(),
+        vec!["TRACE001".to_string()],
+    );
+    assert!(only(&without, "TRACE001").is_empty());
+    assert!(!without.is_empty(), "only that rule was turned off");
+}
+
+#[test]
+fn hard002_ships_disabled() {
+    // RULES-CATALOG: high false-positive risk, off unless asked for.
+    let project = load("messy_study");
+    assert!(
+        only(&findings(&project), "HARD002").is_empty(),
+        "HARD002 must not fire unless the user configures it"
+    );
+}
+
+#[test]
+fn hard002_turns_on_when_configured() {
+    let project = load("messy_study");
+    let thresholds = Thresholds(
+        [("HARD002.min_value".to_string(), 2.0)]
+            .into_iter()
+            .collect(),
+    );
+    let found = findings_with(&project, thresholds, Vec::new());
+    assert!(
+        !only(&found, "HARD002").is_empty(),
+        "08_adam_adlb.sas has hardcoded ALT/AST/BILI cut-offs"
+    );
+}
+
+#[test]
+fn thresholds_come_from_configuration() {
+    let project = load("messy_study");
+
+    let strict = Thresholds(
+        [("RISK001.fan_in_threshold".to_string(), 2.0)]
+            .into_iter()
+            .collect(),
+    );
+    let lenient = Thresholds(
+        [("RISK001.fan_in_threshold".to_string(), 500.0)]
+            .into_iter()
+            .collect(),
+    );
+
+    let many = only(&findings_with(&project, strict, Vec::new()), "RISK001");
+    let none = only(&findings_with(&project, lenient, Vec::new()), "RISK001");
+
+    assert!(
+        !many.is_empty(),
+        "a low threshold finds single points of failure"
+    );
+    assert!(none.is_empty(), "a high one finds none");
+}
+
+#[test]
+fn every_shipped_rule_has_a_distinct_id_and_a_category() {
+    let rules = klew_findings::all_rules();
+    let mut ids: Vec<String> = rules.iter().map(|r| r.id().as_str().to_string()).collect();
+    ids.sort();
+    let unique: Vec<String> = {
+        let mut copy = ids.clone();
+        copy.dedup();
+        copy
+    };
+    assert_eq!(ids, unique, "rule ids are permanent and must not collide");
+    assert_eq!(rules.len(), 23, "every rule in RULES-CATALOG is registered");
+}

@@ -179,9 +179,12 @@ dependencies = [
 name = "klew-findings"
 version = "0.1.0"
 dependencies = [
+ "insta",
  "klew-graph",
+ "klew-lexer",
  "klew-metrics",
  "klew-model",
+ "klew-sas",
 ]
 
 [[package]]

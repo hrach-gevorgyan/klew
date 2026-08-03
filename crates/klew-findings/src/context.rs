@@ -1,0 +1,95 @@
+//! What a rule gets to look at.
+
+use std::collections::{BTreeMap, HashMap};
+
+use klew_graph::ProjectGraph;
+use klew_lexer::LexResult;
+use klew_metrics::CloneGroup;
+use klew_model::{EntityId, EntityMetrics, FileId, Severity};
+use klew_sas::ParsedFile;
+
+/// One program, as the rules see it.
+#[derive(Debug, Clone, Copy)]
+pub struct ProgramView<'a> {
+    pub file: FileId,
+    pub path: &'a str,
+    pub lexed: &'a LexResult,
+    pub parsed: &'a ParsedFile,
+    /// The graph entity for this file, so a rule can reach its metrics.
+    pub entity: EntityId,
+}
+
+/// Thresholds a rule reads, keyed the way `klew.toml` writes them
+/// (`DUP001.min_tokens`). A rule asks for what it needs and supplies its own
+/// documented default, so a missing key is never a silent zero.
+#[derive(Debug, Clone, Default)]
+pub struct Thresholds(pub BTreeMap<String, f32>);
+
+impl Thresholds {
+    pub fn get(&self, key: &str, default: f32) -> f32 {
+        self.0.get(key).copied().unwrap_or(default)
+    }
+
+    pub fn count(&self, key: &str, default: u32) -> u32 {
+        self.get(key, default as f32).max(0.0) as u32
+    }
+}
+
+/// Everything a rule may consult. Assembled once and shared, so no rule can
+/// change what another one sees.
+pub struct AnalysisContext<'a> {
+    pub graph: &'a ProjectGraph,
+    pub programs: Vec<ProgramView<'a>>,
+    pub metrics: HashMap<EntityId, EntityMetrics>,
+    pub clones: &'a [CloneGroup],
+    pub thresholds: Thresholds,
+    /// Rule IDs the user turned off, uppercased.
+    pub disabled: Vec<String>,
+    /// Severity overrides by rule ID, uppercased.
+    pub severity_overrides: BTreeMap<String, Severity>,
+    /// Entity names a rule was told to ignore, by rule ID.
+    pub ignores: BTreeMap<String, Vec<String>>,
+    /// Hourly rate and maintenance factor for cost estimates.
+    pub hourly_rate: f32,
+    pub maintenance_factor: f32,
+    /// Passed in rather than read from the clock, so a run is reproducible.
+    pub now: i64,
+}
+
+impl<'a> AnalysisContext<'a> {
+    pub fn program_by_file(&self, file: FileId) -> Option<&ProgramView<'a>> {
+        self.programs.iter().find(|p| p.file == file)
+    }
+
+    pub fn program_by_entity(&self, entity: EntityId) -> Option<&ProgramView<'a>> {
+        self.programs.iter().find(|p| p.entity == entity)
+    }
+
+    pub fn metrics_of(&self, entity: EntityId) -> Option<&EntityMetrics> {
+        self.metrics.get(&entity)
+    }
+
+    pub fn entity_name(&self, entity: EntityId) -> String {
+        self.graph
+            .entity(entity)
+            .map(|e| e.name.clone())
+            .unwrap_or_else(|| "<unknown>".to_string())
+    }
+
+    /// Path of the file an entity lives in, for detail text that a reviewer
+    /// can act on.
+    pub fn file_path(&self, file: FileId) -> String {
+        self.program_by_file(file)
+            .map(|p| p.path.to_string())
+            .unwrap_or_else(|| "<unknown file>".to_string())
+    }
+
+    /// Whether this rule was told to leave a named entity alone. ADSL has
+    /// legitimately enormous fan-in in every study, and an allowlist is how a
+    /// site says so once rather than dismissing the finding every time.
+    pub fn is_ignored(&self, rule: &str, name: &str) -> bool {
+        self.ignores
+            .get(rule)
+            .is_some_and(|names| names.iter().any(|n| n.eq_ignore_ascii_case(name)))
+    }
+}

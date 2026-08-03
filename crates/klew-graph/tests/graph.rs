@@ -349,9 +349,13 @@ fn two_macros_using_the_same_parameter_name_do_not_merge() {
         ),
     ]);
 
+    // Datasets only: the macro VARIABLE named outds is legitimately one node
+    // shared by both macros. It is the two dataset references that must not
+    // merge.
     let unresolvable: Vec<&str> = graph
         .entities()
         .iter()
+        .filter(|e| e.kind == EntityKind::Dataset)
         .filter(|e| matches!(e.resolution, Resolution::Unresolvable { .. }))
         .map(|e| e.name.as_str())
         .collect();

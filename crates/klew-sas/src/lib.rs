@@ -31,4 +31,4 @@ pub use project::{
     include_matches, include_targets, normalize_path, SourceFile, MAX_INCLUDE_DEPTH,
 };
 pub use structure::{parse_structure, StructuralParse, MAX_NESTING_DEPTH};
-pub use symbols::normalize_dataset;
+pub use symbols::{normalize_dataset, reference_names};

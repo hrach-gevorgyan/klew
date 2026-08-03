@@ -358,6 +358,15 @@ fn find_references(text: &str) -> Vec<Reference> {
 
 /// The literal parts of a name, with every reference removed —
 /// `&prefix._adsl` leaves `_adsl`.
+/// The names referenced in a piece of text, for callers that need to know
+/// what a string depends on.
+pub fn reference_names(text: &str) -> Vec<String> {
+    find_references(text)
+        .into_iter()
+        .map(|reference| reference.name)
+        .collect()
+}
+
 fn strip_references(text: &str) -> String {
     let references = find_references(text);
     let mut out = String::new();

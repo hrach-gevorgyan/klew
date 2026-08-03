@@ -1,0 +1,105 @@
+---
+source: crates/klew-findings/tests/snapshots.rs
+expression: "render(\"broken_study\")"
+---
+25 findings
+
+[High] TRACE001 Unresolvable dataset reference `&ds` @ 17:19
+  The dataset read at programs/missing_mend.sas:17 is named `&ds`, which needs macro resolution Klew does not perform, such as && or a loop variable. Lineage through this reference cannot be verified.
+  cost: —
+
+[High] TRACE001 Unresolvable dataset reference `&&ds&i` @ 27:8
+  The dataset read at programs/unresolvable.sas:27 is named `&&ds&i`, which needs macro resolution Klew does not perform, such as && or a loop variable. Lineage through this reference cannot be verified.
+  cost: —
+
+[Medium] HARD001 Hardcoded path in programs/missing_include.sas @ 7:10
+  programs/missing_include.sas:7 contains the absolute path `/data/shared/global_macros/setup.sas`. The study will not run anywhere that path does not exist, which is the most common reason a handover fails.
+  cost: —
+
+[Medium] RISK005 programs/infinite_recursion.sas was only partially understood @ 7:1
+  Klew could not fully read programs/infinite_recursion.sas: macro PING calls itself; the body was walked once, not repeatedly. Facts after that point may be missing, so treat this program's lineage as incomplete.
+  cost: —
+
+[Medium] TRACE001 Unresolvable dataset reference `&source` @ 20:11
+  The dataset read at programs/unresolvable.sas:20 is named `&source`, which is assigned inside a %if, so which value applies depends on the run. Lineage through this reference cannot be verified.
+  cost: —
+
+[Medium] TRACE002 Include outside the project: "macros/does_not_exist.sas" @ 6:1
+  programs/missing_include.sas:6 includes `"macros/does_not_exist.sas"`, which is outside the scanned project. That code is not versioned or reviewed with this study, so it can change underneath it.
+  cost: —
+
+[Medium] TRACE002 Include outside the project: "/data/shared/global_macros/setup.sas" @ 7:1
+  programs/missing_include.sas:7 includes `"/data/shared/global_macros/setup.sas"`, which is outside the scanned project. That code is not versioned or reviewed with this study, so it can change underneath it.
+  cost: —
+
+[Medium] TRACE003 Call to undefined macro %MISSING_MACRO @ 13:1
+  programs/missing_include.sas:13 calls %MISSING_MACRO, which is not defined anywhere in the scanned project. It may come from an autocall library or a compiled catalog Klew was not pointed at, or the name may be a typo.
+  cost: —
+
+[Low] DEAD001 No call found to %DERIVE_FLAGS @ 6:1
+  %DERIVE_FLAGS is defined at programs/missing_mend.sas:6 and nothing in the scanned project calls it by name. It may still be called from outside the project, or indirectly through a macro variable, which Klew cannot see.
+  cost: —
+
+[Low] DEAD001 No call found to %SECOND_MACRO @ 15:1
+  %SECOND_MACRO is defined at programs/missing_mend.sas:15 and nothing in the scanned project calls it by name. It may still be called from outside the project, or indirectly through a macro variable, which Klew cannot see.
+  cost: —
+
+[Low] DEAD002 WORK.DM_FLAGGED is written and never read @ 15:9
+  WORK.DM_FLAGGED is produced at programs/duplicate_macro_def.sas:15 and nothing in the project reads it. That is expected for a final deliverable, and worth checking otherwise.
+  cost: —
+
+[Low] DEAD002 WORK.PING_1 is written and never read @ 8:9
+  WORK.PING_1 is produced at programs/infinite_recursion.sas:8 and nothing in the project reads it. That is expected for a final deliverable, and worth checking otherwise.
+  cost: —
+
+[Low] DEAD002 WORK.PONG_1 is written and never read @ 15:9
+  WORK.PONG_1 is produced at programs/infinite_recursion.sas:15 and nothing in the project reads it. That is expected for a final deliverable, and worth checking otherwise.
+  cost: —
+
+[Low] DEAD002 WORK.LEGACY_ENCODED is written and never read @ 4:6
+  WORK.LEGACY_ENCODED is produced at programs/latin1_program.sas:4 and nothing in the project reads it. That is expected for a final deliverable, and worth checking otherwise.
+  cost: —
+
+[Low] DEAD002 WORK.USES_MISSING_MACRO is written and never read @ 9:6
+  WORK.USES_MISSING_MACRO is produced at programs/missing_include.sas:9 and nothing in the project reads it. That is expected for a final deliverable, and worth checking otherwise.
+  cost: —
+
+[Low] DEAD002 WORK.PARTIAL is written and never read @ 6:6
+  WORK.PARTIAL is produced at programs/truncated.sas:6 and nothing in the project reads it. That is expected for a final deliverable, and worth checking otherwise.
+  cost: —
+
+[Low] DEAD002 WORK.BEFORE_COMMENT is written and never read @ 1:6
+  WORK.BEFORE_COMMENT is produced at programs/unterminated_comment.sas:1 and nothing in the project reads it. That is expected for a final deliverable, and worth checking otherwise.
+  cost: —
+
+[Low] DEAD002 WORK.FIRST is written and never read @ 6:6
+  WORK.FIRST is produced at programs/unterminated_string.sas:6 and nothing in the project reads it. That is expected for a final deliverable, and worth checking otherwise.
+  cost: —
+
+[Low] DOC001 programs/not_really_sas.sas has no header comment @ 1:1
+  No comment appears in the first 20 lines of programs/not_really_sas.sas. A reader has to infer what it does, what it needs and what it produces.
+  cost: —
+
+[Low] TRACE001 Unresolvable dataset reference `&srclib..&target._&stamp` @ 19:9
+  The dataset written at programs/unresolvable.sas:19 is named `&srclib..&target._&stamp`, which is computed at run time by a macro function such as %sysfunc or %sysget. Lineage through this reference cannot be verified.
+  cost: —
+
+[Info] TRACE004 SDTM.DM enters the project from outside @ 16:11
+  SDTM.DM is read by this project but never written in it, so it is one of the study's inputs. Usually expected for raw or external data; worth confirming that is what it is.
+  cost: —
+
+[Info] TRACE004 SDTM.AE enters the project from outside @ 16:11
+  SDTM.AE is read by this project but never written in it, so it is one of the study's inputs. Usually expected for raw or external data; worth confirming that is what it is.
+  cost: —
+
+[Info] TRACE004 SDTM.VS enters the project from outside @ 5:8
+  SDTM.VS is read by this project but never written in it, so it is one of the study's inputs. Usually expected for raw or external data; worth confirming that is what it is.
+  cost: —
+
+[Info] TRACE004 ADAM.ADS enters the project from outside @ 7:8
+  ADAM.ADS is read by this project but never written in it, so it is one of the study's inputs. Usually expected for raw or external data; worth confirming that is what it is.
+  cost: —
+
+[Info] TRACE004 CONTROL.RUNLIST enters the project from outside @ 8:8
+  CONTROL.RUNLIST is read by this project but never written in it, so it is one of the study's inputs. Usually expected for raw or external data; worth confirming that is what it is.
+  cost: —

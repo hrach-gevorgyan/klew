@@ -1,0 +1,39 @@
+//! Every rule Klew ships. Adding a check means adding a rule here, not
+//! changing anything else — that is the point of the registry.
+
+pub mod documentation;
+pub mod efficiency;
+pub mod maintainability;
+pub mod risk;
+pub mod traceability;
+
+use crate::rule::Rule;
+
+/// In catalog order, which is also the order they appear in the docs.
+pub fn all() -> Vec<Box<dyn Rule>> {
+    vec![
+        Box::new(traceability::UnresolvableReference),
+        Box::new(traceability::ExternalInclude),
+        Box::new(traceability::UndefinedMacro),
+        Box::new(traceability::ExternalInput),
+        Box::new(risk::SinglePointOfFailure),
+        Box::new(risk::ComplexityHotspot),
+        Box::new(risk::CircularDependency),
+        Box::new(risk::StaleComplexProgram),
+        Box::new(risk::UnparseableProgram),
+        Box::new(maintainability::DuplicatedBlock),
+        Box::new(maintainability::DeadMacro),
+        Box::new(maintainability::OrphanedOutput),
+        Box::new(maintainability::UnusedMacroVariable),
+        Box::new(maintainability::HardcodedPath),
+        Box::new(maintainability::HardcodedThreshold),
+        Box::new(maintainability::ExcessiveParameters),
+        Box::new(maintainability::DeepNesting),
+        Box::new(efficiency::RedundantSort),
+        Box::new(efficiency::RepeatedRead),
+        Box::new(efficiency::UnsubsettedRead),
+        Box::new(documentation::MissingHeader),
+        Box::new(documentation::UndocumentedMacro),
+        Box::new(documentation::LowCommentRatio),
+    ]
+}

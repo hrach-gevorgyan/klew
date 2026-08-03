@@ -1000,6 +1000,26 @@ impl<'a> Extractor<'a> {
                 }
             }
 
+            // `&var` resolves inside double quotes and stays literal inside
+            // single ones (SAS-PARSING.md). The lexer records which; ignoring
+            // the double-quoted case makes every `title "Study &studyid"`
+            // look like the variable was never used.
+            if let TokenKind::Str {
+                quote: klew_lexer::Quote::Double,
+                ..
+            } = token.kind
+            {
+                for name in crate::symbols::reference_names(text) {
+                    let raw = format!("&{name}");
+                    let resolution = self.symbols.resolve_text(&raw, token.span).resolution;
+                    self.facts.push(Fact::UsesMacroVar {
+                        name: name.to_ascii_uppercase(),
+                        at: token.span,
+                        resolution,
+                    });
+                }
+            }
+
             if let TokenKind::MacroVarRef { .. } = token.kind {
                 let raw = text.to_string();
                 let name = raw
@@ -1174,6 +1194,22 @@ impl<'a> Extractor<'a> {
         at: SourceSpan,
         context: &StepContext,
     ) {
+        // A macro variable used to build a dataset name is used. Dataset names
+        // are read by extract_names and extract_data_statement rather than by
+        // the statement scanner, so without this every `data &outds;` looks
+        // like the variable was assigned and never referenced.
+        for name in crate::symbols::reference_names(&dataset.raw) {
+            let resolution = self
+                .symbols
+                .resolve_text(&format!("&{name}"), at)
+                .resolution;
+            self.facts.push(Fact::UsesMacroVar {
+                name: name.to_ascii_uppercase(),
+                at,
+                resolution,
+            });
+        }
+
         // An unresolvable reference is a high-severity finding, not a silent
         // omission — record the fact AND say why it cannot be verified.
         if let Resolution::Unresolvable { raw_text, reason } = &dataset.resolution {

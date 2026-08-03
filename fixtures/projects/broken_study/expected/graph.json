@@ -56,6 +56,10 @@
     { "kind": "MacroVariable", "name": "MODE" },
     { "kind": "MacroVariable", "name": "SOURCE" },
     { "kind": "MacroVariable", "name": "DS" },
+    { "kind": "MacroVariable", "name": "I" },
+    { "kind": "MacroVariable", "name": "INDS" },
+    { "kind": "MacroVariable", "name": "OUTDS" },
+    { "kind": "MacroVariable", "name": "UNDEFINED_VAR" },
 
     { "kind": "ExternalFile", "name": "MACROS/DOES_NOT_EXIST.SAS" },
     { "kind": "ExternalFile", "name": "/DATA/SHARED/GLOBAL_MACROS/SETUP.SAS" },

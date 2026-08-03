@@ -1,0 +1,41 @@
+---
+source: crates/klew-findings/tests/snapshots.rs
+expression: "render(\"simple_study\")"
+---
+9 findings
+
+[Medium] HARD001 Hardcoded path in programs/01_setup.sas @ 10:14
+  programs/01_setup.sas:10 contains the absolute path `/data/study/raw`. The study will not run anywhere that path does not exist, which is the most common reason a handover fails.
+  cost: —
+
+[Medium] HARD001 Hardcoded path in programs/01_setup.sas @ 11:14
+  programs/01_setup.sas:11 contains the absolute path `/data/study/sdtm`. The study will not run anywhere that path does not exist, which is the most common reason a handover fails.
+  cost: —
+
+[Medium] HARD001 Hardcoded path in programs/01_setup.sas @ 12:14
+  programs/01_setup.sas:12 contains the absolute path `/data/study/adam`. The study will not run anywhere that path does not exist, which is the most common reason a handover fails.
+  cost: —
+
+[Medium] HARD001 Hardcoded path in programs/06_tlf_ae_summary.sas @ 22:14
+  programs/06_tlf_ae_summary.sas:22 contains the absolute path `/data/study/output/t_ae_summary.rtf`. The study will not run anywhere that path does not exist, which is the most common reason a handover fails.
+  cost: —
+
+[Medium] HARD001 Hardcoded path in programs/07_listing_dm.sas @ 25:14
+  programs/07_listing_dm.sas:25 contains the absolute path `/data/study/output/l_subjects.rtf`. The study will not run anywhere that path does not exist, which is the most common reason a handover fails.
+  cost: —
+
+[Info] DEAD003 &CUTOFF is assigned and never used @ 8:1
+  &CUTOFF is set at programs/01_setup.sas:8 and never referenced in the scanned project. It may be read by code outside it.
+  cost: —
+
+[Info] DEAD003 &STUDYID is assigned and never used @ 7:1
+  &STUDYID is set at programs/01_setup.sas:7 and never referenced in the scanned project. It may be read by code outside it.
+  cost: —
+
+[Info] TRACE004 RAW.DEMOG enters the project from outside @ 10:8
+  RAW.DEMOG is read by this project but never written in it, so it is one of the study's inputs. Usually expected for raw or external data; worth confirming that is what it is.
+  cost: —
+
+[Info] TRACE004 RAW.AELOG enters the project from outside @ 10:8
+  RAW.AELOG is read by this project but never written in it, so it is one of the study's inputs. Usually expected for raw or external data; worth confirming that is what it is.
+  cost: —

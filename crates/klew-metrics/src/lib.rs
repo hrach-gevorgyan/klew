@@ -21,7 +21,8 @@ pub use assemble::{
     analyse, by_file, modified_seconds, MetricsConfig, ProgramInput, ProjectAnalysis,
 };
 pub use counts::{
-    cyclomatic_complexity, hardcoded_paths, line_counts, max_nesting_depth, LineCounts,
+    cyclomatic_complexity, hardcoded_path_spans, hardcoded_paths, line_counts, max_nesting_depth,
+    LineCounts,
 };
 pub use duplication::{duplicated_tokens, find_clones, CloneGroup, CloneOccurrence, CloneUnit};
 pub use risk::{score, RiskInputs, RiskThresholds, RiskWeights};

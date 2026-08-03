@@ -1,0 +1,13 @@
+---
+source: crates/klew-findings/tests/snapshots.rs
+expression: "render(\"clean_study\")"
+---
+2 findings
+
+[Info] TRACE004 RAW.DEMOG enters the project from outside @ 13:8
+  RAW.DEMOG is read by this project but never written in it, so it is one of the study's inputs. Usually expected for raw or external data; worth confirming that is what it is.
+  cost: —
+
+[Info] TRACE004 RAW.AELOG enters the project from outside @ 14:8
+  RAW.AELOG is read by this project but never written in it, so it is one of the study's inputs. Usually expected for raw or external data; worth confirming that is what it is.
+  cost: —

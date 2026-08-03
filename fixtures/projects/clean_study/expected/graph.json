@@ -22,6 +22,13 @@
     "    a write. The lineage chain SDTM.DM -> ADAM.ADSL -> ADAM.ADAE is broken",
     "    at exactly the place a reviewer would look.",
     "",
+    "MACRO VARIABLES IN STRINGS: `title1 \"Study &studyid\"` is a real use of",
+    "&studyid, because SAS resolves macro variables inside double quotes. Those",
+    "edges read Unresolvable rather than ResolvedMacroVar for one reason:",
+    "STUDYID is %let in config/study_setup.sas, and include-aware scope shares",
+    "macro DEFINITIONS across files but not %let VALUES. Closing that gap will",
+    "turn these into ResolvedMacroVar, and this file will need updating again.",
+    "",
     "This is a real hole for any study with a macro library, which is all of",
     "them. Closing it means following %include to build a program's effective",
     "scope before extraction, which is a deliberate decision rather than a",
@@ -52,6 +59,7 @@
     { "kind": "MacroVariable", "name": "REPORT" },
     { "kind": "MacroVariable", "name": "FILE" },
     { "kind": "MacroVariable", "name": "N_SAFETY" },
+    { "kind": "MacroVariable", "name": "TITLE2" },
 
     { "kind": "Library", "name": "RAW" },
     { "kind": "Library", "name": "SDTM" },
@@ -127,7 +135,14 @@
     { "from": "PROGRAMS/05_TFL_AE_SUMMARY.SAS", "kind": "Reads", "to": "WORK.AE_TABLE", "resolution": "Literal" },
     { "from": "PROGRAMS/05_TFL_AE_SUMMARY.SAS", "kind": "Calls", "to": "STANDARD_OUTPUT", "resolution": "Literal" },
     { "from": "PROGRAMS/05_TFL_AE_SUMMARY.SAS", "kind": "UsesMacroVar", "to": "REPORT", "resolution": "ResolvedMacroVar" },
-    { "from": "PROGRAMS/05_TFL_AE_SUMMARY.SAS", "kind": "UsesMacroVar", "to": "FILE", "resolution": "ResolvedMacroVar" }
+    { "from": "PROGRAMS/05_TFL_AE_SUMMARY.SAS", "kind": "UsesMacroVar", "to": "FILE", "resolution": "ResolvedMacroVar" },
+
+    { "from": "PROGRAMS/01_SDTM_DM.SAS", "kind": "UsesMacroVar", "to": "STUDYID", "resolution": "Unresolvable" },
+    { "from": "PROGRAMS/02_SDTM_AE.SAS", "kind": "UsesMacroVar", "to": "STUDYID", "resolution": "Unresolvable" },
+    { "from": "PROGRAMS/05_TFL_AE_SUMMARY.SAS", "kind": "UsesMacroVar", "to": "STUDYID", "resolution": "Unresolvable" },
+    { "from": "PROGRAMS/05_TFL_AE_SUMMARY.SAS", "kind": "UsesMacroVar", "to": "CUTOFF", "resolution": "Unresolvable" },
+    { "from": "PROGRAMS/05_TFL_AE_SUMMARY.SAS", "kind": "UsesMacroVar", "to": "STUDY_ROOT", "resolution": "Unresolvable" },
+    { "from": "PROGRAMS/05_TFL_AE_SUMMARY.SAS", "kind": "UsesMacroVar", "to": "TITLE2", "resolution": "ResolvedMacroVar" }
   ],
 
   "properties": {

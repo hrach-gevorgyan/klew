@@ -310,3 +310,26 @@ fn the_default_threshold_is_calibrated_not_assumed() {
         "a 20-token window fires on good code, which is why 50 is the default"
     );
 }
+
+#[test]
+fn the_same_input_always_gives_the_same_clone_groups() {
+    // The groups arrive in HashMap order. Without a total ordering the
+    // overlap pruning keeps a different member of a tied set each run, and a
+    // report over unchanged code stops being diffable.
+    let files = project("messy_study");
+    let lexed: Vec<LexResult> = files
+        .iter()
+        .enumerate()
+        .map(|(i, (_, bytes))| lex(FileId(i as u32), bytes))
+        .collect();
+
+    let first = find_clones(&units(&lexed), 30);
+    for _ in 0..20 {
+        let again = find_clones(&units(&lexed), 30);
+        assert_eq!(again.len(), first.len(), "group count varied between runs");
+        for (a, b) in first.iter().zip(&again) {
+            assert_eq!(a.token_count, b.token_count);
+            assert_eq!(a.occurrences, b.occurrences, "group membership varied");
+        }
+    }
+}

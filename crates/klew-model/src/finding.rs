@@ -80,4 +80,79 @@ pub enum Evidence {
         first: SourceSpan,
         second: SourceSpan,
     },
+    /// TRACE002 — an `%include` resolving outside the scanned root.
+    ExternalInclude {
+        target: String,
+    },
+    /// TRACE003 — `%name(...)` with no definition anywhere in the project.
+    UndefinedMacro {
+        name: String,
+    },
+    /// TRACE004 — consumed but never produced here: the project's true input
+    /// boundary, which is usually legitimate and always worth stating.
+    ExternalInput {
+        dataset: EntityId,
+    },
+    /// DEAD002 — written and never read. May be a deliverable.
+    OrphanedOutput {
+        dataset: EntityId,
+    },
+    /// DEAD003
+    UnusedMacroVariable {
+        name: String,
+    },
+    /// HARD001
+    HardcodedPath {
+        path: String,
+    },
+    /// HARD002
+    HardcodedThreshold {
+        literal: String,
+        context: String,
+    },
+    /// MAINT001
+    ExcessiveParameters {
+        count: u32,
+        threshold: u32,
+    },
+    /// MAINT002
+    DeepNesting {
+        depth: u32,
+        threshold: u32,
+    },
+    /// EFF002
+    RepeatedRead {
+        dataset: EntityId,
+        reads: u32,
+    },
+    /// EFF003
+    UnsubsettedRead {
+        dataset: EntityId,
+    },
+    /// DOC001
+    MissingHeader {
+        searched_lines: u32,
+    },
+    /// DOC002
+    UndocumentedMacro {
+        name: String,
+    },
+    /// DOC003
+    LowCommentRatio {
+        ratio: f32,
+        threshold: f32,
+        loc: u32,
+    },
+    /// RISK004 — complex, undocumented and untouched. Per D010 this describes
+    /// the program and never the person who wrote it.
+    StaleComplexProgram {
+        complexity: u32,
+        comment_ratio: f32,
+        days_since_modified: u32,
+    },
+    /// RISK005 — Klew's own coverage: what it could not read.
+    UnparseableProgram {
+        diagnostics: u32,
+        first_message: String,
+    },
 }

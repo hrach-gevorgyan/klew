@@ -110,7 +110,13 @@ pub fn find_clones(units: &[CloneUnit], min_tokens: usize) -> Vec<CloneGroup> {
     let mut regions: Vec<(usize, usize, usize)> = Vec::new();
     let mut links: Vec<(usize, usize)> = Vec::new();
 
-    for ((left_file, right_file, delta), mut starts) in diagonals {
+    // Sorted, because the regions below are interned in iteration order and a
+    // HashMap gives a different one each run. Everything downstream — which
+    // group survives pruning, which occurrence is first — inherits that.
+    let mut ordered_diagonals: Vec<_> = diagonals.into_iter().collect();
+    ordered_diagonals.sort_by_key(|((left, right, delta), _)| (*left, *right, *delta));
+
+    for ((left_file, right_file, delta), mut starts) in ordered_diagonals {
         starts.sort_unstable();
         starts.dedup();
 
@@ -141,7 +147,10 @@ pub fn find_clones(units: &[CloneUnit], min_tokens: usize) -> Vec<CloneGroup> {
 
     let mut groups: Vec<CloneGroup> = Vec::new();
 
-    for members in by_component.values() {
+    let mut ordered_components: Vec<_> = by_component.into_iter().collect();
+    ordered_components.sort_by_key(|(component, _)| *component);
+
+    for (_, members) in &ordered_components {
         let mut occurrences: Vec<CloneOccurrence> = members
             .iter()
             .filter_map(|region| {
@@ -164,10 +173,31 @@ pub fn find_clones(units: &[CloneUnit], min_tokens: usize) -> Vec<CloneGroup> {
             })
             .collect();
 
+        occurrences.sort_by_key(|o| (o.file.0, o.start));
+
+        // One copy can produce several overlapping regions, because the same
+        // block matches on more than one diagonal. Without merging them, a
+        // block duplicated once reports as five occurrences and the DUP001
+        // cost estimate multiplies by four copies that do not exist.
+        let mut merged: Vec<CloneOccurrence> = Vec::new();
+        for occurrence in occurrences {
+            match merged.last_mut() {
+                Some(last)
+                    if last.file == occurrence.file
+                        && occurrence.start <= last.start + last.length =>
+                {
+                    let end = (occurrence.start + occurrence.length).max(last.start + last.length);
+                    last.length = end - last.start;
+                    last.span.line_end = last.span.line_end.max(occurrence.span.line_end);
+                }
+                _ => merged.push(occurrence),
+            }
+        }
+        let occurrences = merged;
+
         if occurrences.len() < 2 {
             continue;
         }
-        occurrences.sort_by_key(|o| (o.file.0, o.start));
 
         let token_count = occurrences
             .iter()
@@ -184,10 +214,21 @@ pub fn find_clones(units: &[CloneUnit], min_tokens: usize) -> Vec<CloneGroup> {
 
     // Keep the longest clone covering a given location and drop the rest, so
     // one copied block is one finding rather than a family of nested ones.
+    //
+    // The tie-break down to the first occurrence's position is not cosmetic:
+    // the groups arrive in HashMap order, and without a total ordering the
+    // pruning below keeps a different member of a tied set on each run. That
+    // makes the finding list — and so `audit.json` — differ between two runs
+    // over identical input.
     groups.sort_by(|a, b| {
         b.token_count
             .cmp(&a.token_count)
-            .then_with(|| a.occurrences.len().cmp(&b.occurrences.len()))
+            .then_with(|| b.occurrences.len().cmp(&a.occurrences.len()))
+            .then_with(|| {
+                let left = a.occurrences.first().map(|o| (o.file.0, o.start));
+                let right = b.occurrences.first().map(|o| (o.file.0, o.start));
+                left.cmp(&right)
+            })
     });
 
     let mut kept: Vec<CloneGroup> = Vec::new();

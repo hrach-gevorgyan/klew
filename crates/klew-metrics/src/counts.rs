@@ -140,6 +140,21 @@ pub fn max_nesting_depth(tokens: &[Token], source: &str) -> u32 {
     deepest
 }
 
+/// Absolute paths with their locations, for the rule that reports them.
+pub fn hardcoded_path_spans(
+    tokens: &[Token],
+    source: &str,
+) -> Vec<(klew_model::SourceSpan, String)> {
+    tokens
+        .iter()
+        .filter(|t| matches!(t.kind, TokenKind::Str { .. }))
+        .filter_map(|t| {
+            let text = t.text(source).trim_matches(|c| c == '"' || c == '\x27');
+            looks_like_path(text).then(|| (t.span, text.to_string()))
+        })
+        .collect()
+}
+
 /// Absolute filesystem paths written into the source.
 ///
 /// The single most common reason a study will not run on another machine, and
