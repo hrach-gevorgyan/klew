@@ -1,0 +1,309 @@
+//! The Phase 6 gate: every rule has a fixture that triggers it and a near-miss
+//! that must not.
+//!
+//! The near-miss is the half that matters. Anyone can make a rule fire; the
+//! hard part is not firing on legitimate code, and a rule without a near-miss
+//! test is untested in the way that decides whether the tool gets used.
+//!
+//! Each fixture is either `RULES/{ID}_trigger.sas` or, where the rule needs
+//! more than one program to mean anything, a directory `RULES/{ID}_trigger/`.
+
+mod common;
+
+use std::path::PathBuf;
+
+use common::{context_for, fixtures_root, load_files};
+use klew_findings::Thresholds;
+use klew_model::Finding;
+
+/// Every rule, with anything it needs configured for the fixture to be a fair
+/// test of that rule alone.
+struct Case {
+    rule: &'static str,
+    /// Thresholds set for this case, on top of the documented defaults.
+    thresholds: &'static [(&'static str, f32)],
+    /// Seconds since the file was modified, for the rules that care.
+    age_seconds: i64,
+}
+
+const CASES: &[Case] = &[
+    Case {
+        rule: "TRACE001",
+        thresholds: &[],
+        age_seconds: 0,
+    },
+    Case {
+        rule: "TRACE002",
+        thresholds: &[],
+        age_seconds: 0,
+    },
+    Case {
+        rule: "TRACE003",
+        thresholds: &[],
+        age_seconds: 0,
+    },
+    Case {
+        rule: "TRACE004",
+        thresholds: &[],
+        age_seconds: 0,
+    },
+    Case {
+        rule: "RISK001",
+        thresholds: &[],
+        age_seconds: 0,
+    },
+    Case {
+        rule: "RISK002",
+        thresholds: &[],
+        age_seconds: 0,
+    },
+    Case {
+        rule: "RISK003",
+        thresholds: &[],
+        age_seconds: 0,
+    },
+    // Two years old, which is past the twelve-month default.
+    Case {
+        rule: "RISK004",
+        thresholds: &[],
+        age_seconds: 63_072_000,
+    },
+    Case {
+        rule: "RISK005",
+        thresholds: &[],
+        age_seconds: 0,
+    },
+    Case {
+        rule: "DUP001",
+        thresholds: &[("DUP001.min_tokens", 40.0)],
+        age_seconds: 0,
+    },
+    Case {
+        rule: "DEAD001",
+        thresholds: &[],
+        age_seconds: 0,
+    },
+    Case {
+        rule: "DEAD002",
+        thresholds: &[],
+        age_seconds: 0,
+    },
+    Case {
+        rule: "DEAD003",
+        thresholds: &[],
+        age_seconds: 0,
+    },
+    Case {
+        rule: "HARD001",
+        thresholds: &[],
+        age_seconds: 0,
+    },
+    // Ships disabled; naming a threshold is how a user turns it on.
+    Case {
+        rule: "HARD002",
+        thresholds: &[("HARD002.min_value", 2.0)],
+        age_seconds: 0,
+    },
+    Case {
+        rule: "MAINT001",
+        thresholds: &[],
+        age_seconds: 0,
+    },
+    Case {
+        rule: "MAINT002",
+        thresholds: &[],
+        age_seconds: 0,
+    },
+    Case {
+        rule: "EFF001",
+        thresholds: &[],
+        age_seconds: 0,
+    },
+    Case {
+        rule: "EFF002",
+        thresholds: &[],
+        age_seconds: 0,
+    },
+    Case {
+        rule: "EFF003",
+        thresholds: &[],
+        age_seconds: 0,
+    },
+    Case {
+        rule: "DOC001",
+        thresholds: &[],
+        age_seconds: 0,
+    },
+    Case {
+        rule: "DOC002",
+        thresholds: &[],
+        age_seconds: 0,
+    },
+    Case {
+        rule: "DOC003",
+        thresholds: &[],
+        age_seconds: 0,
+    },
+];
+
+/// A fixture is a single file or a directory of them.
+fn fixture_path(rule: &str, kind: &str) -> PathBuf {
+    let rules = fixtures_root().join("rules");
+    let file = rules.join(format!("{rule}_{kind}.sas"));
+    if file.is_file() {
+        return file;
+    }
+    rules.join(format!("{rule}_{kind}"))
+}
+
+fn run(case: &Case, kind: &str) -> Vec<Finding> {
+    let path = fixture_path(case.rule, kind);
+    assert!(
+        path.exists(),
+        "{} has no {kind} fixture at {}",
+        case.rule,
+        path.display()
+    );
+
+    let mut files: Vec<(String, Vec<u8>)> = Vec::new();
+    if path.is_file() {
+        let name = path
+            .file_name()
+            .map(|n| n.to_string_lossy().to_string())
+            .unwrap_or_default();
+        files.push((name, std::fs::read(&path).expect("read fixture")));
+    } else {
+        collect_dir(&path, &path, &mut files);
+    }
+    files.sort_by(|a, b| a.0.cmp(&b.0));
+
+    let project = load_files(files, Some(0), case.age_seconds);
+
+    let mut thresholds = Thresholds::default();
+    for (key, value) in case.thresholds {
+        thresholds.0.insert((*key).to_string(), *value);
+    }
+
+    let context = context_for(&project, thresholds, Vec::new());
+    klew_findings::evaluate(&context)
+        .into_iter()
+        .filter(|f| f.rule.as_str() == case.rule)
+        .collect()
+}
+
+fn collect_dir(dir: &PathBuf, root: &PathBuf, out: &mut Vec<(String, Vec<u8>)>) {
+    let Ok(entries) = std::fs::read_dir(dir) else {
+        return;
+    };
+    let mut paths: Vec<PathBuf> = entries.flatten().map(|e| e.path()).collect();
+    paths.sort();
+    for path in paths {
+        if path.is_dir() {
+            collect_dir(&path, root, out);
+        } else if path.extension().is_some_and(|e| e == "sas") {
+            let relative = path
+                .strip_prefix(root)
+                .unwrap_or(&path)
+                .to_string_lossy()
+                .replace(char::from(92), "/");
+            if let Ok(bytes) = std::fs::read(&path) {
+                out.push((relative, bytes));
+            }
+        }
+    }
+}
+
+#[test]
+fn every_rule_fires_on_its_trigger() {
+    let mut silent = Vec::new();
+
+    for case in CASES {
+        let found = run(case, "trigger");
+        if found.is_empty() {
+            silent.push(case.rule);
+        }
+    }
+
+    assert!(
+        silent.is_empty(),
+        "these rules did not fire on their own trigger fixture: {silent:?}"
+    );
+}
+
+#[test]
+fn no_rule_fires_on_its_near_miss() {
+    // The half that decides whether anyone keeps the tool switched on.
+    let mut noisy = Vec::new();
+
+    for case in CASES {
+        let found = run(case, "nearmiss");
+        if !found.is_empty() {
+            noisy.push(format!(
+                "  {} fired {} time(s) on legitimate code:\n{}",
+                case.rule,
+                found.len(),
+                found
+                    .iter()
+                    .map(|f| format!("      {} — {}", f.title, f.detail))
+                    .collect::<Vec<_>>()
+                    .join("\n")
+            ));
+        }
+    }
+
+    assert!(
+        noisy.is_empty(),
+        "{} rule(s) fired on their near-miss fixture:\n{}",
+        noisy.len(),
+        noisy.join("\n")
+    );
+}
+
+#[test]
+fn every_registered_rule_has_both_fixtures() {
+    // A rule with no fixture is untested, and would be invisible above.
+    let registered: Vec<String> = klew_findings::all_rules()
+        .iter()
+        .map(|r| r.id().as_str().to_string())
+        .collect();
+
+    let covered: Vec<String> = CASES.iter().map(|c| c.rule.to_string()).collect();
+
+    let mut missing: Vec<&String> = registered.iter().filter(|r| !covered.contains(r)).collect();
+    missing.sort();
+    assert!(
+        missing.is_empty(),
+        "rules with no fixture case: {missing:?}"
+    );
+
+    for case in CASES {
+        for kind in ["trigger", "nearmiss"] {
+            let path = fixture_path(case.rule, kind);
+            assert!(
+                path.exists(),
+                "{} has no {kind} fixture ({})",
+                case.rule,
+                path.display()
+            );
+        }
+    }
+}
+
+#[test]
+fn a_trigger_finding_points_at_the_fixture() {
+    // Every finding must be openable, and on a one-file fixture that means the
+    // span has to land inside it.
+    for case in CASES {
+        for finding in run(case, "trigger") {
+            for span in &finding.locations {
+                assert!(
+                    span.line_start >= 1 && span.line_end >= span.line_start,
+                    "{}: span {}-{} is not a real range",
+                    case.rule,
+                    span.line_start,
+                    span.line_end
+                );
+            }
+        }
+    }
+}

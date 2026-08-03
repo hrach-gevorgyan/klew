@@ -13,6 +13,9 @@ use klew_model::{FileId, Finding};
 use klew_sas::{parse_project, ParsedFile, SourceFile};
 
 pub struct Project {
+    /// The clock the run used, so rules that measure age see the same one the
+    /// metrics did.
+    pub now: i64,
     pub paths: Vec<String>,
     pub lexed: Vec<LexResult>,
     pub parsed: Vec<ParsedFile>,
@@ -28,7 +31,16 @@ pub fn fixtures_root() -> PathBuf {
 pub fn load_dir(root: &PathBuf, last_modified: Option<i64>, now: i64) -> Project {
     let mut files: Vec<(String, Vec<u8>)> = Vec::new();
     walk(root, root, &mut files);
+    load_files(files, last_modified, now)
+}
 
+/// Builds a project from files already in memory.
+///
+/// The rule-fixture tests use this rather than staging anything on disk: they
+/// run in parallel, and a shared scratch directory made them race — one test
+/// deleting the staging folder while another read it, which showed up as
+/// different rules "not firing" on each run.
+pub fn load_files(files: Vec<(String, Vec<u8>)>, last_modified: Option<i64>, now: i64) -> Project {
     let lexed: Vec<LexResult> = files
         .iter()
         .enumerate()
@@ -82,6 +94,7 @@ pub fn load_dir(root: &PathBuf, last_modified: Option<i64>, now: i64) -> Project
     );
 
     Project {
+        now,
         paths,
         lexed,
         parsed,
@@ -147,7 +160,7 @@ pub fn context_for<'a>(
         ignores: Default::default(),
         hourly_rate: 75.0,
         maintenance_factor: 0.05,
-        now: 0,
+        now: project.now,
     }
 }
 

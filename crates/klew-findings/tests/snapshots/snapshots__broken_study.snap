@@ -2,7 +2,7 @@
 source: crates/klew-findings/tests/snapshots.rs
 expression: "render(\"broken_study\")"
 ---
-25 findings
+27 findings
 
 [High] TRACE001 Unresolvable dataset reference `&ds` @ 17:19
   The dataset read at programs/missing_mend.sas:17 is named `&ds`, which needs macro resolution Klew does not perform, such as && or a loop variable. Lineage through this reference cannot be verified.
@@ -18,6 +18,14 @@ expression: "render(\"broken_study\")"
 
 [Medium] RISK005 programs/infinite_recursion.sas was only partially understood @ 7:1
   Klew could not fully read programs/infinite_recursion.sas: macro PING calls itself; the body was walked once, not repeatedly. Facts after that point may be missing, so treat this program's lineage as incomplete.
+  cost: —
+
+[Medium] RISK005 programs/unterminated_comment.sas was only partially understood @ 5:1
+  Klew could not fully read programs/unterminated_comment.sas: block comment is never closed; the rest of the file is inside it. Facts after that point may be missing, so treat this program's lineage as incomplete.
+  cost: —
+
+[Medium] RISK005 programs/unterminated_string.sas was only partially understood @ 10:7
+  Klew could not fully read programs/unterminated_string.sas: string literal is never closed; the rest of the file is inside it. Facts after that point may be missing, so treat this program's lineage as incomplete.
   cost: —
 
 [Medium] TRACE001 Unresolvable dataset reference `&source` @ 20:11

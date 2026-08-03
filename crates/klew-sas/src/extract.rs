@@ -151,6 +151,7 @@ pub fn parse_project(files: &[SourceFile]) -> Vec<ParsedFile> {
 
             extract_with_scope(
                 source.file,
+                &source.lexed.diagnostics,
                 structure,
                 &contexts,
                 definitions,
@@ -180,6 +181,7 @@ struct FileContext<'a> {
 
 fn extract_with_scope(
     file: FileId,
+    lex_diagnostics: &[ParseDiagnostic],
     structure: StructuralParse,
     contexts: &HashMap<FileId, FileContext>,
     definitions: HashMap<String, Block>,
@@ -201,7 +203,15 @@ fn extract_with_scope(
         contexts,
         symbols: SymbolTable::new(),
         facts: Vec::new(),
-        diagnostics: structure.diagnostics.clone(),
+        // The lexer's diagnostics come first: an unterminated string or a
+        // Latin-1 fallback is evidence about how much of the file was read at
+        // all, and dropping it here left RISK005 unable to fire on the one
+        // thing it exists to report.
+        diagnostics: lex_diagnostics
+            .iter()
+            .cloned()
+            .chain(structure.diagnostics.iter().cloned())
+            .collect(),
         definitions,
         expanding: Vec::new(),
         expansions: 0,
