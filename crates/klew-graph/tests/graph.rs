@@ -1194,3 +1194,39 @@ fn a_shop_that_qcs_sdtm_can_say_so() {
 
     assert!(named.iter().any(|n| n == "SDTM.DM"), "{named:?}");
 }
+
+#[test]
+fn a_macro_built_filename_does_not_make_the_data_untraceable() {
+    // clean_study puts its output root in one macro variable, which is the
+    // pattern Klew recommends. Counting that against traceability marked the
+    // exemplary fixture's only deliverable untraceable while its data chain
+    // was literal end to end — the tool punishing its own advice.
+    //
+    // `traceable` answers "does this trace back to raw data". The file's name
+    // is a separate question, and the entity carries its own resolution for
+    // anyone who wants it.
+    let graph = graph_of(&[
+        ("a.sas", "data adam.adsl; set raw.demog; run;\n"),
+        (
+            "t.sas",
+            "%let root = %sysget(STUDY_ROOT);\nods rtf file=\"&root/tfl/t_ae.rtf\";\nproc print data=adam.adsl; run;\nods rtf close;\n",
+        ),
+    ]);
+
+    let all = klew_graph::deliverables(&graph, &Default::default());
+    let rtf = all
+        .iter()
+        .find(|d| {
+            graph
+                .entity(d.output)
+                .is_some_and(|e| e.kind == klew_model::EntityKind::Output)
+        })
+        .expect("the rtf is a deliverable");
+
+    assert!(
+        rtf.traceable,
+        "the data chain is literal end to end: {:?}",
+        rtf.worst_resolution
+    );
+    assert_eq!(rtf.break_point, None, "nothing on the chain is broken");
+}

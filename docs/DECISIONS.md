@@ -1282,6 +1282,51 @@ stands and the thresholds stay where D029 calibrated them.
 
 ---
 
+## D034 — Traceability is about the data, not the output's filename
+**Status:** accepted
+**Date:** 2026-08-03
+
+**Context:** Found while writing the opening verdict (R31), because putting
+two figures next to each other made them disagree in public. `clean_study`
+reported, on the same screen:
+
+```
+Klew verified 100% of dataset references.
+0 of 1 thing this study produces traces cleanly to raw data.
+```
+
+`clean_study` is the fixture that exists to be exemplary. Its one deliverable
+is `ods rtf file="&study_root/tfl/&file..rtf"`, and `&study_root` comes from
+the environment — the single-configurable-root pattern Klew's own HARD001
+remedy tells people to adopt. Every dataset behind it resolved literally.
+
+`worst_resolution` folded the deliverable's own name in with its data chain,
+so Klew was penalising the practice it recommends, and saying so in the
+headline.
+
+**Decision:** `traceable` and `worst_resolution` describe the **data chain**.
+The deliverable's own name is excluded; the entity carries its own resolution
+for anyone asking which file this is, which is a different question with a
+different answer.
+
+**Consequences:** A second defect surfaced under the same fix. The edge scan
+took every edge whose `from` was on the chain, which included everything else
+those programs write — `T_14_3_5_LBSHIFT` was reported untraceable because
+the program that builds it also exports an unrelated CSV to a macro-built
+path. Both endpoints must now be on the chain.
+
+On `abc001_study` the count goes 4 of 7 to 6 of 7. The three that changed were
+false negatives. What remains is `ADAM.ADTTE`, breaking at
+`programs/14_adam_adtte.sas:35` on `set &evtsrc` — a genuine break in the
+data, and the one the rebuild spec's own example picks out.
+
+The general lesson is worth keeping: both defects had been in the deliverables
+code since it was written and neither was visible while the number sat alone
+in a table. Putting `100%` and `0 of 1` in adjacent sentences is what made
+them impossible to ignore.
+
+---
+
 ## Template for new entries
 
 ```

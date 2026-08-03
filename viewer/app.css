@@ -402,3 +402,19 @@ footer { padding: 1.5rem 2rem 3rem; color: var(--muted); font-size: 0.8rem; bord
   white-space: nowrap;
   overflow-x: auto;
 }
+
+/* The opening verdict. Larger than body text and set apart, because it is
+   the one paragraph some readers will read in full. Not a callout — nothing
+   here is an alarm, it is the summary. */
+.verdict-box {
+  margin: 0.9rem 0 0;
+  padding-left: 0.9rem;
+  border-left: 2px solid var(--verified);
+  max-width: 54rem;
+}
+.verdict-box p {
+  margin: 0 0 0.25rem;
+  font-size: 0.95rem;
+  line-height: 1.5;
+}
+.verdict-box p:last-child { margin-bottom: 0; }

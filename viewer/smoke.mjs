@@ -154,6 +154,11 @@ function run(path) {
   // nonsense qualifier under it reads as broken. KLEW_SMOKE_HEADER=1 prints
   // it so the wording can be checked against a real project.
   if (process.env.KLEW_SMOKE_HEADER) {
+    for (const node of slots.get("klew-header").children) {
+      if (node.className === "verdict-box") {
+        for (const line of node.children) console.log("   " + line.textContent);
+      }
+    }
     for (const stat of slots.get("klew-stats").children) {
       console.log("   " + stat.children.map((c) => c.textContent).join("  |  "));
     }

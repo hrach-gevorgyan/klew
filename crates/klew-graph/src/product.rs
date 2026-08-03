@@ -224,15 +224,20 @@ pub fn deliverables(
                 .into_iter()
                 .collect();
 
-            // The weakest link anywhere on the way here, including the
+            // The weakest link on the way here — the *data*, not the
             // deliverable's own name.
-            let worst = std::iter::once(&entity.resolution)
-                .chain(
-                    chain
-                        .iter()
-                        .filter_map(|id| graph.entity(*id))
-                        .map(|e| &e.resolution),
-                )
+            //
+            // An output file called `"&study_root/tfl/t_ae.rtf"` has a name
+            // Klew cannot fully predict, and a data chain that may be literal
+            // end to end. Counting the filename here marked clean_study's only
+            // deliverable untraceable while every dataset behind it resolved:
+            // Klew penalising the one-configurable-root pattern it recommends.
+            // The entity carries its own resolution for anyone asking the
+            // separate question of which file this is (D034).
+            let worst = chain
+                .iter()
+                .filter_map(|id| graph.entity(*id))
+                .map(|e| &e.resolution)
                 .chain(
                     // Edge resolutions too: a link can be unresolvable even
                     // where both endpoints resolved, because the reference
@@ -241,8 +246,19 @@ pub fn deliverables(
                         .edges()
                         .iter()
                         .filter(|e| {
+                            // Both endpoints on the chain. `from` alone also
+                            // caught every *other* thing a chain program
+                            // writes: the LBSHIFT table was reported
+                            // untraceable because the same program exports an
+                            // unrelated CSV whose path is macro-built.
+                            //
+                            // The write into the deliverable is excluded with
+                            // it, which is correct — that edge carries the
+                            // output file's own name, the question separated
+                            // out above.
                             matches!(e.kind, EdgeKind::Reads | EdgeKind::Writes)
-                                && (chain.contains(&e.from) || e.to == entity.id)
+                                && chain.contains(&e.from)
+                                && chain.contains(&e.to)
                         })
                         .map(|e| &e.resolution),
                 )

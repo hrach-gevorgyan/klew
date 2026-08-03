@@ -2339,6 +2339,138 @@
     host.appendChild(holder);
   }
 
+  /* The first thing read, and the only thing some people will read.
+   *
+   * Every sentence is a template over a number already in audit.json — no
+   * prose is generated, and nothing here is a judgement Klew has not
+   * measured. A claim is only made when the data supports it: "far beyond
+   * the rest" appears when the top program is genuinely an outlier and not
+   * when it merely sorts first. */
+  /* Why a set of chains stopped, in one clause. Reads the resolution rather
+   * than the rule text, so it says the same thing the finding does. */
+  function breakCause(broken) {
+    var kinds = {};
+    broken.forEach(function (d) {
+      var r = d.worst_resolution || {};
+      var key = r.reason || r.kind || "Unknown";
+      kinds[key] = (kinds[key] || 0) + 1;
+    });
+    var worst = null;
+    Object.keys(kinds).forEach(function (k) {
+      if (!worst || kinds[k] > kinds[worst]) worst = k;
+    });
+
+    if (worst === "PartiallyResolved") {
+      return "part of the file name is assembled while the job runs";
+    }
+    return (
+      {
+        RuntimeMacroVariable: "the source dataset name is built while the job runs",
+        UnknownMacroVariable: "the source dataset name comes from a macro variable Klew never sees set",
+        CallSymput: "the source dataset name is set by CALL SYMPUT while the job runs",
+        SysfuncComputed: "the source dataset name is computed by %sysfunc",
+        ConditionalAssignment: "the source dataset name depends on which branch runs",
+      }[worst] || "a name on the chain could not be followed"
+    );
+  }
+
+  function renderVerdict(host) {
+    var lines = [];
+
+    var coverage = (DATA.metrics || {}).resolution_coverage;
+    if (typeof coverage === "number") {
+      lines.push("Klew verified " + Math.round(coverage * 100) + "% of dataset references.");
+    }
+
+    /* Every deliverable, not only the shipped files. The header stat counts
+     * the same set, and two figures on one screen that look like the same
+     * thing and disagree is how a reader stops trusting all of them. */
+    var shipped = DATA.deliverables || [];
+    var traced = shipped.filter(function (d) { return d.traceable; });
+
+    if (shipped.length) {
+      lines.push(
+        traced.length + " of " + plural(shipped.length, "thing") +
+        " this study produces " +
+        (shipped.length === 1 ? "traces" : "trace") +
+        " cleanly to raw data."
+      );
+
+      /* Name the ones that do not, and say why. "Not traceable" on its own
+       * sends a reader looking for a bug that is not there. */
+      /* Grouped by cause, one line each. Taking the most common cause for a
+       * mixed set described ADTTE — the one a reader most needs to
+       * understand — as though it broke for the reason the other two did. */
+      var byCause = {};
+      shipped
+        .filter(function (d) { return !d.traceable; })
+        .forEach(function (d) {
+          var cause = breakCause([d]);
+          (byCause[cause] || (byCause[cause] = [])).push(
+            shortName(entityById[d.output])
+          );
+        });
+
+      Object.keys(byCause)
+        .sort()
+        .forEach(function (cause) {
+          var names = byCause[cause].sort();
+          lines.push(
+            (names.length === 1
+              ? names[0] + " does not"
+              : names.join(", ") + " do not") +
+            " — " + cause + "."
+          );
+        });
+    }
+
+    /* The one thing to do this week. Two candidates: the risk outlier, and
+     * unchecked analysis datasets. Both are stated only if real. */
+    var urgent = [];
+    var programs = (DATA.entities || [])
+      .filter(function (e) { return e.kind === "Program" && e.metrics; })
+      .sort(function (a, b) { return b.metrics.risk.total - a.metrics.risk.total; });
+
+    if (programs.length > 1) {
+      var top = programs[0];
+      var next = programs[1];
+      // Only an outlier if it is meaningfully apart. Sorting first is not
+      // the same as standing out, and saying so when it does not would be
+      // the report inventing emphasis.
+      if (top.metrics.risk.total > next.metrics.risk.total * 1.4) {
+        urgent.push(
+          shortName(top) + " (" + plural(top.metrics.loc, "line") +
+          ", complexity " + top.metrics.cyclomatic_complexity +
+          ", " + plural(top.metrics.fan_in, "dependent") +
+          ") is far beyond the rest of this codebase"
+        );
+      }
+    }
+
+    var unchecked = (DATA.qc_coverage || []).filter(function (c) {
+      return !c.qc_programs.length;
+    });
+    if (unchecked.length) {
+      // Named by the scope they were selected from, so the figure agrees
+      // with the QC coverage table rather than looking like all datasets.
+      urgent.push(
+        plural(unchecked.length, "analysis dataset") + " have no independent check"
+      );
+    }
+
+    if (urgent.length) {
+      lines.push("Most urgent: " + urgent.join(", and ") + ".");
+    }
+
+    if (!lines.length) return;
+
+    var box = el("div", { class: "verdict-box" });
+    lines.forEach(function (line) {
+      box.appendChild(el("p", { text: line }));
+    });
+    host.appendChild(box);
+  }
+
   function renderHeader() {
     var head = document.getElementById("klew-header");
     var m = DATA.metrics || {};
@@ -2355,6 +2487,8 @@
           DATA.klew_version,
       })
     );
+
+    renderVerdict(head);
 
     var stats = document.getElementById("klew-stats");
 
@@ -2379,7 +2513,10 @@
     }).length;
     stat(
       String(deliverables.length),
-      "programs produce final outputs",
+      // Counts deliverables, so it must not say "programs" — six programs
+      // produce these seven things, and the label claimed the wrong noun for
+      // the number beside it.
+      "things this study produces",
       deliverables.length === 0
         ? "none found — check the output macros in klew.toml"
         : traceable === deliverables.length
