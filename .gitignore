@@ -8,3 +8,8 @@
 
 # Generated diagrams
 *.mmd
+
+# Generated reports
+/report
+audit.json
+audit.html
