@@ -239,6 +239,7 @@ pub fn run(
         code_identity: crate::identity::code_identity(&identity),
         hash_algorithm: crate::identity::ALGORITHM.to_string(),
         roles,
+        qc_scope: config.qc_scope.clone(),
         comparison,
         extra_diagnostics: stale
             .iter()

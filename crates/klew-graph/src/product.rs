@@ -290,10 +290,43 @@ pub fn deliverables(
 /// to re-derive from, and counting those marked `SDTM.DM` and `SDTM.EX` as
 /// QC'd by a program that only used them as inputs — a false pass on exactly
 /// the view where a false pass is worst.
+/// Which libraries QC coverage is reported for.
+///
+/// ADaM by default. SDTM domains are generally not independently double
+/// programmed the way analysis datasets are, so reporting five of them as
+/// unchecked buries the finding that three ADaM datasets have no QC — which
+/// is the sentence a lead takes to a meeting.
+///
+/// Some shops do QC SDTM. The default is a default, not a claim about how
+/// every study is run.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct QcScope {
+    /// Library names, uppercase.
+    pub libraries: Vec<String>,
+}
+
+impl Default for QcScope {
+    fn default() -> Self {
+        QcScope {
+            libraries: vec!["ADAM".to_string()],
+        }
+    }
+}
+
 pub fn qc_coverage(
     graph: &ProjectGraph,
     roles: &BTreeMap<EntityId, ProgramRole>,
+    scope: &QcScope,
 ) -> Vec<QcCoverage> {
+    let in_scope = |name: &str| {
+        name.split_once('.').is_some_and(|(library, _)| {
+            scope
+                .libraries
+                .iter()
+                .any(|wanted| wanted.eq_ignore_ascii_case(library))
+        })
+    };
+
     let qc_programs: BTreeSet<EntityId> = roles
         .iter()
         .filter(|(_, role)| **role == ProgramRole::QC)
@@ -314,6 +347,7 @@ pub fn qc_coverage(
         })
         .filter_map(|e| graph.entity(e.to))
         .filter(|d| d.kind == EntityKind::Dataset && is_permanent(d))
+        .filter(|d| in_scope(&d.name))
         .map(|d| d.id)
         .collect();
 

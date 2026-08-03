@@ -138,6 +138,18 @@ function run(path) {
     }
   }
 
+  // `name` is the normalised matching key — `PROGRAMS/01_SDTM_DM.SAS`.
+  // `raw_name` is what the programmer typed. Anywhere the uppercase form
+  // reaches the page is a rendering that reached for the wrong field, and
+  // checking it by reading the source missed one for months.
+  const rendered = JSON.stringify([main, slots.get("klew-stats")].map((n) => n));
+  const shouted = [...new Set(rendered.match(/[A-Z0-9_]+\/[A-Z0-9_]+\.SAS/g) ?? [])];
+  if (shouted.length) {
+    failures.push(
+      `normalised names reached the page: ${shouted.slice(0, 3).join(", ")}`
+    );
+  }
+
   // The header is the one thing every reader sees, and a count with a
   // nonsense qualifier under it reads as broken. KLEW_SMOKE_HEADER=1 prints
   // it so the wording can be checked against a real project.

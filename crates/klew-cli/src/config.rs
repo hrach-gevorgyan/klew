@@ -115,6 +115,9 @@ pub struct Config {
     pub output_macros: Vec<klew_sas::OutputMacro>,
     /// How this study marks QC, and any roles set by hand.
     pub roles: klew_graph::RoleConfig,
+    /// Which libraries QC coverage is reported for. ADaM by default; some
+    /// shops double-programme SDTM too and can say so.
+    pub qc_scope: klew_graph::QcScope,
 }
 
 impl Default for Config {
@@ -136,6 +139,7 @@ impl Default for Config {
             rule_ignores: BTreeMap::new(),
             output_macros: Vec::new(),
             roles: klew_graph::RoleConfig::default(),
+            qc_scope: Default::default(),
         }
     }
 }
@@ -210,6 +214,10 @@ struct RawRoles {
     /// Roles set by hand, keyed by path. Beats every inference.
     #[serde(default)]
     overrides: BTreeMap<String, String>,
+    /// Libraries QC coverage is reported for. Defaults to ADaM; a shop that
+    /// double-programmes SDTM sets `qc_scope = ["adam", "sdtm"]`.
+    #[serde(default)]
+    qc_scope: Vec<String>,
 }
 
 #[derive(Debug, Default, Deserialize)]
@@ -321,6 +329,16 @@ impl RawConfig {
             .map(|l| l.to_ascii_uppercase())
             .collect();
         config.roles.qc_patterns = self.roles.qc_patterns.clone();
+        if !self.roles.qc_scope.is_empty() {
+            config.qc_scope = klew_graph::QcScope {
+                libraries: self
+                    .roles
+                    .qc_scope
+                    .iter()
+                    .map(|l| l.to_ascii_uppercase())
+                    .collect(),
+            };
+        }
         for (path, role) in &self.roles.overrides {
             // An unrecognised role name is a typo worth failing on: silently
             // ignoring it would leave the program classified by inference

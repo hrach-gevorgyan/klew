@@ -1738,7 +1738,10 @@
         var title = svgEl("title", {});
         title.textContent =
           (n.kind === "Program" ? "Program " : n.kind === "Dataset" ? "Dataset " : n.kind + " ") +
-          n.name +
+          /* shortName, not name: `name` is the normalised matching key and
+           * renders a program as PROGRAMS/01_SDTM_DM.SAS. The visible label
+           * beside this tooltip already uses it. */
+          shortName(n) +
           (verified ? "" : "\nWritten in the code as: " + n.raw_name +
             "\nKlew could not work out what this resolves to.");
         group.appendChild(shape);
@@ -2174,7 +2177,7 @@
         var e = entityById[d.output];
         body.appendChild(
           el("tr", {}, [
-            el("td", { class: "where", text: e ? e.name : "?" }),
+            el("td", { class: "where", text: e ? shortName(e) : "?" }),
             el("td", {
               text: (d.programs || [])
                 .map(function (id) { return shortName(entityById[id]); })

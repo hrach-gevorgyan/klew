@@ -865,7 +865,7 @@ fn a_dataset_with_an_independent_rebuild_is_covered_and_others_are_not() {
         },
         &Default::default(),
     );
-    let coverage = klew_graph::qc_coverage(&graph, &roles);
+    let coverage = klew_graph::qc_coverage(&graph, &roles, &Default::default());
 
     let named = |n: &str| {
         coverage
@@ -1123,4 +1123,74 @@ fn a_partly_resolved_name_is_not_synthetic() {
         partly.iter().all(|e| !e.is_synthetic),
         "a partly known name is still a name from the source"
     );
+}
+
+// ------------------------------------------------------- R30: QC scope
+
+#[test]
+fn qc_coverage_covers_analysis_datasets_by_default() {
+    // R30. SDTM domains are generally not independently double-programmed the
+    // way ADaM datasets are, so listing five of them as unchecked buries the
+    // result that matters.
+    let graph = graph_of(&[
+        ("01_sdtm_dm.sas", "data sdtm.dm; set raw.demog; run;\n"),
+        ("02_adam_adsl.sas", "data adam.adsl; set sdtm.dm; run;\n"),
+        (
+            "30_qc_adsl.sas",
+            "data qc.adsl; set sdtm.dm; run;\nproc compare base=adam.adsl compare=qc.adsl; run;\n",
+        ),
+    ]);
+    let roles = klew_graph::classify(
+        &graph,
+        &klew_graph::RoleConfig {
+            qc_patterns: vec!["QC_".to_string(), "_QC".to_string()],
+            ..Default::default()
+        },
+        &Default::default(),
+    );
+    let coverage = klew_graph::qc_coverage(&graph, &roles, &Default::default());
+
+    let named: Vec<String> = coverage
+        .iter()
+        .filter_map(|c| graph.entity(c.dataset))
+        .map(|e| e.name.clone())
+        .collect();
+
+    assert!(
+        named.iter().any(|n| n == "ADAM.ADSL"),
+        "analysis datasets are in scope: {named:?}"
+    );
+    assert!(
+        !named.iter().any(|n| n.starts_with("SDTM.")),
+        "SDTM is out of scope by default: {named:?}"
+    );
+}
+
+#[test]
+fn a_shop_that_qcs_sdtm_can_say_so() {
+    // The other half: the default is a default, not a rule about the world.
+    let graph = graph_of(&[
+        ("01_sdtm_dm.sas", "data sdtm.dm; set raw.demog; run;\n"),
+        ("02_adam_adsl.sas", "data adam.adsl; set sdtm.dm; run;\n"),
+    ]);
+    let roles = klew_graph::classify(
+        &graph,
+        &klew_graph::RoleConfig {
+            qc_patterns: vec!["QC_".to_string(), "_QC".to_string()],
+            ..Default::default()
+        },
+        &Default::default(),
+    );
+    let scope = klew_graph::QcScope {
+        libraries: vec!["SDTM".to_string(), "ADAM".to_string()],
+    };
+    let coverage = klew_graph::qc_coverage(&graph, &roles, &scope);
+
+    let named: Vec<String> = coverage
+        .iter()
+        .filter_map(|c| graph.entity(c.dataset))
+        .map(|e| e.name.clone())
+        .collect();
+
+    assert!(named.iter().any(|n| n == "SDTM.DM"), "{named:?}");
 }

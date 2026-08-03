@@ -100,6 +100,7 @@ fn audit_of(files: &[(&str, &str)], include_snippets: bool) -> AuditResult {
         hash_algorithm: "fnv1a-64".to_string(),
         comparison: None,
         roles: Default::default(),
+        qc_scope: Default::default(),
         extra_diagnostics: Vec::new(),
         files: file_entries,
         graph: &graph,
