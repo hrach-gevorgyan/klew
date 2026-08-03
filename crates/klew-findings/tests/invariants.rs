@@ -74,13 +74,44 @@ fn the_same_project_always_produces_the_same_findings() {
 
 #[test]
 fn findings_are_ordered_most_severe_first() {
-    let project = load("messy_study");
-    let found = findings(&project);
+    // The real contract is problems before limitations (D013), then severity
+    // within each. Asserting pure severity order across the whole list passed
+    // only because every limitation on this fixture happens to be Info — a
+    // single Medium limitation would have broken the test for doing exactly
+    // what the sort is supposed to do.
+    for name in PROJECTS {
+        let project = load(name);
+        let found = findings(&project);
 
-    let severities: Vec<Severity> = found.iter().map(|f| f.severity).collect();
-    let mut sorted = severities.clone();
-    sorted.sort_by(|a, b| b.cmp(a));
-    assert_eq!(severities, sorted, "a reader should meet the worst first");
+        let seen_limitation = found
+            .iter()
+            .position(|f| f.kind == klew_model::FindingKind::Limitation);
+        if let Some(first) = seen_limitation {
+            assert!(
+                found[first..]
+                    .iter()
+                    .all(|f| f.kind == klew_model::FindingKind::Limitation),
+                "{name}: a problem appears after a limitation"
+            );
+        }
+
+        for group in [
+            klew_model::FindingKind::Problem,
+            klew_model::FindingKind::Limitation,
+        ] {
+            let severities: Vec<Severity> = found
+                .iter()
+                .filter(|f| f.kind == group)
+                .map(|f| f.severity)
+                .collect();
+            let mut sorted = severities.clone();
+            sorted.sort_by(|a, b| b.cmp(a));
+            assert_eq!(
+                severities, sorted,
+                "{name}: within {group:?}, a reader should meet the worst first"
+            );
+        }
+    }
 }
 
 #[test]

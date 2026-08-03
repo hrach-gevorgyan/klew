@@ -401,6 +401,12 @@ fn project_metrics() -> ProjectMetrics {
             (FindingCategory::Traceability, 2),
             (FindingCategory::Documentation, 5),
         ]),
+        // Deliberately not equal to the seven in findings_by_severity: those
+        // count every finding, these count only what is outstanding, and the
+        // difference is the whole reason both exist.
+        open_problem_count: 4,
+        accepted_count: 1,
+        limitation_count: 2,
         avg_complexity: 7.25,
         duplication_ratio: 0.125,
         resolution_coverage: 0.875,

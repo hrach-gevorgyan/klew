@@ -162,6 +162,19 @@ pub fn run(
         }
     }
 
+    // A baseline entry that matches nothing is a small liability: either the
+    // finding was fixed and the waiver should go, or a rule changed underneath
+    // it and the team believes something is accepted that is no longer being
+    // checked. Reported as a diagnostic so it travels in the report rather
+    // than only appearing on someone's terminal.
+    let live_keys: Vec<String> = findings.iter().map(|f| f.key.clone()).collect();
+    let stale: Vec<String> = options
+        .baseline
+        .unmatched(&live_keys)
+        .into_iter()
+        .map(str::to_string)
+        .collect();
+
     let comparison = options
         .previous
         .as_ref()
@@ -190,6 +203,20 @@ pub fn run(
         code_identity: crate::identity::code_identity(&identity),
         hash_algorithm: crate::identity::ALGORITHM.to_string(),
         comparison,
+        extra_diagnostics: stale
+            .iter()
+            .map(|key| klew_model::ParseDiagnostic {
+                file: FileId(0),
+                span: None,
+                kind: klew_model::DiagnosticKind::UnknownConstruct,
+                message: format!(
+                    "{}: the accepted finding `{key}` no longer matches anything. \
+                     Either it was fixed and the entry can go, or a rule changed \
+                     and something you believe is accepted is no longer checked.",
+                    crate::baseline::FILE_NAME
+                ),
+            })
+            .collect(),
         files: file_entries,
         graph: &graph,
         analysis: &analysis,

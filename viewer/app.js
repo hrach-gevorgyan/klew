@@ -796,10 +796,10 @@
       el("p", {
         class: "subtitle",
         text:
-          "Pick a program or dataset. Klew follows the dependency graph both " +
-          "ways: what it needs to exist first, and what stops being trustworthy " +
-          "if it changes. Use it before a spec change, and to evidence where a " +
-          "number came from.",
+          "Pick a deliverable, program or dataset. Klew follows the dependency " +
+          "graph both ways: what it needs to exist first, and what stops being " +
+          "trustworthy if it changes. Use it before a spec change, and to " +
+          "evidence where a number came from.",
       })
     );
 

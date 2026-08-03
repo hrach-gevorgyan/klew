@@ -48,8 +48,23 @@ pub struct ProjectMetrics {
     pub program_count: u32,
     pub macro_count: u32,
     pub dataset_count: u32,
+    /// Every finding, whatever its kind or status. Kept whole so a consumer
+    /// can still see the full picture — but it is **not** the number the
+    /// report leads with, and on its own it will not reconcile with one.
+    /// Use `open_problem_count` for that.
     pub findings_by_severity: BTreeMap<Severity, u32>,
     pub findings_by_category: BTreeMap<FindingCategory, u32>,
+    /// Findings that are problems and not accepted — the "things to fix"
+    /// headline. Present because `audit.json` is a public contract, and a
+    /// machine reading it was getting 59 where the report said 41.
+    #[serde(default)]
+    pub open_problem_count: u32,
+    /// Reviewed and accepted in `klew-baseline.toml`.
+    #[serde(default)]
+    pub accepted_count: u32,
+    /// Things Klew could not follow. Not defects.
+    #[serde(default)]
+    pub limitation_count: u32,
     pub avg_complexity: f32,
     pub duplication_ratio: f32,
     /// Share of references that are `Literal` or `ResolvedMacroVar` — the

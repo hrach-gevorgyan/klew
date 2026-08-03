@@ -80,3 +80,23 @@ unresolvable_refs = 5
 [rules.cost]
 hourly_rate        = 75
 maintenance_factor = 0.05
+
+# ---------------------------------------------------------------------------
+# Deliverables
+#
+# Klew recognises `ods rtf file=`, `ods pdf file=`, `proc export outfile=` and
+# the other standard destinations on its own — they mean the same thing in
+# every organisation.
+#
+# A study's own output wrapper does not, so it is named here. Without this
+# Klew will not report the tables produced through it, and it will not guess:
+# inventing deliverables from any macro with a `file=` argument would attach
+# confident wrong names to real outputs.
+#
+# Only a *named* argument is read. `%export_rtf(ds, t_ae)` is ignored;
+# `%export_rtf(ds=..., file=t_ae)` is not.
+#
+# [[outputs.macros]]
+# name       = "export_rtf"   # the macro, without the %
+# file_param = "file"         # the argument that names the file
+# kind       = "rtf"          # rtf | pdf | excel | csv | html; optional

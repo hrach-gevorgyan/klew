@@ -1,9 +1,12 @@
 //! The `klew` binary.
 //!
-//! Only `klew graph` exists so far, and it is a throwaway (`ROADMAP.md`): the
-//! real report is Phase 7. It exists because four phases produced nothing
-//! visible, and because looking at a real study's lineage is the fastest way
-//! to notice the graph is wrong.
+//! `klew audit` is the real command: it runs every phase and writes
+//! `audit.json` and the self-contained `audit.html`.
+//!
+//! `klew graph` remains from before the report existed. It prints a Mermaid
+//! diagram and is kept because piping lineage into a Markdown file is
+//! occasionally the fastest way to eyeball a graph, not because the report
+//! needs it.
 
 use std::{path::PathBuf, process::ExitCode};
 
@@ -289,11 +292,19 @@ fn audit_command(args: &[String]) -> Result<(), String> {
         );
     }
 
+    let project_name = root
+        .file_name()
+        .map(|n| n.to_string_lossy().to_string())
+        .unwrap_or_else(|| "project".to_string());
+
     let previous = match &compare_to {
         Some(path) => {
             let text = std::fs::read_to_string(path)
                 .map_err(|e| format!("cannot read {}: {e}", path.display()))?;
-            Some(klew_cli::compare::load_previous(&text).map_err(|e| e.to_string())?)
+            Some(
+                klew_cli::compare::load_previous(&text, &project_name)
+                    .map_err(|e| e.to_string())?,
+            )
         }
         None => None,
     };
@@ -341,11 +352,19 @@ fn report_summary(audit: &klew_model::AuditResult, include_snippets: bool) {
         .collect();
     let limits = audit.findings.len() - problems.len();
 
+    let plural = |n: u32, word: &str| {
+        if n == 1 {
+            format!("{n} {word}")
+        } else {
+            format!("{n} {word}s")
+        }
+    };
     eprintln!(
-        "\n{} programs read, {} datasets",
-        metrics.program_count, metrics.dataset_count
+        "\n{} read, {}",
+        plural(metrics.program_count, "program"),
+        plural(metrics.dataset_count, "dataset")
     );
-    eprintln!("{} things to fix", problems.len());
+    eprintln!("{} to fix", plural(problems.len() as u32, "thing"));
 
     // Counted here rather than read from `findings_by_severity`, which counts
     // limitations too — and a limitation is not a thing to fix.

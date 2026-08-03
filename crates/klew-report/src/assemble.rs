@@ -21,6 +21,10 @@ pub struct ReportInput<'a> {
     pub hash_algorithm: String,
     /// Present when this run was compared against a previous report.
     pub comparison: Option<klew_model::Comparison>,
+    /// Notes from outside the graph — currently baseline acceptances that
+    /// matched nothing. Carried in the report so they reach the reader rather
+    /// than scrolling past on a terminal.
+    pub extra_diagnostics: Vec<klew_model::ParseDiagnostic>,
     pub files: Vec<FileEntry>,
     pub graph: &'a ProjectGraph,
     pub analysis: &'a ProjectAnalysis,
@@ -70,7 +74,27 @@ pub fn build(input: ReportInput) -> AuditResult {
     let mut metrics: ProjectMetrics = input.analysis.project.clone();
     metrics.findings_by_severity = klew_findings::count_by_severity(&findings);
     metrics.findings_by_category = klew_findings::count_by_category(&findings);
-    metrics.total_estimated_cost_hours = klew_findings::total_cost_hours(&findings);
+    // Cost of the work still outstanding. Counting accepted findings would
+    // mean a team's estimate never falls as they review, which makes the
+    // number useless for planning.
+    let open: Vec<Finding> = findings
+        .iter()
+        .filter(|f| {
+            f.kind != klew_model::FindingKind::Limitation
+                && f.status != klew_model::FindingStatus::Accepted
+        })
+        .cloned()
+        .collect();
+    metrics.total_estimated_cost_hours = klew_findings::total_cost_hours(&open);
+    metrics.open_problem_count = open.len() as u32;
+    metrics.accepted_count = findings
+        .iter()
+        .filter(|f| f.status == klew_model::FindingStatus::Accepted)
+        .count() as u32;
+    metrics.limitation_count = findings
+        .iter()
+        .filter(|f| f.kind == klew_model::FindingKind::Limitation)
+        .count() as u32;
 
     AuditResult {
         schema_version: SCHEMA_VERSION.to_string(),
@@ -97,7 +121,13 @@ pub fn build(input: ReportInput) -> AuditResult {
             }
         },
         comparison: input.comparison,
-        diagnostics: input.graph.diagnostics().to_vec(),
+        diagnostics: input
+            .graph
+            .diagnostics()
+            .iter()
+            .cloned()
+            .chain(input.extra_diagnostics)
+            .collect(),
         config: input.config,
     }
 }

@@ -127,17 +127,11 @@ impl Baseline {
     }
 }
 
-/// A ready-to-paste baseline entry for a finding, so accepting one does not
-/// mean hand-writing TOML and getting the key subtly wrong.
-pub fn entry_template(key: &str) -> String {
-    format!(
-        "[[accepted]]\n\
-         key    = \"{key}\"\n\
-         reason = \"\"   # required — why this is acceptable for this study\n\
-         who    = \"\"   # required\n\
-         date   = \"\"   # required\n"
-    )
-}
+// A `entry_template` helper lived here and was never called: the viewer builds
+// the same TOML in JavaScript, because that is where the reader is when they
+// decide to accept something. Two copies of one format is how they drift, so
+// the unused one is gone. If a `klew accept <key>` subcommand ever lands, it
+// belongs here and the viewer should keep matching it.
 
 #[cfg(test)]
 mod tests {

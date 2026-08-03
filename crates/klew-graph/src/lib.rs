@@ -338,6 +338,16 @@ impl ProjectGraph {
             .edges
             .iter()
             .filter(|e| matches!(e.kind, EdgeKind::Reads | EdgeKind::Writes))
+            // Datasets only, as the name says. When deliverables became
+            // entities they arrived on `Writes` edges and silently entered this
+            // metric, dropping the messy fixture from 95.4% to 93.3% — so a
+            // study scored *worse* for having its outputs identified, and the
+            // headline honesty number stopped meaning what it is documented to
+            // mean. An output's name is reported by TRACE001 either way.
+            .filter(|e| {
+                self.entity(e.to)
+                    .is_some_and(|entity| entity.kind == EntityKind::Dataset)
+            })
             .collect();
         if refs.is_empty() {
             return None;

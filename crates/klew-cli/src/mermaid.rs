@@ -62,6 +62,7 @@ pub fn render(graph: &ProjectGraph, options: Options) -> Rendered {
          \x20 classDef dataset fill:#e8f0fe,stroke:#1a73e8,stroke-width:1px;\n\
          \x20 classDef external fill:#f1f3f4,stroke:#80868b,stroke-dasharray:3 3;\n\
          \x20 classDef unverified fill:#fce8e6,stroke:#d93025,stroke-dasharray:4 4;\n\
+         \x20 classDef output fill:#fef7e0,stroke:#b8791f,stroke-width:2px;\n\
          \x20 classDef other fill:#f8f9fa,stroke:#9aa0a6;\n\n",
     );
 
@@ -71,6 +72,9 @@ pub fn render(graph: &ProjectGraph, options: Options) -> Rendered {
         let shape = match entity.kind {
             EntityKind::Dataset => format!("{id}[({label})]"),
             EntityKind::Program => format!("{id}[{label}]"),
+            // A deliverable gets the document shape, so the things the study
+            // exists to produce are distinguishable at a glance.
+            EntityKind::Output => format!("{id}[/{label}/]"),
             _ => format!("{id}{{{{{label}}}}}"),
         };
         out.push_str(&format!("  {shape}:::{}\n", class_of(entity)));
@@ -107,7 +111,12 @@ pub fn render(graph: &ProjectGraph, options: Options) -> Rendered {
 }
 
 fn is_lineage_kind(kind: EntityKind) -> bool {
-    matches!(kind, EntityKind::Program | EntityKind::Dataset)
+    // Deliverables belong in the default view: a lineage diagram that stops at
+    // the last scratch dataset leaves out the thing the study is for (D017).
+    matches!(
+        kind,
+        EntityKind::Program | EntityKind::Dataset | EntityKind::Output
+    )
 }
 
 fn class_of(entity: &Entity) -> &'static str {
@@ -120,6 +129,7 @@ fn class_of(entity: &Entity) -> &'static str {
     match entity.kind {
         EntityKind::Program => "program",
         EntityKind::Dataset => "dataset",
+        EntityKind::Output => "output",
         _ => "other",
     }
 }

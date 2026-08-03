@@ -17,6 +17,13 @@ pub enum CompareError {
          they cannot be compared"
     )]
     SchemaMismatch { found: String, current: String },
+    #[error(
+        "the previous report is for project `{found}`, this run is for `{current}`. \
+         Comparing them would report one study's findings as the other's progress. \
+         If this is deliberate — the study was renamed or moved — pass the report \
+         from the same study instead."
+    )]
+    DifferentProject { found: String, current: String },
 }
 
 /// Loads a previous `audit.json`.
@@ -24,7 +31,13 @@ pub enum CompareError {
 /// A schema mismatch is refused rather than attempted. Comparing findings
 /// across a schema change would silently report the whole study as fixed and
 /// re-broken, which is worse than declining to answer.
-pub fn load_previous(text: &str) -> Result<AuditResult, CompareError> {
+pub fn load_previous(text: &str, project_name: &str) -> Result<AuditResult, CompareError> {
+    // A byte order mark makes serde_json fail with "expected value at line 1
+    // column 1", which tells the reader nothing. Windows tooling writes them
+    // constantly — PowerShell's `Set-Content -Encoding utf8` does — and a
+    // Windows-first tool that chokes on its own output file is not acceptable.
+    let text = text.trim_start_matches('\u{feff}');
+
     // The version is read before the rest is deserialized, not after. A report
     // from an incompatible schema will usually fail to deserialize at all, so
     // checking afterwards means the user gets a serde parse error instead of
@@ -38,11 +51,42 @@ pub fn load_previous(text: &str) -> Result<AuditResult, CompareError> {
         .unwrap_or_default()
         .to_string();
 
-    let major = |version: &str| version.split('.').next().unwrap_or_default().to_string();
-    if major(&found) != major(klew_model::SCHEMA_VERSION) {
+    // Major *and* minor. Klew is 0.x, where the major number cannot carry a
+    // compatibility promise: 0.1.0 and 0.2.0 share a major and do not share
+    // finding keys, so a 0.1.0 report compared against 0.2.0 silently reported
+    // every finding as new and one as fixed. In 0.x the minor is the breaking
+    // number. Revisit at 1.0, when the major means something again.
+    let series = |version: &str| {
+        let mut parts = version.split('.');
+        let major = parts.next().unwrap_or_default().to_string();
+        let minor = parts.next().unwrap_or_default().to_string();
+        if major == "0" {
+            format!("{major}.{minor}")
+        } else {
+            major
+        }
+    };
+    if series(&found) != series(klew_model::SCHEMA_VERSION) {
         return Err(CompareError::SchemaMismatch {
             found,
             current: klew_model::SCHEMA_VERSION.to_string(),
+        });
+    }
+
+    let previous_name = loose
+        .get("project")
+        .and_then(|p| p.get("name"))
+        .and_then(|n| n.as_str())
+        .unwrap_or_default()
+        .to_string();
+
+    // Without this, comparing two studies reports one's findings as the
+    // other's progress — "9 fixed" for work nobody did, with nothing to
+    // suggest the numbers are meaningless.
+    if !previous_name.is_empty() && previous_name != project_name {
+        return Err(CompareError::DifferentProject {
+            found: previous_name,
+            current: project_name.to_string(),
         });
     }
 
@@ -160,6 +204,9 @@ mod tests {
                 dataset_count: 0,
                 findings_by_severity: Default::default(),
                 findings_by_category: Default::default(),
+                open_problem_count: 0,
+                accepted_count: 0,
+                limitation_count: 0,
                 avg_complexity: 0.0,
                 duplication_ratio: 0.0,
                 resolution_coverage: 0.0,
@@ -244,6 +291,63 @@ mod tests {
         assert_eq!(comparison.fixed[0].severity, Severity::High);
     }
 
+    /// A previous report, as JSON, with the fields the guards look at.
+    fn report_json(schema: &str, project: &str) -> String {
+        format!(
+            r#"{{"schema_version":"{schema}","klew_version":"0.1.0","generated_at":1,
+            "project":{{"root":"a","name":"{project}","file_count":0,"scanned_at":1}},
+            "files":[],"entities":[],"edges":[],"findings":[],
+            "metrics":{{"total_loc":0,"program_count":0,"macro_count":0,"dataset_count":0,
+            "findings_by_severity":{{}},"findings_by_category":{{}},"avg_complexity":0.0,
+            "duplication_ratio":0.0,"resolution_coverage":0.0,
+            "total_estimated_cost_hours":null}},"diagnostics":[],
+            "config":{{"risk_weights":{{}},"thresholds":{{}},"disabled_rules":[],
+            "severity_overrides":{{}},"rule_ignores":{{}},"no_snippets":false}}}}"#
+        )
+    }
+
+    #[test]
+    fn a_report_from_another_project_is_refused() {
+        // Otherwise one study's findings are reported as another's progress:
+        // comparing clean_study against simple_study's report claimed nine
+        // findings "fixed" for work nobody did, with nothing to flag it.
+        let previous = report_json(klew_model::SCHEMA_VERSION, "simple_study");
+        assert!(matches!(
+            load_previous(&previous, "clean_study"),
+            Err(CompareError::DifferentProject { .. })
+        ));
+    }
+
+    #[test]
+    fn the_same_project_compares_normally() {
+        let previous = report_json(klew_model::SCHEMA_VERSION, "abc001");
+        assert!(load_previous(&previous, "abc001").is_ok());
+    }
+
+    #[test]
+    fn an_earlier_zero_minor_is_refused_because_keys_did_not_exist() {
+        // 0.1.0 and 0.2.0 share a major and do not share finding keys. Checking
+        // only the major let a 0.1.0 report through, and every finding then came
+        // out "new" with one "fixed" — silently, on an unchanged study.
+        let previous = report_json("0.1.0", "abc001");
+        assert!(matches!(
+            load_previous(&previous, "abc001"),
+            Err(CompareError::SchemaMismatch { .. })
+        ));
+    }
+
+    #[test]
+    fn a_byte_order_mark_on_the_previous_report_is_tolerated() {
+        // Windows tooling writes them; `Set-Content -Encoding utf8` does. Left
+        // unhandled, serde reports "expected value at line 1 column 1", which
+        // tells the reader nothing about what is wrong.
+        let previous = format!(
+            "\u{feff}{}",
+            report_json(klew_model::SCHEMA_VERSION, "abc001")
+        );
+        assert!(load_previous(&previous, "abc001").is_ok());
+    }
+
     #[test]
     fn comparing_across_a_schema_major_is_refused() {
         // Rather than reporting every finding as fixed and re-broken.
@@ -255,13 +359,13 @@ mod tests {
             "severity_overrides":{},"rule_ignores":{},"no_snippets":false}}"#;
 
         assert!(matches!(
-            load_previous(json),
+            load_previous(json, "a"),
             Err(CompareError::SchemaMismatch { .. })
         ));
     }
 
     #[test]
     fn an_unparseable_previous_report_is_an_error_not_a_silent_skip() {
-        assert!(load_previous("{not json").is_err());
+        assert!(load_previous("{not json", "a").is_err());
     }
 }

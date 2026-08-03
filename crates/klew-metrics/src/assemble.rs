@@ -155,8 +155,12 @@ pub fn analyse(
         macro_count: count_kind(graph, EntityKind::Macro),
         dataset_count: count_kind(graph, EntityKind::Dataset),
         // Findings are Phase 6; these stay empty rather than being invented.
+        // klew-report fills them in once the rules have run.
         findings_by_severity: Default::default(),
         findings_by_category: Default::default(),
+        open_problem_count: 0,
+        accepted_count: 0,
+        limitation_count: 0,
         avg_complexity: average(&complexities),
         duplication_ratio: ratio_of(duplicated_total, total_tokens),
         resolution_coverage: graph.resolution_coverage().unwrap_or(0.0),
