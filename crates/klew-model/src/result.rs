@@ -33,9 +33,6 @@ pub struct AuditResult {
     /// the dependency graph by hand.
     #[serde(default)]
     pub run_order: RunOrder,
-    /// Set when this run was given a previous report to compare against.
-    #[serde(default)]
-    pub comparison: Option<Comparison>,
     /// What this study ships, and whether each traces cleanly to raw data.
     #[serde(default)]
     pub deliverables: Vec<crate::product::Deliverable>,

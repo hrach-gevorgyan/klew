@@ -36,8 +36,6 @@ AUDIT OPTIONS:
     --no-snippets       omit source text from the report, keeping spans, for
                         when the report travels under looser controls than
                         the code it describes
-    --compare <file>    a previous audit.json; the report then says what is
-                        new, what persists and what has been fixed
     --now <unix>        fix the clock, for a reproducible run
 
 Findings the team has reviewed and accepted go in klew-baseline.toml beside
@@ -395,19 +393,11 @@ fn audit_command(args: &[String]) -> Result<(), String> {
     let mut output = PathBuf::from(".");
     let mut include_snippets = true;
     let mut now = 0i64;
-    let mut compare_to: Option<PathBuf> = None;
 
     let mut i = 0;
     while i < args.len() {
         match args[i].as_str() {
             "--no-snippets" => include_snippets = false,
-            "--compare" => {
-                i += 1;
-                compare_to = Some(PathBuf::from(
-                    args.get(i)
-                        .ok_or("--compare needs a path to a previous audit.json")?,
-                ));
-            }
             "--output-dir" => {
                 i += 1;
                 output = PathBuf::from(args.get(i).ok_or("--output-dir needs a path")?);
@@ -455,23 +445,6 @@ fn audit_command(args: &[String]) -> Result<(), String> {
         );
     }
 
-    let project_name = root
-        .file_name()
-        .map(|n| n.to_string_lossy().to_string())
-        .unwrap_or_else(|| "project".to_string());
-
-    let previous = match &compare_to {
-        Some(path) => {
-            let text = std::fs::read_to_string(path)
-                .map_err(|e| format!("cannot read {}: {e}", path.display()))?;
-            Some(
-                klew_cli::compare::load_previous(&text, &project_name)
-                    .map_err(|e| e.to_string())?,
-            )
-        }
-        None => None,
-    };
-
     let audit = klew_cli::audit::run(
         &root,
         &files,
@@ -480,7 +453,6 @@ fn audit_command(args: &[String]) -> Result<(), String> {
             include_snippets,
             now,
             baseline,
-            previous,
         },
     );
 
@@ -557,18 +529,6 @@ fn report_summary(audit: &klew_model::AuditResult, include_snippets: bool) {
         let count = problems.iter().filter(|f| f.severity == severity).count();
         if count > 0 {
             eprintln!("  {count:>4} {severity:?}");
-        }
-    }
-
-    if let Some(comparison) = &audit.comparison {
-        eprintln!(
-            "\nsince the last report: {} new, {} still there, {} fixed",
-            comparison.new_count,
-            comparison.persisting_count,
-            comparison.fixed.len()
-        );
-        if comparison.previous_code_identity == audit.project.code_identity {
-            eprintln!("the code has not changed since that report");
         }
     }
 

@@ -18,8 +18,6 @@ pub struct AuditOptions {
     pub now: i64,
     /// Reviewed-and-accepted findings, from `klew-baseline.toml`.
     pub baseline: crate::baseline::Baseline,
-    /// A previous report to measure change against.
-    pub previous: Option<klew_model::AuditResult>,
 }
 
 /// Runs every phase over the discovered files and returns the report.
@@ -211,11 +209,6 @@ pub fn run(
         .map(str::to_string)
         .collect();
 
-    let comparison = options
-        .previous
-        .as_ref()
-        .map(|previous| crate::compare::apply(&mut findings, previous));
-
     let source_text: HashMap<FileId, String> = lexed
         .iter()
         .enumerate()
@@ -241,7 +234,6 @@ pub fn run(
         roles,
         qc_scope: config.qc_scope.clone(),
         checks,
-        comparison,
         extra_diagnostics: stale
             .iter()
             .map(|key| klew_model::ParseDiagnostic {

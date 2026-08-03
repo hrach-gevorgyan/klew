@@ -466,18 +466,6 @@ fn audit_result() -> AuditResult {
             downstream_outputs: vec![EntityId(6)],
             downstream_datasets: vec![EntityId(7)],
         }],
-        comparison: Some(klew_model::Comparison {
-            previous_generated_at: 1_699_000_000,
-            previous_code_identity: "0011223344556677".to_string(),
-            fixed: vec![klew_model::FixedFinding {
-                key: "DOC001|adam/adsl.sas|adsl.sas does not say what it is for".to_string(),
-                rule: "DOC001".to_string(),
-                title: "adsl.sas does not say what it is for".to_string(),
-                severity: Severity::Low,
-            }],
-            new_count: 2,
-            persisting_count: 5,
-        }),
         run_order: klew_model::RunOrder {
             waves: vec![vec![EntityId(1)], vec![EntityId(2)]],
             undetermined: vec![EntityId(3)],

@@ -3,7 +3,6 @@
 
 pub mod audit;
 pub mod baseline;
-pub mod compare;
 pub mod config;
 pub mod discover;
 pub mod identity;

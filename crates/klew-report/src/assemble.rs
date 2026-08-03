@@ -19,8 +19,6 @@ pub struct ReportInput<'a> {
     /// computed; the report then says so rather than implying it is unknown.
     pub code_identity: String,
     pub hash_algorithm: String,
-    /// Present when this run was compared against a previous report.
-    pub comparison: Option<klew_model::Comparison>,
     /// What each program is for, so the report can show the execution order
     /// the way the study actually runs rather than as flat waves.
     pub roles: std::collections::BTreeMap<klew_model::EntityId, klew_model::ProgramRole>,
@@ -132,7 +130,6 @@ pub fn build(input: ReportInput) -> AuditResult {
         deliverables: klew_graph::deliverables(input.graph, &input.roles),
         qc_coverage: klew_graph::qc_coverage(input.graph, &input.roles, &input.qc_scope),
         impact: klew_graph::impact(input.graph),
-        comparison: input.comparison,
         diagnostics: input
             .graph
             .diagnostics()

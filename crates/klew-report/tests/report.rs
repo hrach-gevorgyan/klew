@@ -98,7 +98,6 @@ fn audit_of(files: &[(&str, &str)], include_snippets: bool) -> AuditResult {
         generated_at: 1_700_000_000,
         code_identity: "0123456789abcdef".to_string(),
         hash_algorithm: "fnv1a-64".to_string(),
-        comparison: None,
         roles: Default::default(),
         qc_scope: Default::default(),
         checks: Vec::new(),
