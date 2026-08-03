@@ -73,6 +73,27 @@ impl<'a> AnalysisContext<'a> {
             .unwrap_or_else(|| "<unknown>".to_string())
     }
 
+    /// The name to *show*, as opposed to the one used for matching.
+    ///
+    /// Normalisation uppercases everything so `Work.ADSL` and `work.adsl` are
+    /// one node. That is right for the graph and wrong on the page: nobody
+    /// writes `MACROS/MSTD_SETUP.SAS`, and a report that shouts file paths
+    /// reads like a machine talking to itself.
+    ///
+    /// Paths and macro names come back as written. Dataset names stay
+    /// normalised — `ADAM.ADSL` is how a dataset is written in a spec, an SAP
+    /// and a define.xml, so uppercase there is the convention rather than a
+    /// leak.
+    pub fn display_name(&self, entity: EntityId) -> String {
+        self.graph
+            .entity(entity)
+            .map(|e| match e.kind {
+                klew_model::EntityKind::Dataset => e.name.clone(),
+                _ => e.raw_name.clone(),
+            })
+            .unwrap_or_else(|| "<unknown>".to_string())
+    }
+
     /// Path of the file an entity lives in, for detail text that a reviewer
     /// can act on.
     pub fn file_path(&self, file: FileId) -> String {

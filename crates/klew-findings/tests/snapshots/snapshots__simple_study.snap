@@ -5,19 +5,19 @@ expression: "render(\"simple_study\")"
 5 findings
 
 [Problem/Medium] HARD001 3 hardcoded paths in programs/01_setup.sas @ 10:14
-  On anyone else's machine, on the validation server, or after a folder is reorganised, these fail — or worse, silently point at the wrong data. The single most common reason a study will not run for the person who inherits it.
+  On another machine, on the validation server, or after a folder move, these fail — or worse, silently point at the wrong data.
   do: Set the root once in a %let at the top of the study (or in the autoexec) and build this path from it, so moving the study means changing one line.
 
 [Problem/Medium] HARD001 This path only exists on one machine: /data/study/output/t_ae_summary.rtf @ 22:14
-  On anyone else's machine, on the validation server, or after a folder is reorganised, these fail — or worse, silently point at the wrong data. The single most common reason a study will not run for the person who inherits it.
+  On another machine, on the validation server, or after a folder move, these fail — or worse, silently point at the wrong data.
   do: Set the root once in a %let at the top of the study (or in the autoexec) and build this path from it, so moving the study means changing one line.
 
 [Problem/Medium] HARD001 This path only exists on one machine: /data/study/output/l_subjects.rtf @ 25:14
-  On anyone else's machine, on the validation server, or after a folder is reorganised, these fail — or worse, silently point at the wrong data. The single most common reason a study will not run for the person who inherits it.
+  On another machine, on the validation server, or after a folder move, these fail — or worse, silently point at the wrong data.
   do: Set the root once in a %let at the top of the study (or in the autoexec) and build this path from it, so moving the study means changing one line.
 
 [Problem/Info] DEAD003 2 macro variables set and never used in programs/01_setup.sas @ 7:1
-  Line 7 of programs/01_setup.sas does a %let for &STUDYID, and nothing in this folder ever reads it back. Often a leftover from an earlier version; occasionally it means the place that should use it has a typo in the name.
+  Set with a %let and never read back. Often a leftover; occasionally the place that should use it has a typo in the name.
   do: Check whether something nearby was meant to use &STUDYID. If not, delete the %let.
 
 [Limitation/Info] TRACE004 2 starting inputs to this study @ 10:8

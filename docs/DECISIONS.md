@@ -902,6 +902,48 @@ getting through. Layout, CSS and real event behaviour still need eyes.
 
 ---
 
+## D026 — How findings are written
+**Status:** accepted
+**Date:** 2026-08-03
+
+**Context:** R15–R17. Details ran to seventy-one words and explained the same
+concept on every card; two rules spoke in the first person; and every path was
+shouted in the normalised uppercase the graph uses for matching.
+
+**Decision, and it is now the rule for any new finding:**
+
+**Three lines.** Title says what, `detail` says what and why in one short
+paragraph, `remedy` says what to do. Details measured 25–71 words before and
+are under 40 now, most under 30. A concept gets explained once — RISK003 no
+longer spends four clauses teaching what a circular dependency is.
+
+**No first person.** "Klew could not work out the dataset name `&outds`"
+becomes "The dataset name `&outds` is built while the job runs. Lineage stops
+here." The finding is about the code, and a report that talks about itself in
+an audit document reads as unserious.
+
+The exception, kept deliberately: RISK005's remedy still says "this is a Klew
+bug worth reporting". There the tool genuinely is the subject — naming it is
+accurate, not self-reference.
+
+**Display names, not matching names.** `AnalysisContext::display_name` returns
+paths and macro names as written; `entity_name` stays for matching. Dataset
+names stay normalised, because `ADAM.ADSL` is how a dataset is written in a
+spec, an SAP and a define.xml — uppercase there is the convention rather than a
+leak. The spec asked for original casing throughout; this is the one place it
+would have been wrong.
+
+**Consequences:** 79 findings across five fixtures — one detail over forty
+words, no first person, no shouted paths.
+
+Aggregation (D022) forced one more correction here. TRACE001's detail still
+opened with "reads at line 42" on a card standing for nine references. Any rule
+that aggregates must describe the *kind* of problem; the instance rows carry
+the specifics. That is now true of every aggregating rule, having been missed
+twice.
+
+---
+
 ## Template for new entries
 
 ```

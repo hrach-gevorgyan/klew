@@ -111,9 +111,15 @@
     return parts[parts.length - 1];
   }
 
+  /* Normalisation uppercases everything so `Work.ADSL` and `work.adsl` are
+   * one node. Right for the graph, wrong on the page — nobody writes
+   * `MACROS/MSTD_SETUP.SAS`. Paths come back as they were typed; dataset names
+   * stay normalised, because `ADAM.ADSL` is how a dataset is written in a
+   * spec, an SAP and a define.xml. */
   function shortName(entity) {
     if (!entity) return "?";
-    if (entity.kind === "Program") return baseName(entity.name);
+    if (entity.kind === "Program") return baseName(entity.raw_name || entity.name);
+    if (entity.kind === "Output") return entity.name;
     return isVerified(entity.resolution) ? entity.name : entity.raw_name;
   }
 

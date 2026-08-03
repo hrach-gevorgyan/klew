@@ -32,12 +32,8 @@ impl Rule for DuplicatedBlock {
             .iter()
             .filter_map(|group| {
                 let first = group.occurrences.first()?;
-                let places: Vec<String> = group
-                    .occurrences
-                    .iter()
-                    .map(|o| format!("{}:{}", context.file_path(o.file), o.span.line_start))
-                    .collect();
-
+                // The occurrences are on the card as rows (D022), so the detail
+                // no longer lists them inline.
                 // Kept after cost estimation was removed (D019): "the same ~23
                 // lines" is what makes the finding recognisable in a list.
                 // "the same 187 tokens" is not.
@@ -61,10 +57,8 @@ impl Rule for DuplicatedBlock {
                     group.occurrences.len()
                 ))
                 .detail(format!(
-                    "Copies at {}. When a spec changes, all {} have to be edited, and the one \
-                     that gets missed is the one that produces a table nobody reconciles until \
-                     late. This is the most common source of two outputs that disagree.",
-                    places.join(", "),
+                    "When a spec changes, all {} copies have to be edited. The one that gets \
+                     missed is the most common source of two outputs that disagree.",
                     group.occurrences.len()
                 ))
                 .remedy(
@@ -149,10 +143,9 @@ impl Rule for DeadMacro {
                     .title(format!("Nothing here calls %{}", entity.name))
                     .labelled(format!("%{}", entity.name))
                     .detail(
-                        "Defined here, and no program in this folder calls it. Either left over \
-                         from a previous version of the study, or called from somewhere Klew \
-                         cannot see — a job outside this folder, or through a macro variable \
-                         like %&name.",
+                        "Defined here and called by no program in this folder. Either left \
+                         over, or called from outside it — a job elsewhere, or indirectly \
+                         through %&name.",
                     )
                     .remedy(
                         "Search the wider study area for each name before deleting it. If \
@@ -237,14 +230,11 @@ impl Rule for OrphanedOutput {
                         dataset.name
                     ))
                     .labelled(dataset.name.clone())
-                    .detail(format!(
-                        "{} is written at line {} of {} and no other program in this folder \
-                         reads it. Normally that means it is a final deliverable, a QC or debug \
-                         dataset, or something the next study area picks up — all fine.",
-                        dataset.name,
-                        edge.at.line_start,
-                        context.file_path(edge.at.file),
-                    ))
+                    .detail(
+                        "Created here and read by nothing else. Normally a final deliverable, \
+                         a QC or debug dataset, or something the next study area picks up — \
+                         all fine.",
+                    )
                     .remedy(
                         "Only worth acting on if it is none of those. A leftover work dataset \
                          from an earlier version costs run time and invites someone to read it \
@@ -308,11 +298,9 @@ impl Rule for UnusedMacroVariable {
                     .title(format!("&{name} is set but never used"))
                     .labelled(format!("&{name}"))
                     .detail(format!(
-                        "Line {} of {} does a %let for &{name}, and nothing in this folder ever \
-                         reads it back. Often a leftover from an earlier version; occasionally \
-                         it means the place that should use it has a typo in the name.",
-                        at.line_start,
-                        context.file_path(at.file),
+                        "Set with a %let and never read back. Often a leftover; occasionally \
+                         the place that should use it has a typo in the name.{}",
+                        "",
                     ))
                     .remedy(format!(
                         "Check whether something nearby was meant to use &{name}. If not, \
@@ -359,10 +347,8 @@ impl Rule for HardcodedPath {
                         ))
                         .labelled(path.clone())
                         .detail(
-                            "On anyone else's machine, on the validation server, or after a \
-                             folder is reorganised, these fail — or worse, silently point at \
-                             the wrong data. The single most common reason a study will not run \
-                             for the person who inherits it.",
+                            "On another machine, on the validation server, or after a folder \
+                             move, these fail — or worse, silently point at the wrong data.",
                         )
                         .remedy(
                             "Set the root once in a %let at the top of the study (or in the \
@@ -605,10 +591,9 @@ impl Rule for DeepNesting {
                     ))
                     .labelled(program.path.to_string())
                     .detail(format!(
-                        "At the deepest point, {} conditions have to all be true before a line \
-                         runs. Past about {threshold} levels nobody can hold the full condition \
-                         in mind while reading, so it becomes hard to say with confidence which \
-                         records reach the bottom.",
+                        "At the deepest point {} conditions must all hold before a line runs. \
+                         Past about {threshold} levels it is hard to say which records reach \
+                         the bottom.",
                         metrics.max_nesting_depth
                     ))
                     .remedy(

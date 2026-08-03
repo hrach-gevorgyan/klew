@@ -163,10 +163,10 @@ impl Rule for DriverOrder {
                     }
 
                     let writer_position = position.get(&writer).copied().unwrap_or(0);
-                    let driver_path = context.entity_name(driver);
-                    let reader_name = context.entity_name(*reader);
-                    let writer_name = context.entity_name(writer);
-                    let dataset_name = context.entity_name(*dataset);
+                    let driver_path = context.display_name(driver);
+                    let reader_name = context.display_name(*reader);
+                    let writer_name = context.display_name(writer);
+                    let dataset_name = context.display_name(*dataset);
 
                     // Point at the `%include` line in the driver: that is the
                     // line someone has to move.
@@ -272,7 +272,8 @@ impl Rule for UnreachableProgram {
             }
         }
 
-        let driver_names: Vec<String> = drivers.keys().map(|id| context.entity_name(*id)).collect();
+        let driver_names: Vec<String> =
+            drivers.keys().map(|id| context.display_name(*id)).collect();
         let driver_ids: Vec<EntityId> = drivers.keys().copied().collect();
 
         context
@@ -293,12 +294,9 @@ impl Rule for UnreachableProgram {
                     .title(format!("Nothing runs {}", program.path))
                     .labelled(program.path.to_string())
                     .detail(format!(
-                        "{} is not reached from {}, directly or through anything it \
-                         includes. So it is not part of the run this study performs. That is \
-                         fine for a one-off or a program someone runs by hand — and not fine \
-                         if it was meant to be in the production run, because then a \
-                         deliverable is quietly missing.",
-                        program.path,
+                        "Not reached from {}, directly or through anything it includes. Fine \
+                         for a one-off; not fine if it was meant to be in the production run, \
+                         because then a deliverable is quietly missing.",
                         driver_names.join(" or ")
                     ))
                     .remedy(

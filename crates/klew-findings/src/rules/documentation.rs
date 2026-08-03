@@ -146,10 +146,9 @@ impl Rule for UndocumentedMacro {
                     .title(format!("%{name} has no comment explaining it"))
                     .labelled(format!("%{name}"))
                     .detail(format!(
-                        "Defined at line {} of {} and {lines} lines long, with nothing saying \
-                         what it does or what to pass it. Every caller has to read the body \
-                         to find out, and read it again next time.",
-                        block.span.line_start, program.path
+                        "{lines} lines with nothing saying what it does or what to pass it. \
+                         Every caller has to read the body to find out.{}",
+                        ""
                     ))
                     .remedy(
                         "One line for what it does, and one line per parameter saying what a \
@@ -224,10 +223,8 @@ impl Rule for LowCommentRatio {
                     ))
                     .labelled(program.path.to_string())
                     .detail(format!(
-                        "{:.0}% of the lines are comments. Length on its own is fine and \
-                         comments on their own prove nothing, but a long file that never says \
-                         why it does what it does is the kind that gets rewritten from scratch \
-                         rather than changed.",
+                        "{:.0}% of the lines are comments. A long file that never says why it \
+                         does what it does gets rewritten rather than changed.",
                         metrics.comment_ratio * 100.0,
                     ))
                     .remedy(

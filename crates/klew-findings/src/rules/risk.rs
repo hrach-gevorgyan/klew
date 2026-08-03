@@ -65,15 +65,13 @@ impl Rule for SinglePointOfFailure {
                         fan_in, entity.name
                     ))
                     .detail(format!(
-                        "{} is used in {fan_in} places across this study. That is not wrong — \
-                         it is what shared code is for — but it does mean a mistake in it \
-                         produces wrong numbers in {fan_in} places at once, and nothing in the \
-                         output would obviously point back here.",
-                        entity.name
+                        "Used in {fan_in} places. That is what shared code is for, but a \
+                         mistake in it produces wrong numbers in {fan_in} places at once, and \
+                         nothing in the output points back here."
                     ))
                     .remedy(format!(
-                        "Make sure {} is the best-tested thing in the study. If it has no \
-                         test program of its own, it is carrying more weight than it can hold.",
+                        "Make {} the best-tested thing in the study. With no test program of \
+                         its own it carries more weight than it can hold.",
                         entity.name
                     ))
                     // Severity scales: twice the threshold is a different
@@ -141,11 +139,9 @@ impl Rule for ComplexityHotspot {
                         program.path
                     ))
                     .detail(format!(
-                        "This program has {} decision points — %if, if/then, where, by-group \
-                         handling — and only {:.0}% of its lines are comments. Either on its \
-                         own would be fine. Together they mean the next person to open it has \
-                         to reconstruct the logic from the code, which is where errors get \
-                         introduced during a rush.",
+                        "{} decision points and only {:.0}% comment lines. Either alone is \
+                         fine; together they mean the next reader has to reconstruct the logic \
+                         from the code.",
                         metrics.cyclomatic_complexity,
                         metrics.comment_ratio * 100.0,
                     ))
@@ -189,7 +185,7 @@ impl Rule for CircularDependency {
             .cycles()
             .into_iter()
             .filter_map(|cycle| {
-                let names: Vec<String> = cycle.iter().map(|id| context.entity_name(*id)).collect();
+                let names: Vec<String> = cycle.iter().map(|id| context.display_name(*id)).collect();
                 let span = cycle.iter().find_map(|id| {
                     context
                         .graph
@@ -233,12 +229,8 @@ impl Rule for CircularDependency {
                         }
                     ))
                     .detail(format!(
-                        "{loop_text}. Because the loop closes, there is no order in which all \
-                         of these are fully set up before the others use them — whichever runs \
-                         first sees the other half-finished. In practice it works today only \
-                         because of the order things happen to be called in, and changing any \
-                         one of them can break the others in ways the log will not obviously \
-                         blame on this."
+                        "{loop_text}. Whichever runs first sees the other half-defined, so \
+                         this works today only by accident of call order."
                     ))
                     .remedy(
                         "Find the one link that closes the loop and break it. Usually that \
@@ -317,11 +309,8 @@ impl Rule for StaleComplexProgram {
                         (days / 30.44) as u32
                     ))
                     .detail(format!(
-                        "{} decision points, {:.0}% comments, untouched for {} months. The \
-                         combination matters more than any one part: this is a program nobody \
-                         currently holds in their head, and the code does not explain itself. \
-                         If a query lands on it during a submission, whoever picks it up starts \
-                         from nothing.",
+                        "{} decision points, {:.0}% comments, untouched for {} months. Nobody \
+                         currently holds it in mind and the code does not explain itself.",
                         metrics.cyclomatic_complexity,
                         metrics.comment_ratio * 100.0,
                         (days / 30.44) as u32
@@ -392,17 +381,16 @@ impl Rule for UnparseableProgram {
                             first_message: first.message.clone(),
                         },
                     )
-                    .title(format!("Klew could not finish reading {}", program.path))
+                    .title(format!("{} could not be read to the end", program.path))
                     .detail(format!(
-                        "Klew stopped understanding this file part way through: {}. Anything \
-                         below that point was not analysed, so this program may have problems \
-                         that are simply not in this report, and its lineage is incomplete.",
+                        "Reading stopped part way through: {}. Anything below that point was \
+                         not analysed, so problems there are absent from this report.",
                         first.message
                     ))
                     .remedy(
-                        "If SAS runs this file without complaint, then Klew has the bug and \
-                         this is worth reporting. If SAS also complains, the file has an \
-                         unclosed quote or comment that is worth fixing regardless.",
+                        "If SAS runs this file without complaint, this is a Klew bug worth \
+                         reporting. If SAS also complains, the file has an unclosed quote or \
+                         comment worth fixing regardless.",
                     )
                     .about(program.entity)
                     .build(),

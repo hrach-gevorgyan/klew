@@ -16,6 +16,12 @@ words a clinical programmer would use. A rule whose author cannot say what to
 do about it has not yet established that it is worth reporting — that is the
 test to apply before adding one, not a field to fill in afterwards.
 
+**How a finding is written** (D026). Three lines: the title says what, `detail`
+says what and why in under forty words, `remedy` says what to do. No first
+person — the finding is about the code, not about the tool. Paths and macro
+names are shown as written; dataset names stay normalised, because `ADAM.ADSL`
+is how a dataset appears in a spec. Explain a concept once, not on every card.
+
 **Findings aggregate into cards** (D022). Each rule declares an `Aggregation`:
 `PerFile` for findings inside a file, `PerRule` for findings about whole files,
 `None` where every occurrence is its own decision. The registry does the

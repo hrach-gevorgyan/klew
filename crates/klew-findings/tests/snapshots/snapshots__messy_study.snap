@@ -4,28 +4,28 @@ expression: "render(\"messy_study\")"
 ---
 24 findings
 
-[Problem/High] RISK003 MACROS/MSTD_SETUP.SAS and MACROS/MSTD_UTIL.SAS depend on each other in a loop @ 9:1
-  MACROS/MSTD_SETUP.SAS needs MACROS/MSTD_UTIL.SAS needs MACROS/MSTD_SETUP.SAS. Because the loop closes, there is no order in which all of these are fully set up before the others use them — whichever runs first sees the other half-finished. In practice it works today only because of the order things happen to be called in, and changing any one of them can break the others in ways the log will not obviously blame on this.
+[Problem/High] RISK003 macros/mstd_setup.sas and macros/mstd_util.sas depend on each other in a loop @ 9:1
+  macros/mstd_setup.sas needs macros/mstd_util.sas needs macros/mstd_setup.sas. Whichever runs first sees the other half-defined, so this works today only by accident of call order.
   do: Find the one link that closes the loop and break it. Usually that means moving the shared thing — the %let block, the format, the lookup dataset — into its own file that both sides include, so neither has to reach into the other.
 
 [Problem/Medium] DUP001 The same ~23 lines of code appear in 2 places @ 15:36
-  Copies at programs/06_adam_adae.sas:15, programs/07_adam_advs.sas:16. When a spec changes, all 2 have to be edited, and the one that gets missed is the one that produces a table nobody reconciles until late. This is the most common source of two outputs that disagree.
+  When a spec changes, all 2 copies have to be edited. The one that gets missed is the most common source of two outputs that disagree.
   do: Pull the block into one macro and call it from each place. If the copies already differ slightly, the differences are the parameters.
 
 [Problem/Medium] HARD001 5 hardcoded paths in macros/mstd_setup.sas @ 14:17
-  On anyone else's machine, on the validation server, or after a folder is reorganised, these fail — or worse, silently point at the wrong data. The single most common reason a study will not run for the person who inherits it.
+  On another machine, on the validation server, or after a folder move, these fail — or worse, silently point at the wrong data.
   do: Set the root once in a %let at the top of the study (or in the autoexec) and build this path from it, so moving the study means changing one line.
 
 [Problem/Medium] HARD001 This path only exists on one machine: …\studies\abc001\output\l_ae_listing.rtf @ 17:14
-  On anyone else's machine, on the validation server, or after a folder is reorganised, these fail — or worse, silently point at the wrong data. The single most common reason a study will not run for the person who inherits it.
+  On another machine, on the validation server, or after a folder move, these fail — or worse, silently point at the wrong data.
   do: Set the root once in a %let at the top of the study (or in the autoexec) and build this path from it, so moving the study means changing one line.
 
 [Problem/Medium] HARD001 This path only exists on one machine: …erver\global\macros\archive_outputs.sas @ 25:10
-  On anyone else's machine, on the validation server, or after a folder is reorganised, these fail — or worse, silently point at the wrong data. The single most common reason a study will not run for the person who inherits it.
+  On another machine, on the validation server, or after a folder move, these fail — or worse, silently point at the wrong data.
   do: Set the root once in a %let at the top of the study (or in the autoexec) and build this path from it, so moving the study means changing one line.
 
 [Problem/Medium] HARD001 3 hardcoded paths in programs/18_import_external.sas @ 7:17
-  On anyone else's machine, on the validation server, or after a folder is reorganised, these fail — or worse, silently point at the wrong data. The single most common reason a study will not run for the person who inherits it.
+  On another machine, on the validation server, or after a folder move, these fail — or worse, silently point at the wrong data.
   do: Set the root once in a %let at the top of the study (or in the autoexec) and build this path from it, so moving the study means changing one line.
 
 [Problem/Medium] TRACE002 This study runs code from outside it: "\\fileserver\global\macros\archive_outputs.sas" @ 25:1
@@ -33,15 +33,15 @@ expression: "render(\"messy_study\")"
   do: Either copy the file into the study and include it from there, or record which version it was in the program header. If it is a shared standard macro library, that is normal — say so in the header so the next reader does not have to work it out.
 
 [Problem/Low] DEAD001 Nothing here calls %LEGACY_FLAGS @ 10:1
-  Defined here, and no program in this folder calls it. Either left over from a previous version of the study, or called from somewhere Klew cannot see — a job outside this folder, or through a macro variable like %&name.
+  Defined here and called by no program in this folder. Either left over, or called from outside it — a job elsewhere, or indirectly through %&name.
   do: Search the wider study area for each name before deleting it. If nothing turns up, delete it — an unused macro that still compiles is one more thing a reviewer has to read and rule out.
 
 [Problem/Low] DEAD001 Nothing here calls %DTC2NUM @ 19:1
-  Defined here, and no program in this folder calls it. Either left over from a previous version of the study, or called from somewhere Klew cannot see — a job outside this folder, or through a macro variable like %&name.
+  Defined here and called by no program in this folder. Either left over, or called from outside it — a job elsewhere, or indirectly through %&name.
   do: Search the wider study area for each name before deleting it. If nothing turns up, delete it — an unused macro that still compiles is one more thing a reviewer has to read and rule out.
 
 [Problem/Low] DEAD004 4 programs nothing runs @ 1:1
-  macros/m_unused_legacy.sas is not reached from PROGRAMS/15_RUN_ALL.SAS, directly or through anything it includes. So it is not part of the run this study performs. That is fine for a one-off or a program someone runs by hand — and not fine if it was meant to be in the production run, because then a deliverable is quietly missing.
+  Not reached from programs/15_run_all.sas, directly or through anything it includes. Fine for a one-off; not fine if it was meant to be in the production run, because then a deliverable is quietly missing.
   do: Decide which it is. If it belongs in the run, add it to the driver in the right place. If it does not, move it out of the programs folder so the next person does not have to work this out again.
 
 [Problem/Low] DOC001 9 programs with no header comment @ 1:1
@@ -49,7 +49,7 @@ expression: "render(\"messy_study\")"
   do: Four lines at the top is enough: what it produces, what it reads, which spec or SAP section it implements, and anything surprising about how it does it.
 
 [Problem/Low] DOC002 %CHECK_DUP has no comment explaining it @ 1:1
-  Defined at line 1 of macros/m_check_dup.sas and 15 lines long, with nothing saying what it does or what to pass it. Every caller has to read the body to find out, and read it again next time.
+  15 lines with nothing saying what it does or what to pass it. Every caller has to read the body to find out.
   do: One line for what it does, and one line per parameter saying what a valid value looks like.
 
 [Problem/Low] EFF001 SDTM.AE is sorted twice by the same variables @ 33:1
@@ -69,7 +69,7 @@ expression: "render(\"messy_study\")"
   do: Only worth changing if this dataset is large. If it is, see whether a single pass with by-group processing, or one summary step feeding the rest, would replace the repeats. Clear code beats a marginal saving.
 
 [Problem/Info] DEAD002 4 datasets created but nothing uses @ 7:9
-  WORK.DUPCHECK is written at line 7 of macros/m_check_dup.sas and no other program in this folder reads it. Normally that means it is a final deliverable, a QC or debug dataset, or something the next study area picks up — all fine.
+  Created here and read by nothing else. Normally a final deliverable, a QC or debug dataset, or something the next study area picks up — all fine.
   do: Only worth acting on if it is none of those. A leftover work dataset from an earlier version costs run time and invites someone to read it by mistake.
 
 [Problem/Info] EFF003 ADAM.ADAE is read in full, then thrown away @ 12:4
@@ -84,16 +84,16 @@ expression: "render(\"messy_study\")"
   Line 1 reads every row of ADAM.ADSL and the next line drops most of them with a subsetting if. SAS still had to read them all first.
   do: Move the condition onto the set statement as `where=(...)` so the rows never get read. Only worth it on a large dataset — and note that where and a subsetting if are not always interchangeable if the condition uses a variable created in the step.
 
-[Limitation/Info] TRACE001 2 dataset names Klew could not follow in macros/m_unused_legacy.sas @ 12:9
-  Line 12 of macros/m_unused_legacy.sas writes `&outds`. It needs macro resolution Klew deliberately does not do, such as && or a %do loop index. That is normal SAS and almost certainly fine — it just means the diagram cannot show what this connects to, so treat any lineage running through this line as unproven rather than absent.
+[Limitation/Info] TRACE001 2 dataset names that could not be followed in macros/m_unused_legacy.sas @ 12:9
+  It needs macro resolution that is deliberately out of scope, such as && or a %do loop index. Lineage stops here: the flow is real, it just cannot be traced from the source.
   do: Nothing to fix. If someone needs the lineage here proven, the answer is a log from a real run — static analysis cannot supply it.
 
-[Limitation/Info] TRACE001 2 dataset names Klew could not follow in programs/09_adam_adtte.sas @ 15:8
-  Line 15 of programs/09_adam_adtte.sas reads `&evtsrc`. The name comes from a `call symput`, so its value is in the data, not in the code. That is normal SAS and almost certainly fine — it just means the diagram cannot show what this connects to, so treat any lineage running through this line as unproven rather than absent.
+[Limitation/Info] TRACE001 2 dataset names that could not be followed in programs/09_adam_adtte.sas @ 15:8
+  The name comes from a `call symput`, so its value is in the data, not in the code. Lineage stops here: the flow is real, it just cannot be traced from the source.
   do: Nothing to fix. If someone needs the lineage here proven, the answer is a log from a real run — static analysis cannot supply it.
 
-[Limitation/Info] TRACE001 2 dataset names Klew could not follow in programs/17_driver_call_execute.sas @ 20:9
-  Line 20 of programs/17_driver_call_execute.sas writes `&tgt`. It needs macro resolution Klew deliberately does not do, such as && or a %do loop index. That is normal SAS and almost certainly fine — it just means the diagram cannot show what this connects to, so treat any lineage running through this line as unproven rather than absent.
+[Limitation/Info] TRACE001 2 dataset names that could not be followed in programs/17_driver_call_execute.sas @ 20:9
+  It needs macro resolution that is deliberately out of scope, such as && or a %do loop index. Lineage stops here: the flow is real, it just cannot be traced from the source.
   do: Nothing to fix. If someone needs the lineage here proven, the answer is a log from a real run — static analysis cannot supply it.
 
 [Limitation/Info] TRACE004 12 starting inputs to this study @ 11:16

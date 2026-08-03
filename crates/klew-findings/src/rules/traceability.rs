@@ -29,7 +29,7 @@ impl Rule for UnresolvableReference {
         crate::rule::Aggregation::PerFile
     }
     fn thing(&self) -> &'static str {
-        "dataset names Klew could not follow"
+        "dataset names that could not be followed"
     }
     fn category(&self) -> FindingCategory {
         FindingCategory::Traceability
@@ -52,13 +52,6 @@ impl Rule for UnresolvableReference {
                 continue;
             };
 
-            let direction = if edge.kind == EdgeKind::Reads {
-                "reads"
-            } else {
-                "writes"
-            };
-            let file = context.file_path(edge.at.file);
-
             drafts.push(
                 DraftBuilder::at(
                     edge.at,
@@ -68,15 +61,14 @@ impl Rule for UnresolvableReference {
                     },
                 )
                 .title(format!(
-                    "Klew could not work out the dataset name `{raw_text}`"
+                    "The dataset name `{raw_text}` is built while the job runs"
                 ))
                 .labelled(raw_text.clone())
+                // No line number: the card shows the locations, and this text
+                // heads a card that may stand for one reference or nine.
                 .detail(format!(
-                    "Line {} of {file} {direction} `{raw_text}`. {} That is normal SAS and \
-                     almost certainly fine — it just means the diagram cannot show what this \
-                     connects to, so treat any lineage running through this line as unproven \
-                     rather than absent.",
-                    edge.at.line_start,
+                    "{} Lineage stops here: the flow is real, it just cannot be traced from \
+                     the source.",
                     explain(*reason),
                 ))
                 .remedy(remedy_for(*reason))
@@ -101,13 +93,13 @@ fn explain(reason: UnresolvableReason) -> &'static str {
             "The name is set inside a %if, so which value applies depends on how the job is run."
         }
         UnresolvableReason::UnknownMacroVariable => {
-            "It uses a macro variable that is never given a value anywhere Klew was pointed at."
+            "It uses a macro variable that is never given a value anywhere in the scanned code."
         }
         UnresolvableReason::RuntimeMacroVariable => {
-            "It needs macro resolution Klew deliberately does not do, such as && or a %do loop \
-             index."
+            "It needs macro resolution that is deliberately out of scope, such as && or a \
+             %do loop index."
         }
-        _ => "Klew could not resolve the name from the source alone.",
+        _ => "The name cannot be resolved from the source alone.",
     }
 }
 
@@ -118,7 +110,7 @@ fn remedy_for(reason: UnresolvableReason) -> &'static str {
     match reason {
         UnresolvableReason::UnknownMacroVariable => {
             "Worth a look: this macro variable is never assigned in the scanned code. Either it \
-             comes from an autoexec or a calling job Klew has not seen, or the name is a typo \
+             comes from an autoexec or a calling job outside this folder, or the name is a typo \
              and the step is reading an empty dataset."
         }
         UnresolvableReason::ConditionalAssignment => {
@@ -229,16 +221,14 @@ impl Rule for UndefinedMacro {
                 )
                 .title(format!("%{} is called but never defined here", target.name))
                 .detail(format!(
-                    "Line {} of {caller} calls %{}, and Klew found no %macro of that name in \
-                     the scanned folder. Usually that means an autocall library or a compiled \
-                     catalog it was not pointed at. Occasionally it means a typo, and SAS will \
-                     happily run past a misspelled macro call leaving the work half done.",
+                    "Line {} of {caller} calls %{}, and no %macro of that name is defined in \
+                     this folder. Usually an autocall library or a compiled catalog; \
+                     occasionally a typo, which SAS runs past leaving the work half done.",
                     edge.at.line_start, target.name
                 ))
                 .remedy(format!(
-                    "Check whether %{} is one of your standard macros. If it is, point Klew at \
-                     that folder too so the rest of the analysis can see through it. If it is \
-                     not, this is a typo worth fixing.",
+                    "Check whether %{} is one of your standard macros. If so, scan that folder \
+                     too. If not, this is a typo worth fixing.",
                     target.name
                 ))
                 .about(edge.to)
