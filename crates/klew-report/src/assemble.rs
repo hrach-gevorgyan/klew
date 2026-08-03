@@ -123,6 +123,9 @@ pub fn build(input: ReportInput) -> AuditResult {
                 undetermined: order.undetermined,
             }
         },
+        deliverables: klew_graph::deliverables(input.graph, &input.roles),
+        qc_coverage: klew_graph::qc_coverage(input.graph, &input.roles),
+        impact: klew_graph::impact(input.graph),
         comparison: input.comparison,
         diagnostics: input
             .graph

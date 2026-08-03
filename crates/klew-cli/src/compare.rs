@@ -213,6 +213,9 @@ mod tests {
             },
             run_order: Default::default(),
             comparison: None,
+            deliverables: Vec::new(),
+            qc_coverage: Vec::new(),
+            impact: Vec::new(),
             diagnostics: Vec::new(),
             config: ConfigSnapshot {
                 risk_weights: Default::default(),

@@ -429,6 +429,26 @@ fn audit_result() -> AuditResult {
             code_identity: "3f2a9c1d5e7b0846".to_string(),
             hash_algorithm: "fnv1a-64".to_string(),
         },
+        deliverables: vec![klew_model::Deliverable {
+            entity: EntityId(2),
+            programs: vec![EntityId(1)],
+            chain: vec![EntityId(3), EntityId(4)],
+            worst_resolution: Resolution::Unresolvable {
+                raw_text: "&evtsrc".to_string(),
+                reason: UnresolvableReason::CallSymput,
+            },
+            traceable: false,
+        }],
+        qc_coverage: vec![klew_model::QcCoverage {
+            dataset: EntityId(2),
+            qc_programs: vec![EntityId(5)],
+        }],
+        impact: vec![klew_model::Impact {
+            entity: EntityId(2),
+            downstream_programs: vec![EntityId(1)],
+            downstream_outputs: vec![EntityId(6)],
+            downstream_datasets: vec![EntityId(7)],
+        }],
         comparison: Some(klew_model::Comparison {
             previous_generated_at: 1_699_000_000,
             previous_code_identity: "0011223344556677".to_string(),

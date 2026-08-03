@@ -11,9 +11,11 @@
 
 mod build;
 mod entities;
+mod product;
 mod roles;
 
 pub use build::{build, describe_context, ProgramInput};
+pub use product::{deliverables, impact, qc_coverage};
 pub use roles::{classify, is_driver, ProgramFacts, RoleConfig, MIN_INCLUDES_FOR_DRIVER};
 // Include resolution is SAS semantics, so it lives in klew-sas and is
 // re-exported here for callers that only depend on the graph.

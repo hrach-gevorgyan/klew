@@ -193,3 +193,29 @@ Fixtures are committed to a public repository. Before anything goes in:
 - Rewrite, don't just find-and-replace — structure alone can identify a study
 
 When in doubt, write the fixture from scratch rather than sanitizing a real one. It is slower and it is the only fully safe option.
+
+## The viewer
+
+`viewer/app.js` is half the product and, until D024, had no execution coverage
+at all. A `ReferenceError` in one renderer shipped a report with a single tab
+while every Rust test passed, because nothing in the suite runs JavaScript.
+
+```bash
+klew audit fixtures/projects/abc001_study --output-dir report/abc001
+node viewer/smoke.mjs report/abc001/audit.json
+```
+
+It renders every tab against a real `audit.json` under a stub DOM and fails on
+any throw. Run it after touching `viewer/app.js`, and against more than one
+fixture — `clean_study` and `broken_study` exercise the empty and degraded
+paths that the realistic fixture does not.
+
+Two things it taught, both worth keeping in mind when extending it:
+
+- **Only the first tab renders on load.** The rest render on click, so the
+  stub has to fire the handlers. The first version did not, reported `ok`
+  against a deliberately broken renderer, and proved nothing about eight of
+  the nine views.
+- **The stub has to be faithful.** Missing `value` on an input made two
+  healthy views look broken. A false alarm costs as much trust as a missed
+  failure.

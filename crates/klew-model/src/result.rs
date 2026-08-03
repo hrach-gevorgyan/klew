@@ -36,6 +36,16 @@ pub struct AuditResult {
     /// Set when this run was given a previous report to compare against.
     #[serde(default)]
     pub comparison: Option<Comparison>,
+    /// What this study ships, and whether each traces cleanly to raw data.
+    #[serde(default)]
+    pub deliverables: Vec<crate::product::Deliverable>,
+    /// Which produced datasets have independent checking, and which do not.
+    #[serde(default)]
+    pub qc_coverage: Vec<crate::product::QcCoverage>,
+    /// Forward reachability per dataset and deliverable: what breaks if it
+    /// changes. Present so a consumer need not rebuild the graph.
+    #[serde(default)]
+    pub impact: Vec<crate::product::Impact>,
     pub diagnostics: Vec<ParseDiagnostic>,
     /// Embedded deliberately: a report must be reproducible six months later,
     /// including which weights produced its scores.

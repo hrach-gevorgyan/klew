@@ -802,6 +802,106 @@ something they had not.
 
 ---
 
+## D024 — Deliverables, QC coverage and impact are in the contract
+**Status:** accepted
+**Date:** 2026-08-03
+
+**Context:** R11–R13. Impact and provenance existed as viewer JavaScript
+(D014); QC coverage did not exist at all until roles landed (D023). None of it
+reached `audit.json`, so a validation document or the next tool along would
+have to re-implement the traversals.
+
+**Decision:** `Deliverable`, `QcCoverage` and `Impact` in `klew-model`,
+computed in `klew-graph`, carried in `AuditResult`. The viewer now reads
+`traceable` from the contract rather than working it out again — a report used
+as evidence must not be able to disagree with its own JSON.
+
+Also `klew impact <project> <name>`, printing what to re-run and which
+deliverables could move, because that answer ends up in a change-control form.
+A bare member name matches any library; two matches is an error naming both
+rather than a guess.
+
+**Judgement calls:**
+
+*A deliverable is an output file **or** a permanent dataset nothing reads.*
+The spec said "for each Output program". Restricting it to files would have
+hidden `ADAM.ADTTE` — terminal, shipped, and with `&evtsrc` in its chain, so
+the one deliverable in the fixture that is **not traceable**. Nothing
+downstream means nothing has ever forced anyone to look, which is exactly why
+it belongs in the list.
+
+*QC coverage is "a QC program wrote its own version", not "read it".* The first
+implementation used reads and marked `SDTM.DM` and `SDTM.EX` as QC'd by a
+program that had only used them as inputs to its independent rebuild. A false
+pass on the one view where a false pass is worst. Matching on member name
+across libraries — `QC.ADSL` against `ADAM.ADSL` — is what double programming
+actually produces.
+
+**Five defects the first run surfaced**, all found by looking at the output:
+
+- Ten `&OUT@MACROS/M_CORE.SAS:42`-style entities came out as deliverables:
+  `is_permanent` tested for a dot in the name, and the placeholder for an
+  unresolvable write contains one, from the `.SAS`. Resolution is now checked
+  first.
+- `QC.ADSL_COMPARE` and `ADHOC.REVIEW_SNAPSHOT` were deliverables — permanent
+  and unread, but nobody's product. Only what Production and Output programs
+  write counts.
+- `ADAM.ADTTE` was **missing**, because `%nobs(ds=adam.adtte)` reads it for a
+  log message and that made it look like an intermediate. Self-reads excluded,
+  which is the third time that distinction has mattered.
+- `LB_SHIFT_COUNTS` appeared twice, once from `PROC EXPORT` and once from the
+  same macro being configured in `klew.toml`. Configuring a wrapper whose body
+  already contains a recognised construct double-counts; the fixture's config
+  was the error and it is removed. **Not fixed in the tool** — worth knowing
+  before anyone hits it.
+- Impact was computed for every `WORK` dataset. Restricted to permanent ones:
+  182 rows to 34. I first justified this as a size fix after attributing a
+  600 KB jump to it; measuring showed impact was 10 KB and the growth was
+  simply `abc001_study` being larger than `messy_study`. The restriction still
+  stands on its own — nobody asks what depends on `WORK.AE_COUNTS` — but the
+  original reason was wrong and the comment now says so.
+
+---
+
+## D025 — The viewer had no execution coverage
+**Status:** accepted
+**Date:** 2026-08-03
+
+**Context:** While wiring D024 I left a reference to a variable I had just
+deleted. The result: `renderTabs` threw at the first tab, the loop aborted, and
+the report shipped with **one tab out of nine**. All 349 Rust tests passed.
+
+`viewer/app.js` is roughly half of what a user actually touches, and nothing in
+the suite executed a line of it. The report tests read it as a *string* — to
+check that no URL appears in it — which reads like coverage and is not.
+
+**Decision:** `viewer/smoke.mjs` renders every tab against a real `audit.json`
+under a stub DOM and fails on any throw. Run after touching the viewer, and
+across fixtures — `clean_study` and `broken_study` exercise empty and degraded
+paths the realistic one does not.
+
+`renderTabs` also wraps each render, so a failure degrades to one broken panel
+with the stack in it rather than a blank report. The report has to render from
+a `file://` path on a machine with no network and no console open; a silent
+abort there is unrecoverable for the reader.
+
+**Consequences, and two things the test taught by failing:**
+
+The first version reported `ok` against a deliberately broken renderer. Only
+the first tab renders on load — the rest render on click, and the stub's
+`addEventListener` did nothing, so it exercised one view in nine. A test that
+cannot fail is worse than none, because it is trusted.
+
+Once it fired the handlers it reported two healthy views as broken, because the
+stub had no `value` on an input. A false alarm costs as much trust as a missed
+failure, and the fix is a faithful stub, not a weaker assertion.
+
+Not a browser and not a framework, deliberately. It catches undefined
+identifiers, renamed helpers and wrong property names — the class that was
+getting through. Layout, CSS and real event behaviour still need eyes.
+
+---
+
 ## Template for new entries
 
 ```

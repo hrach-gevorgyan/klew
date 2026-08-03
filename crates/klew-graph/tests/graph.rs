@@ -742,3 +742,202 @@ fn every_program_gets_a_role() {
         );
     }
 }
+
+// --------------------------------------------- deliverables, QC and impact
+
+fn deliverable_named<'a>(
+    graph: &ProjectGraph,
+    all: &'a [klew_model::Deliverable],
+    name: &str,
+) -> &'a klew_model::Deliverable {
+    all.iter()
+        .find(|d| graph.entity(d.entity).is_some_and(|e| e.name == name))
+        .unwrap_or_else(|| panic!("no deliverable named {name}"))
+}
+
+#[test]
+fn an_output_file_is_a_deliverable_and_traces_to_raw() {
+    let graph = graph_of(&[
+        ("a.sas", "data sdtm.dm; set raw.demog; run;\n"),
+        ("b.sas", "data adam.adsl; set sdtm.dm; run;\n"),
+        (
+            "t.sas",
+            "ods rtf file=\"out/t_14_1_1.rtf\";\nproc print data=adam.adsl; run;\nods rtf close;\n",
+        ),
+    ]);
+
+    let all = klew_graph::deliverables(&graph, &Default::default());
+    let rtf = deliverable_named(&graph, &all, "T_14_1_1.RTF");
+
+    assert!(
+        rtf.traceable,
+        "every link is literal: {:?}",
+        rtf.worst_resolution
+    );
+
+    let chain: Vec<String> = rtf
+        .chain
+        .iter()
+        .filter_map(|id| graph.entity(*id))
+        .map(|e| e.name.clone())
+        .collect();
+    assert!(chain.contains(&"RAW.DEMOG".to_string()), "chain: {chain:?}");
+    assert!(chain.contains(&"ADAM.ADSL".to_string()), "chain: {chain:?}");
+}
+
+#[test]
+fn a_runtime_built_name_anywhere_in_the_chain_makes_it_untraceable() {
+    // The audit answer this exists to give. The output name and the program
+    // are both perfectly literal — the break is one step up, and a check that
+    // only looked at the deliverable itself would call this traced.
+    let graph = graph_of(&[
+        ("a.sas", "data adam.adtte; set &evtsrc; run;\n"),
+        (
+            "t.sas",
+            "ods rtf file=\"out/t_km.rtf\";\nproc print data=adam.adtte; run;\nods rtf close;\n",
+        ),
+    ]);
+
+    let all = klew_graph::deliverables(&graph, &Default::default());
+    let rtf = deliverable_named(&graph, &all, "T_KM.RTF");
+
+    assert!(
+        !rtf.traceable,
+        "the chain runs through a name built at run time"
+    );
+}
+
+#[test]
+fn a_terminal_permanent_dataset_is_a_deliverable() {
+    // ADTTE with no table built on it is still shipped. Leaving it out would
+    // hide exactly the chains nothing downstream has ever forced anyone to
+    // look at.
+    let graph = graph_of(&[
+        ("a.sas", "data adam.adsl; set sdtm.dm; run;\n"),
+        ("b.sas", "data adam.adtte; set adam.adsl; run;\n"),
+    ]);
+
+    let all = klew_graph::deliverables(&graph, &Default::default());
+    assert!(
+        all.iter().any(|d| graph
+            .entity(d.entity)
+            .is_some_and(|e| e.name == "ADAM.ADTTE")),
+        "ADAM.ADTTE is terminal and permanent"
+    );
+}
+
+#[test]
+fn a_work_dataset_nothing_reads_is_not_a_deliverable() {
+    // The near-miss. Scratch disappears at the end of the session and is
+    // nobody's product; counting it would bury the real deliverables.
+    let graph = graph_of(&[("a.sas", "data work.scratch; set raw.demog; run;\n")]);
+
+    let all = klew_graph::deliverables(&graph, &Default::default());
+    assert!(
+        !all.iter().any(|d| graph
+            .entity(d.entity)
+            .is_some_and(|e| e.name == "WORK.SCRATCH")),
+        "WORK datasets are not deliverables"
+    );
+}
+
+#[test]
+fn a_dataset_with_an_independent_rebuild_is_covered_and_others_are_not() {
+    // Coverage is "a QC program wrote its own version", not "a QC program read
+    // it". Reading is what the QC program does with the SDTM domains it
+    // re-derives from, and counting that marked SDTM.DM and SDTM.EX as checked
+    // by a program that had only used them as inputs — a false pass on the one
+    // view where a false pass is worst.
+    let graph = graph_of(&[
+        ("a.sas", "data adam.adsl; set sdtm.dm; run;\n"),
+        ("b.sas", "data adam.advs; set sdtm.vs; run;\n"),
+        (
+            "qc_a.sas",
+            "data qc.adsl;\n   set sdtm.dm;\nrun;\nproc compare base=adam.adsl compare=qc.adsl;\nrun;\n",
+        ),
+    ]);
+
+    let roles = klew_graph::classify(
+        &graph,
+        &klew_graph::RoleConfig {
+            qc_patterns: vec!["QC_".to_string()],
+            ..Default::default()
+        },
+        &Default::default(),
+    );
+    let coverage = klew_graph::qc_coverage(&graph, &roles);
+
+    let named = |n: &str| {
+        coverage
+            .iter()
+            .find(|c| graph.entity(c.dataset).is_some_and(|e| e.name == n))
+            .unwrap_or_else(|| panic!("no coverage row for {n}"))
+    };
+
+    assert!(
+        !named("ADAM.ADSL").qc_programs.is_empty(),
+        "qc_a.sas builds its own ADSL and compares"
+    );
+    assert!(
+        !coverage.iter().any(
+            |c| graph.entity(c.dataset).is_some_and(|e| e.name == "SDTM.DM")
+                && !c.qc_programs.is_empty()
+        ),
+        "SDTM.DM was only an input to the QC rebuild, not the thing checked"
+    );
+    assert!(
+        named("ADAM.ADVS").qc_programs.is_empty(),
+        "nothing checks ADVS — this is the finding"
+    );
+}
+
+#[test]
+fn impact_names_the_programs_and_outputs_downstream() {
+    let graph = graph_of(&[
+        ("a.sas", "data adam.adsl; set sdtm.dm; run;\n"),
+        ("b.sas", "data adam.adae; set adam.adsl; run;\n"),
+        (
+            "t.sas",
+            "ods rtf file=\"out/t1.rtf\";\nproc print data=adam.adae; run;\nods rtf close;\n",
+        ),
+    ]);
+
+    let adsl = graph
+        .find(EntityKind::Dataset, "ADAM.ADSL")
+        .expect("ADAM.ADSL");
+    let all = klew_graph::impact(&graph);
+    let row = all
+        .iter()
+        .find(|i| i.entity == adsl.id)
+        .expect("impact for ADSL");
+
+    let names = |ids: &[klew_model::EntityId]| -> Vec<String> {
+        ids.iter()
+            .filter_map(|id| graph.entity(*id))
+            .map(|e| e.name.clone())
+            .collect()
+    };
+
+    assert!(names(&row.downstream_programs).contains(&"B.SAS".to_string()));
+    assert!(names(&row.downstream_programs).contains(&"T.SAS".to_string()));
+    assert!(
+        names(&row.downstream_outputs).contains(&"T1.RTF".to_string()),
+        "the table whose numbers would move: {:?}",
+        names(&row.downstream_outputs)
+    );
+}
+
+#[test]
+fn a_raw_input_has_no_impact_row_pointing_at_itself() {
+    // Reachability must not include the starting entity, or every count is
+    // one too high and "10 programs depend on this" is wrong.
+    let graph = graph_of(&[("a.sas", "data sdtm.dm; set raw.demog; run;\n")]);
+
+    let raw = graph
+        .find(EntityKind::Dataset, "RAW.DEMOG")
+        .expect("RAW.DEMOG");
+    let all = klew_graph::impact(&graph);
+    let row = all.iter().find(|i| i.entity == raw.id).expect("impact row");
+
+    assert!(!row.downstream_datasets.contains(&raw.id));
+}

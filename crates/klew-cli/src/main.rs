@@ -23,8 +23,13 @@ const USAGE: &str = "\
 klew — local-first static analysis for clinical programming codebases
 
 USAGE:
-    klew audit <project-directory> [OPTIONS]
-    klew graph <project-directory> [OPTIONS]
+    klew audit  <project-directory> [OPTIONS]
+    klew impact <project-directory> <dataset-or-output>
+    klew graph  <project-directory> [OPTIONS]
+
+`klew impact ADAM.ADSL` answers the question a spec change raises: what has
+to be re-run, and which deliverables could move. Names are matched without
+regard to case, and a bare member name matches any library.
 
 AUDIT OPTIONS:
     --output-dir <dir>  where to write audit.json and audit.html (default: .)
@@ -73,6 +78,13 @@ fn main() -> ExitCode {
                 ExitCode::FAILURE
             }
         },
+        "impact" => match impact_command(&args[1..]) {
+            Ok(()) => ExitCode::SUCCESS,
+            Err(message) => {
+                eprintln!("error: {message}");
+                ExitCode::FAILURE
+            }
+        },
         "graph" => match graph_command(&args[1..]) {
             Ok(()) => ExitCode::SUCCESS,
             Err(message) => {
@@ -85,6 +97,154 @@ fn main() -> ExitCode {
             ExitCode::FAILURE
         }
     }
+}
+
+/// `klew impact <project> <name>` — what breaks if this changes.
+///
+/// Prints to stdout in the shape a change-control form wants, because that is
+/// where the answer ends up.
+fn impact_command(args: &[String]) -> Result<(), String> {
+    let root = PathBuf::from(args.first().ok_or("no project directory given")?);
+    let wanted = args
+        .get(1)
+        .ok_or("no dataset or output named; try `klew impact <project> ADAM.ADSL`")?
+        .to_ascii_uppercase();
+
+    if !root.is_dir() {
+        return Err(format!("{} is not a directory", root.display()));
+    }
+
+    let (files, _) = discover(&root);
+    if files.is_empty() {
+        return Err(format!("no .sas files under {}", root.display()));
+    }
+
+    let lexed: Vec<_> = files
+        .iter()
+        .enumerate()
+        .map(|(i, file)| lex(FileId(i as u32), &file.bytes))
+        .collect();
+    let sources: Vec<SourceFile> = files
+        .iter()
+        .zip(&lexed)
+        .enumerate()
+        .map(|(i, (file, lexed))| SourceFile {
+            file: FileId(i as u32),
+            path: &file.path,
+            lexed,
+        })
+        .collect();
+
+    let config = klew_cli::config::Config::load_from_project(&root).map_err(|e| e.to_string())?;
+    let parsed: Vec<ParsedFile> = klew_sas::parse_project_with(
+        &sources,
+        &klew_sas::ExtractConfig {
+            output_macros: config.output_macros.clone(),
+        },
+    );
+    let inputs: Vec<ProgramInput> = sources
+        .iter()
+        .zip(&parsed)
+        .map(|(source, parsed)| ProgramInput {
+            file: source.file,
+            path: source.path,
+            parsed,
+        })
+        .collect();
+    let graph = build(&inputs);
+
+    // A bare member name matches any library, because nobody says
+    // "ADAM.ADSL" out loud when they mean ADSL.
+    let matches: Vec<&klew_model::Entity> = graph
+        .entities()
+        .iter()
+        .filter(|e| {
+            matches!(
+                e.kind,
+                klew_model::EntityKind::Dataset | klew_model::EntityKind::Output
+            )
+        })
+        .filter(|e| {
+            e.name == wanted
+                || e.name
+                    .split_once('.')
+                    .is_some_and(|(_, member)| member == wanted)
+        })
+        .collect();
+
+    let entity = match matches.len() {
+        0 => {
+            return Err(format!(
+                "no dataset or output called `{wanted}` in {}",
+                root.display()
+            ))
+        }
+        1 => matches[0],
+        _ => {
+            let names: Vec<&str> = matches.iter().map(|e| e.name.as_str()).collect();
+            return Err(format!(
+                "`{wanted}` is ambiguous — did you mean {}?",
+                names.join(", ")
+            ));
+        }
+    };
+
+    let downstream = graph.lineage_forward(entity.id);
+    let named = |kind: klew_model::EntityKind| -> Vec<String> {
+        let mut out: Vec<String> = downstream
+            .iter()
+            .filter_map(|id| graph.entity(*id))
+            .filter(|e| e.kind == kind)
+            .map(|e| e.name.clone())
+            .collect();
+        out.sort();
+        out
+    };
+
+    let programs = named(klew_model::EntityKind::Program);
+    let outputs = named(klew_model::EntityKind::Output);
+    let datasets = named(klew_model::EntityKind::Dataset);
+
+    println!("Impact of a change to {}", entity.name);
+    println!("Project: {}", root.display());
+    println!();
+
+    if programs.is_empty() && outputs.is_empty() {
+        println!("Nothing downstream. Either this is a final deliverable, or");
+        println!("nothing in the scanned code reads it.");
+        return Ok(());
+    }
+
+    println!(
+        "{} program(s) to re-run, {} dataset(s) rebuilt, {} deliverable(s) affected:",
+        programs.len(),
+        datasets.len(),
+        outputs.len()
+    );
+    println!();
+
+    println!("Programs to re-run:");
+    for name in &programs {
+        println!("    {name}");
+    }
+
+    if !outputs.is_empty() {
+        println!();
+        println!("Deliverables whose numbers could move:");
+        for name in &outputs {
+            println!("    {name}");
+        }
+    }
+
+    if !datasets.is_empty() {
+        println!();
+        println!("Datasets rebuilt:");
+        for name in &datasets {
+            println!("    {name}");
+        }
+    }
+
+    Ok(())
 }
 
 fn graph_command(args: &[String]) -> Result<(), String> {

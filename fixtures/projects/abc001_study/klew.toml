@@ -14,11 +14,6 @@ name       = "export_listing"
 file_param = "file"
 kind       = "rtf"
 
-[[outputs.macros]]
-name       = "export_transfer"
-file_param = "file"
-kind       = "csv"
-
 # How this study marks QC.
 #
 # PROC COMPARE needs no configuration — it means the same thing everywhere and

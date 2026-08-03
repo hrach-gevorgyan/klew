@@ -7,6 +7,7 @@ mod entity;
 mod finding;
 mod ids;
 mod metrics;
+mod product;
 mod resolution;
 mod result;
 mod span;
@@ -20,6 +21,7 @@ pub use finding::{
 };
 pub use ids::{EntityId, FileId, FindingId, RuleId};
 pub use metrics::{EntityMetrics, ProjectMetrics, RiskComponent, RiskScore};
+pub use product::{Deliverable, Impact, QcCoverage};
 pub use resolution::{Resolution, UnresolvableReason};
 pub use result::{
     AuditResult, Comparison, ConfigSnapshot, FileEntry, FixedFinding, ProjectMeta, RunOrder,

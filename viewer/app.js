@@ -614,9 +614,17 @@
   /* What the study is actually for. Everything else in this report is about
    * the machinery; this is the product. */
   function renderDeliverables(root) {
-    var outputs = (DATA.entities || []).filter(function (e) {
-      return e.kind === "Output";
-    });
+    /* Read from the contract rather than recomputed here. `traceable` and
+     * `worst_resolution` are the audit answer, and a viewer that worked them
+     * out separately could disagree with audit.json — which is the one thing
+     * a report used as evidence must never do. */
+    var deliverables = DATA.deliverables || [];
+    var outputs = deliverables
+      .map(function (d) {
+        var e = entityById[d.entity];
+        return e ? Object.assign({}, e, { _d: d }) : null;
+      })
+      .filter(Boolean);
 
     root.appendChild(
       el("p", {
@@ -657,30 +665,41 @@
     root.appendChild(host);
 
     outputs.forEach(function (out) {
-      var upstream = walkLineage(out.id, false);
+      var upstream = out._d.chain || [];
       var programs = entitiesOfKind(upstream, "Program");
       var datasets = entitiesOfKind(upstream, "Dataset");
-
-      var unverified = datasets.filter(function (d) {
-        return !isVerified(d.resolution);
-      }).length;
+      var traceable = out._d.traceable;
 
       var row = el("div", { class: "prog-row" }, [
         el("span", {
-          class: "verdict v-ok",
-          text: kindLabel(out),
+          class: "verdict " + (traceable ? "v-ok" : "v-bad"),
+          text: traceable ? "Traced to source" : "Not traceable",
         }),
         el("span", { class: "prog-name", text: out.name }),
         el("span", {
           class: "prog-sum",
           text:
-            "built by " + plural(programs.length, "program") +
-            " from " + plural(datasets.length, "dataset") +
-            (unverified ? "  ·  " + unverified + " not verifiable" : ""),
+            kindLabel(out) + "  ·  built by " + plural(programs.length, "program") +
+            " from " + plural(datasets.length, "dataset"),
         }),
       ]);
 
       var body = el("div", { class: "prog-body", hidden: "hidden" });
+
+      if (!traceable) {
+        body.appendChild(
+          el("div", { class: "callout" }, [
+            el("p", {
+              text:
+                "The chain to this deliverable runs through a name Klew could " +
+                "not work out, so it cannot be traced back to raw data from " +
+                "the source alone. The data flow is real — this says only that " +
+                "static analysis cannot prove where it comes from. If someone " +
+                "needs it proven, the answer is a log from a real run.",
+            }),
+          ])
+        );
+      }
 
       if (!isVerified(out.resolution)) {
         body.appendChild(
@@ -714,13 +733,16 @@
         .sort()
         .forEach(function (n) { chain.push("    " + n); });
 
-      if (unverified) {
+      if (!traceable) {
         chain.push("");
         chain.push(
-          "Note: " + unverified + " dataset name(s) above are built while the " +
-          "job runs. This chain is Klew's best reading of the source and is " +
-          "not complete evidence on its own."
+          "NOT TRACEABLE: a name on this chain is built while the job runs, so " +
+          "this is Klew's best reading of the source and is not complete " +
+          "evidence on its own."
         );
+      } else {
+        chain.push("");
+        chain.push("Every name on this chain resolved from the source.");
       }
 
       body.appendChild(copyableBlock("Full chain back to the study's inputs", chain));
@@ -732,6 +754,105 @@
 
       host.appendChild(el("div", { class: "prog" }, [row, body]));
     });
+  }
+
+  /* Which produced datasets nobody independently checks. In a regulated shop
+   * this is often the most useful thing Klew can say: not "is the code tidy"
+   * but "which of the things we are about to ship has nobody verified". */
+  function renderQcCoverage(root) {
+    var coverage = DATA.qc_coverage || [];
+
+    root.appendChild(
+      el("p", {
+        class: "subtitle",
+        text:
+          "Datasets this study produces, and whether an independent program " +
+          "checks each one. A dataset counts as checked when a QC program " +
+          "writes its own version of it — which is what double programming " +
+          "produces. Reading a dataset is not checking it.",
+      })
+    );
+
+    if (!coverage.length) {
+      root.appendChild(
+        el("div", { class: "callout" }, [
+          el("p", {
+            text:
+              "Klew found no QC programs, so it has nothing to report here. " +
+              "It detects PROC COMPARE on its own; if this study marks QC by " +
+              "library or by naming convention, tell it which in klew.toml:",
+          }),
+          el("pre", {
+            class: "copyable",
+            text:
+              "[roles]\n" +
+              'qc_libraries = ["qc"]\n' +
+              'qc_patterns  = ["qc_"]',
+          }),
+        ])
+      );
+      return;
+    }
+
+    var unchecked = coverage.filter(function (c) {
+      return !c.qc_programs.length;
+    });
+
+    var stats = el("div", { class: "stats inline" });
+    function stat(value, label, warn) {
+      stats.appendChild(
+        el("div", { class: "stat" + (warn ? " warn" : "") }, [
+          el("b", { text: String(value) }),
+          el("span", { text: label }),
+        ])
+      );
+    }
+    stat(coverage.length - unchecked.length, "checked");
+    stat(unchecked.length, "not checked", unchecked.length > 0);
+    root.appendChild(stats);
+
+    var body = el("tbody");
+    // Unchecked first: that is the list someone has to do something about.
+    coverage
+      .slice()
+      .sort(function (a, b) {
+        var d = a.qc_programs.length - b.qc_programs.length;
+        if (d !== 0) return d;
+        var an = entityById[a.dataset], bn = entityById[b.dataset];
+        return (an ? an.name : "").localeCompare(bn ? bn.name : "");
+      })
+      .forEach(function (c) {
+        var dataset = entityById[c.dataset];
+        var by = c.qc_programs
+          .map(function (id) { return shortName(entityById[id]); })
+          .join(", ");
+
+        body.appendChild(
+          el("tr", {}, [
+            el("td", { class: "where", text: dataset ? dataset.name : "?" }),
+            el("td", {}, [
+              el("span", {
+                class: "verdict " + (by ? "v-ok" : "v-bad"),
+                text: by ? "Checked" : "No QC found",
+              }),
+            ]),
+            el("td", { text: by || "" }),
+          ])
+        );
+      });
+
+    root.appendChild(
+      el("table", {}, [
+        el("thead", {}, [
+          el("tr", {}, [
+            el("th", { text: "Dataset" }),
+            el("th", { text: "" }),
+            el("th", { text: "Checked by" }),
+          ]),
+        ]),
+        body,
+      ])
+    );
   }
 
   function kindLabel(entity) {
@@ -1835,6 +1956,7 @@
   function renderTabs() {
     var tabs = [
       { id: "deliverables", label: "Deliverables", render: renderDeliverables },
+      { id: "qc", label: "QC coverage", render: renderQcCoverage },
       { id: "programs", label: "Your programs", render: renderPrograms },
       {
         id: "changes",
@@ -1852,6 +1974,30 @@
     var main = document.getElementById("klew-main");
     var drawn = {};
 
+    /* One view failing must not take the report with it. A ReferenceError in
+     * the deliverables renderer once aborted the tab loop and shipped a report
+     * with a single tab — and every Rust test passed, because nothing here
+     * executes JavaScript. A broken view now degrades to a message in its own
+     * panel while the rest of the report works. */
+    function safely(tab, panel) {
+      try {
+        tab.render(panel);
+      } catch (error) {
+        panel.textContent = "";
+        panel.appendChild(
+          el("div", { class: "error" }, [
+            el("h2", { text: "This view could not be drawn" }),
+            el("p", {
+              text:
+                "The rest of the report is unaffected. This is a bug in Klew, " +
+                "not in your code — the detail below is what to report.",
+            }),
+            el("pre", { text: String((error && error.stack) || error) }),
+          ])
+        );
+      }
+    }
+
     tabs.forEach(function (tab, index) {
       var button = el("button", { type: "button", text: tab.label, role: "tab" });
       var panel = el("section", { id: "panel-" + tab.id, role: "tabpanel" });
@@ -1868,7 +2014,7 @@
         button.setAttribute("aria-selected", "true");
         panel.removeAttribute("hidden");
         if (!drawn[tab.id]) {
-          tab.render(panel);
+          safely(tab, panel);
           drawn[tab.id] = true;
         }
       });
@@ -1877,7 +2023,7 @@
       main.appendChild(panel);
 
       if (index === 0) {
-        tab.render(panel);
+        safely(tab, panel);
         drawn[tab.id] = true;
       }
     });
