@@ -10,7 +10,9 @@ use klew_model::{
 use klew_sas::{normalize_path, Block, BlockKind, ParsedFile};
 
 use crate::{
-    counts::{cyclomatic_complexity, hardcoded_paths, line_counts, max_nesting_depth},
+    counts::{
+        cyclomatic_complexity, hardcoded_paths, line_counts, max_nesting_depth, with_header_comment,
+    },
     duplication::{duplicated_tokens, find_clones, CloneGroup, CloneUnit},
     risk::{score, RiskInputs, RiskThresholds, RiskWeights},
 };
@@ -124,8 +126,11 @@ pub fn analyse(
             let Some(macro_entity) = graph.find(EntityKind::Macro, name) else {
                 continue;
             };
-            let range = block.tokens.start as usize
-                ..(block.tokens.end as usize).min(program.lexed.tokens.len());
+            // A macro is documented above `%macro`, not inside it. Without
+            // this every well-commented macro measured zero comment lines and
+            // took the full documentation penalty in its risk score.
+            let start = with_header_comment(&program.lexed.tokens, block.tokens.start as usize);
+            let range = start..(block.tokens.end as usize).min(program.lexed.tokens.len());
             let Some(tokens) = program.lexed.tokens.get(range) else {
                 continue;
             };

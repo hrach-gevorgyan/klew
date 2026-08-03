@@ -22,7 +22,7 @@ pub use assemble::{
 };
 pub use counts::{
     cyclomatic_complexity, hardcoded_path_spans, hardcoded_paths, line_counts, max_nesting_depth,
-    LineCounts,
+    with_header_comment, LineCounts,
 };
 pub use duplication::{duplicated_tokens, find_clones, CloneGroup, CloneOccurrence, CloneUnit};
 pub use risk::{score, RiskInputs, RiskThresholds, RiskWeights};

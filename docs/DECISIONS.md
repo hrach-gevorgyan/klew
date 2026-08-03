@@ -1043,6 +1043,49 @@ read as having one. "N limits on what Klew could see" covers both.
 
 ---
 
+## D029 — A macro's documentation is written above it, not inside it
+**Status:** accepted
+**Date:** 2026-08-03
+
+**Context:** R22 called for recalibrating every threshold against
+`abc001_study`. Measuring the distributions first turned up something the
+thresholds could not explain: all 47 macros in the fixture had a
+`comment_ratio` of exactly 0.000, in files that plainly contain comments.
+
+A macro's metrics are measured over its `%macro`…`%mend` token range. SAS
+convention puts the documenting comment directly *above* `%macro`, so the
+body genuinely contains none. Every well-documented macro was scoring the
+maximum documentation penalty — 15 of DESC_STATS's total risk of 20.25, 74%
+of its score, for a comment sitting one line above the range being measured.
+
+**Decision:** `with_header_comment` extends a macro's range backwards over the
+comment block attached directly above the definition. A blank line detaches
+it, so a file header separated by one belongs to the file rather than to
+whichever macro happens to be defined first.
+
+**Consequences:** 38 of 47 macros are now measured as documented; the median
+macro risk score falls from 22.0 to 9.0, and the nine genuinely undocumented
+macros stand out instead of being lost in a population where everything
+scored the same penalty.
+
+No finding count changed — no rule was gated on macro comment ratio, because
+`DOC003.min_loc` (50) excludes macros that top out at 18 lines. The bug was
+invisible in the findings and lived entirely in the risk scores, which is why
+measuring distributions found it and reading the rules did not.
+
+**On the thresholds themselves:** none were changed. Every one sits at or
+above the 90th percentile of the population it judges; the table is in
+`RULES-CATALOG.md`. The prior note that `RISK002.complexity_threshold = 20`
+was too low is withdrawn — 20 is exactly p90 for programs, 3 of 31 cross it,
+and it fires on none of them because all three are well commented. It was an
+assumption, and the measurement does not support it.
+
+`DUP001` was the one rule with thresholds baked into the code rather than
+read from config; they are now `DUP001.max_copies` and
+`DUP001.large_clone_tokens`, at their previous values.
+
+---
+
 ## Template for new entries
 
 ```

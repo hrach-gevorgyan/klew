@@ -27,6 +27,12 @@ impl Rule for DuplicatedBlock {
     }
 
     fn evaluate(&self, context: &AnalysisContext) -> Vec<Draft> {
+        // What lifts a clone from Medium to High: copied a third time, or big
+        // enough that the copies are certain to drift. Configurable like every
+        // other threshold rather than baked in (D029).
+        let copies_threshold = context.thresholds.count("DUP001.max_copies", 2) as usize;
+        let tokens_threshold = context.thresholds.count("DUP001.large_clone_tokens", 150);
+
         context
             .clones
             .iter()
@@ -66,7 +72,9 @@ impl Rule for DuplicatedBlock {
                      already differ slightly, the differences are the parameters.",
                 )
                 .severity(
-                    if group.occurrences.len() > 2 || group.token_count > 150 {
+                    if group.occurrences.len() > copies_threshold
+                        || group.token_count > tokens_threshold
+                    {
                         Severity::High
                     } else {
                         Severity::Medium

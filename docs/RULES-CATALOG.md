@@ -211,6 +211,37 @@ fan_in_threshold = 10
 ignore_entities = ["WORK.ADSL"]
 ```
 
+## Threshold calibration
+
+Every threshold below was checked against `fixtures/projects/abc001_study`
+(31 programs, 47 macros, 2,931 lines) on 2026-08-03. The rule is that a
+threshold should sit at or above the 90th percentile of the population it
+judges: a finding that fires on the median program is noise, not a finding.
+
+| Threshold | Value | Population | p50 | p90 | max | crossing |
+|---|---|---|---|---|---|---|
+| `RISK002.complexity_threshold` | 20 | programs | 7 | 19 | 179 | 3 |
+| `MAINT002.max_nesting_depth` | 5 | programs | 1 | 3 | 8 | 2 |
+| `DOC003.min_loc` | 50 | programs | 59 | 177 | 586 | 19 |
+| `DOC003.comment_ratio_threshold` | 0.05 | programs | 0.11 | 0.15 | 0.20 | 7 |
+| `RISK001.fan_in_threshold` | 10 | macros | 2 | 5 | 12 | 1 |
+| `MAINT001.max_params` | 10 | macros | 3 | 5 | 7 | 0 |
+| `DUP001.max_copies` | 2 | clone groups | — | — | 3 | 1 |
+
+None were changed. `MAINT001.max_params` is the one with no supporting
+evidence — no macro in the fixture comes near 10 parameters, so the fixture
+cannot say whether 10 is right. It is left alone rather than tuned to a
+number the data does not support.
+
+`DOC003.min_loc` is crossed by 19 of 31 programs, which looks high for a p90
+rule. It is a *gate*, not a trigger: it only decides which programs are long
+enough for the comment ratio to mean anything. The trigger is the comment
+ratio, and three programs cross both.
+
+The fixture is hand-written and 31 programs deep. It is the best evidence
+available and not a substitute for a real corpus — these numbers should be
+re-checked the first time Klew runs against real code.
+
 ## Adding a rule
 
 1. Assign the next ID in its category — never reuse

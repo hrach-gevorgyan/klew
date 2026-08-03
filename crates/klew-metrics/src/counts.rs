@@ -25,6 +25,42 @@ impl LineCounts {
     }
 }
 
+/// Extends a macro's token range backwards over the comment block written
+/// directly above `%macro`, returning the new start index.
+///
+/// SAS convention puts a macro's documentation above the definition, not
+/// inside it. Measured over the body alone, every well-documented macro
+/// reports a comment ratio of zero and carries maximum documentation risk.
+/// A blank line detaches the comment: a file header separated by one belongs
+/// to the file, not to whichever macro is defined first.
+pub fn with_header_comment(tokens: &[Token], start: usize) -> usize {
+    let mut index = start;
+    let mut attached = start;
+
+    while index > 0 {
+        let token = &tokens[index - 1];
+        match token.kind {
+            TokenKind::Whitespace => {
+                // A run crossing more than one line break contains a blank
+                // line, and a blank line ends the header.
+                if token.span.line_end.saturating_sub(token.span.line_start) > 1 {
+                    break;
+                }
+                index -= 1;
+            }
+            TokenKind::BlockComment { .. }
+            | TokenKind::StatementComment { .. }
+            | TokenKind::MacroComment { .. } => {
+                index -= 1;
+                attached = index;
+            }
+            _ => break,
+        }
+    }
+
+    attached
+}
+
 /// A line that holds both code and a trailing comment counts as both — the
 /// two figures answer different questions and are not meant to sum to `loc`.
 pub fn line_counts(tokens: &[Token]) -> LineCounts {
@@ -196,6 +232,70 @@ mod tests {
 
     fn lexed(source: &str) -> klew_lexer::LexResult {
         lex(FileId(0), source.as_bytes())
+    }
+
+    #[test]
+    fn a_macro_header_comment_is_part_of_the_macro() {
+        // The conventional place to document a macro is directly above
+        // `%macro`, not inside the body. Measured over the body alone, a
+        // fully documented macro reports zero comments.
+        let source = "/* Descriptive statistics. */\n%macro desc(data=);\n   proc means;\n   run;\n%mend desc;\n";
+        let result = lexed(source);
+        let body = result
+            .tokens
+            .iter()
+            .position(|t| t.span.line_start == 2)
+            .expect("the %macro line");
+
+        assert_eq!(
+            line_counts(&result.tokens[body..]).comment_lines,
+            0,
+            "the body on its own has no comments"
+        );
+
+        let start = with_header_comment(&result.tokens, body);
+        assert_eq!(
+            line_counts(&result.tokens[start..]).comment_lines,
+            1,
+            "the header above %macro counts"
+        );
+    }
+
+    #[test]
+    fn a_blank_line_detaches_a_comment_from_the_macro_below() {
+        // A file header separated by a blank line documents the file, not
+        // whichever macro happens to be defined first.
+        let source = "/* File header. */\n\n/* This macro. */\n%macro desc(data=);\n%mend desc;\n";
+        let result = lexed(source);
+        let body = result
+            .tokens
+            .iter()
+            .position(|t| t.span.line_start == 4)
+            .expect("the %macro line");
+
+        let start = with_header_comment(&result.tokens, body);
+        assert_eq!(
+            line_counts(&result.tokens[start..]).comment_lines,
+            1,
+            "only the attached comment, not the file header"
+        );
+    }
+
+    #[test]
+    fn a_macro_with_code_above_it_keeps_its_own_range() {
+        let source = "data a;\nrun;\n%macro desc(data=);\n%mend desc;\n";
+        let result = lexed(source);
+        let body = result
+            .tokens
+            .iter()
+            .position(|t| t.span.line_start == 3)
+            .expect("the %macro line");
+
+        assert_eq!(
+            with_header_comment(&result.tokens, body),
+            body,
+            "nothing to attach"
+        );
     }
 
     #[test]
