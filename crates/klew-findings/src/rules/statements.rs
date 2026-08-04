@@ -200,6 +200,17 @@ pub struct Compare {
     pub has_allobs: bool,
     /// `method=absolute` and similar.
     pub method: Option<String>,
+    /// The variables on an `id` statement, as written.
+    ///
+    /// An `id` statement changes what is matched against what: observations
+    /// pair by key rather than by position. Routine, often correct, and it
+    /// means two datasets in a different order can pass — which a reader
+    /// judging the check needs to know.
+    pub id_variables: Vec<String>,
+    /// `keep=` and `drop=` dataset options, one entry per side, as
+    /// `"base drop=x y"`. A variable that was never compared is a variable
+    /// nobody validated.
+    pub narrowed: Vec<String>,
     pub at: SourceSpan,
 }
 
@@ -228,6 +239,8 @@ pub fn compares_in(program: &ProgramView) -> Vec<Compare> {
             has_listall: false,
             has_allobs: false,
             method: None,
+            id_variables: Vec::new(),
+            narrowed: Vec::new(),
             at: block.span,
         };
 
@@ -242,6 +255,13 @@ pub fn compares_in(program: &ProgramView) -> Vec<Compare> {
             if text.eq_ignore_ascii_case("allobs") {
                 compare.has_allobs = true;
             }
+            // `id` is a statement, not an option, which is why the option scan
+            // above never saw it. Only at the start of a statement: `id` is
+            // also a perfectly ordinary variable name, and one appearing in a
+            // `var` list is not an id statement.
+            if text.eq_ignore_ascii_case("id") && starts_statement(step, i, source) {
+                compare.id_variables = words_until_semicolon(step, i, source);
+            }
             for (keyword, slot) in [
                 ("base", 0usize),
                 ("compare", 1),
@@ -255,8 +275,18 @@ pub fn compares_in(program: &ProgramView) -> Vec<Compare> {
                     continue;
                 };
                 match slot {
-                    0 => compare.base = klew_sas::normalize_dataset(&value),
-                    1 => compare.compare = klew_sas::normalize_dataset(&value),
+                    0 | 1 => {
+                        let side = if slot == 0 { "base" } else { "compare" };
+                        if let Some(narrowing) = dataset_option(step, i, source) {
+                            compare.narrowed.push(format!("{side} {narrowing}"));
+                        }
+                        let name = klew_sas::normalize_dataset(&value);
+                        if slot == 0 {
+                            compare.base = name;
+                        } else {
+                            compare.compare = name;
+                        }
+                    }
                     2 => compare.criterion = Some(value),
                     _ => compare.method = Some(value.to_ascii_uppercase()),
                 }
@@ -267,6 +297,76 @@ pub fn compares_in(program: &ProgramView) -> Vec<Compare> {
     }
 
     out
+}
+
+/// Whether the token at `index` opens a statement — it is the first thing in
+/// the step, or the last thing before it was a `;`.
+fn starts_statement(tokens: &[klew_lexer::Token], index: usize, source: &str) -> bool {
+    match (0..index).rev().find(|k| !tokens[*k].is_trivia()) {
+        Some(previous) => tokens[previous].text(source) == ";",
+        None => true,
+    }
+}
+
+/// The words of a statement opened at `index`, up to its semicolon.
+fn words_until_semicolon(tokens: &[klew_lexer::Token], index: usize, source: &str) -> Vec<String> {
+    let mut out = Vec::new();
+    for token in tokens.iter().skip(index + 1) {
+        if token.is_trivia() {
+            continue;
+        }
+        let text = token.text(source);
+        if text == ";" {
+            break;
+        }
+        out.push(text.to_string());
+    }
+    out
+}
+
+/// A `keep=` or `drop=` inside the parentheses following `keyword=value`, as
+/// `"drop=x y"`. `None` when there are no parentheses or nothing narrowing in
+/// them — `base=x(where=(age>18))` narrows the rows, not the variables, and is
+/// a different claim this does not make.
+fn dataset_option(tokens: &[klew_lexer::Token], index: usize, source: &str) -> Option<String> {
+    let live: Vec<usize> = (index..tokens.len())
+        .filter(|k| !tokens[*k].is_trivia())
+        .collect();
+
+    // keyword `=` name, then optionally `.` member, then perhaps `(`.
+    let mut at = 3;
+    if live.get(at).map(|k| tokens[*k].text(source)) == Some(".") {
+        at += 2;
+    }
+    let open = *live.get(at)?;
+    if tokens[open].text(source) != "(" {
+        return None;
+    }
+
+    let mut keyword: Option<String> = None;
+    let mut values: Vec<String> = Vec::new();
+    for k in live.into_iter().skip(at + 1) {
+        let text = tokens[k].text(source);
+        if text == ")" {
+            break;
+        }
+        if text == "=" || text == "," {
+            continue;
+        }
+        if text.eq_ignore_ascii_case("keep") || text.eq_ignore_ascii_case("drop") {
+            keyword = Some(text.to_ascii_lowercase());
+            continue;
+        }
+        if keyword.is_some() {
+            values.push(text.to_string());
+        }
+    }
+
+    let keyword = keyword?;
+    if values.is_empty() {
+        return None;
+    }
+    Some(format!("{keyword}={}", values.join(" ")))
 }
 
 /// The value of `keyword=` starting at `index`, joining `lib.name`.

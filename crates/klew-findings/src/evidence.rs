@@ -48,6 +48,8 @@ pub fn comparisons(context: &AnalysisContext) -> Vec<klew_model::Comparison> {
                 compare: compare.compare.clone(),
                 options,
                 exact,
+                id_variables: compare.id_variables.clone(),
+                narrowed: compare.narrowed.clone(),
                 at: compare.at,
             });
         }

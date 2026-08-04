@@ -163,7 +163,20 @@ pub struct Comparison {
     /// Empty means a bare `proc compare base= compare=`, which is exact.
     pub options: Vec<String>,
     /// True when nothing in the options loosens the match.
+    ///
+    /// About what counts as equal, and only that. `id_variables` and
+    /// `narrowed` sit beside it rather than folded into it: a reader deciding
+    /// whether to trust a check needs to know *which* of the three is in play,
+    /// not that something was.
     pub exact: bool,
+    /// The variables on the `id` statement. Observations pair by these rather
+    /// than by position, so two datasets in a different order can pass.
+    #[serde(default)]
+    pub id_variables: Vec<String>,
+    /// `keep=` and `drop=` per side, as `"base drop=_dsn _seq"`. A variable
+    /// that was never compared is a variable nobody validated.
+    #[serde(default)]
+    pub narrowed: Vec<String>,
     pub at: crate::span::SourceSpan,
 }
 

@@ -165,12 +165,18 @@
     return n + " " + (n === 1 ? one : many || one + "s");
   }
 
+  /* The filename, extension and all.
+   *
+   * `.sas` was stripped as noise on the argument that every one of them is a
+   * SAS program. It is not noise: `10_adam_adsl` is a thing you talk about and
+   * `10_adam_adsl.sas` is a thing you can search your filesystem for, and this
+   * report is read next to a file browser. The folder still goes — the path is
+   * on the detail panel and in every `file:line` — but the name is the whole
+   * name. */
   function label(entity) {
     if (!entity) return "?";
     if (entity.kind === "Program") {
-      return String(entity.raw_name || entity.name)
-        .replace(/^.*\//, "")
-        .replace(/\.sas$/i, "");
+      return String(entity.raw_name || entity.name).replace(/^.*\//, "");
     }
     return entity.name;
   }
@@ -1264,6 +1270,22 @@
    * The shape a log check is read in: not "eleven problems" but two of one
    * kind and one of another, which is a morning's work with a place to start.
    */
+  /* One row per log: which program wrote it, what the log is called, the
+   * ERROR / WARNING / NOTE tally, and the lines themselves.
+   *
+   * **The lines are shown as SAS wrote them.** Klew's own wording — "a
+   * variable was read before it was set" — is what the worklist is for, where
+   * a reader is deciding what to do. Here they are checking a log, and the
+   * thing they will search for, paste into a ticket and recognise at a glance
+   * is the line SAS printed. Translating it makes the reader find the original
+   * before they can act on it.
+   *
+   * The E/W/N tally counts what SAS wrote at the start of each line, not how
+   * Klew banded it. The two disagree on purpose and both are true: an
+   * uninitialised variable is a `NOTE:` that means a number is wrong, so it
+   * counts as a note here and is High on the worklist. A tally that quietly
+   * reported Klew's banding under SAS's headings would be a third thing that
+   * matches neither. */
   function viewLogs(root) {
     var logs = DATA.logs || [];
     if (!logs.length) {
@@ -1277,43 +1299,43 @@
     }
 
     var dirty = logs.filter(function (l) {
-      return l.errors + l.warnings + l.notes > 0;
+      return (l.entries || []).length > 0;
     });
 
     var host = section(
       "Run logs",
       plural(logs.length, "log") +
-        " read. " +
+        " read.  " +
         (logs.length - dirty.length) +
-        " are clean; the rest are below, worst first."
+        " have nothing in them worth reading; the rest are below, worst first."
     );
 
     var body = el("tbody");
     dirty
       .sort(function (a, b) {
-        return b.errors - a.errors || b.warnings - a.warnings;
+        var x = sasTally(a);
+        var y = sasTally(b);
+        return y.error - x.error || y.warning - x.warning || y.note - x.note;
       })
       .forEach(function (log) {
-        var tally = {};
-        (log.entries || []).forEach(function (e) {
-          tally[e.what] = (tally[e.what] || 0) + 1;
-        });
-        var what = Object.keys(tally)
-          .sort(function (a, b) {
-            return tally[b] - tally[a] || a.localeCompare(b);
-          })
-          .map(function (k) {
-            return tally[k] > 1 ? tally[k] + " × " + k : k;
-          })
-          .join(", ");
+        var tally = sasTally(log);
+        var program = programByPath(log.program);
 
         body.appendChild(
-          el("tr", {}, [
+          el("tr", { class: tally.error ? "flagged" : "" }, [
+            el("td", {}, [
+              program
+                ? entityLink(program)
+                : el("span", { class: "muted", text: "no program of this name" }),
+            ]),
             el("td", { class: "mono", text: log.path }),
-            el("td", { class: "num" + (log.errors ? " bad" : ""), text: String(log.errors) }),
-            el("td", { class: "num" + (log.warnings ? " warnish" : ""), text: String(log.warnings) }),
-            el("td", { class: "num", text: String(log.notes) }),
-            el("td", { text: what || "—" }),
+            el("td", { class: "num" + (tally.error ? " badish" : ""), text: String(tally.error) }),
+            el("td", {
+              class: "num" + (tally.warning ? " warnish" : ""),
+              text: String(tally.warning),
+            }),
+            el("td", { class: "num", text: String(tally.note) }),
+            el("td", {}, [logLines(log)]),
           ])
         );
       });
@@ -1322,17 +1344,58 @@
       el("table", { class: "grid" }, [
         el("thead", {}, [
           el("tr", {}, [
+            el("th", { text: "Program" }),
             el("th", { text: "Log" }),
-            el("th", { class: "num", text: "Errors" }),
-            el("th", { class: "num", text: "Warnings" }),
-            el("th", { class: "num", text: "Notes" }),
-            el("th", { text: "What was in it" }),
+            el("th", { class: "num", text: "ERROR" }),
+            el("th", { class: "num", text: "WARNING" }),
+            el("th", { class: "num", text: "NOTE" }),
+            el("th", { text: "The lines" }),
           ]),
         ]),
         body,
       ])
     );
     root.appendChild(host);
+  }
+
+  /* What SAS wrote at the start of the line. Anything else — a bare `ATTN:`,
+   * a continuation — counts as a note, because it is one line in a log and
+   * dropping it would make the tally smaller than the list underneath it. */
+  function sasTally(log) {
+    var tally = { error: 0, warning: 0, note: 0 };
+    (log.entries || []).forEach(function (entry) {
+      var text = String(entry.text || "");
+      if (/^\s*ERROR/i.test(text)) tally.error += 1;
+      else if (/^\s*WARNING/i.test(text)) tally.warning += 1;
+      else tally.note += 1;
+    });
+    return tally;
+  }
+
+  function logLines(log) {
+    var entries = log.entries || [];
+    var host = el("details", { class: "tech" });
+    host.appendChild(
+      el("summary", { text: plural(entries.length, "line") + " — as SAS wrote them" })
+    );
+    var code = el("code");
+    entries.forEach(function (entry) {
+      code.appendChild(
+        el("span", {
+          class: "log-line" + (entry.level === "Error" ? " log-line-bad" : ""),
+          text: String(entry.line) + "  " + String(entry.text || "").trim() + "\n",
+        })
+      );
+    });
+    host.appendChild(el("pre", { class: "snippet snippet-log" }, [code]));
+    return host;
+  }
+
+  function programByPath(path) {
+    if (!path) return null;
+    return (DATA.entities || []).find(function (e) {
+      return e.kind === "Program" && e.raw_name === path;
+    });
   }
 
   // ----------------------------------------------------------------- detail
@@ -1923,6 +1986,25 @@
    * "Checked" and "checked exactly" are different claims and only one is worth
    * much, so the options are the column that matters — a criterion can let a
    * comparison pass while the two implementations genuinely disagree. */
+  /* One row per analysis dataset: what checks it, how, and whether the check
+   * left a listing behind.
+   *
+   * What this table does **not** say is whether the QC passed. Klew reads the
+   * code and the folder, not the .lst — so the honest claim is "a check ran
+   * and left output", and anything stronger would be a guess dressed as a
+   * result. Reading the listings is on the roadmap; until then the column is
+   * titled for what it means.
+   *
+   * Three things narrow a comparison and each is called out, because "checked"
+   * and "checked exactly" are different claims:
+   *
+   *   criterion=  loosens what counts as equal
+   *   id          pairs observations by key, so order differences pass
+   *   keep=/drop= removes variables from the comparison entirely
+   *
+   * None of the three is wrong. Every one of them is routine and often
+   * correct. But a coverage table that says "checked" without saying which
+   * were in play is telling the reader something true and useless. */
   function viewQcCoverage(root) {
     var qc = {};
     (DATA.qc_coverage || []).forEach(function (q) {
@@ -1936,16 +2018,23 @@
       (byProgram[c.program] = byProgram[c.program] || []).push(c);
     });
 
+    // Listings by the program that wrote them, so a QC program can be asked
+    // whether it left one.
+    var listings = {};
+    (DATA.artifacts || []).forEach(function (a) {
+      if (a.kind === "listing" && a.program) listings[a.program] = a;
+    });
+
     var done = keys.filter(function (k) {
       return qc[k].length > 0;
     });
 
     var host = section(
-      "QC coverage",
+      "Independent checking",
       done.length +
         " of " +
         keys.length +
-        " analysis datasets have an independent checking program. Important results are programmed twice by two people and compared; this is what has been checked that way."
+        " analysis datasets are programmed a second time and compared. Whether each comparison passed is not something Klew can tell you — it reads the code, not the listing."
     );
 
     var body = el("tbody");
@@ -1956,16 +2045,27 @@
       .forEach(function (key) {
         var checkers = qc[key];
         var options = [];
+        var ids = [];
+        var narrowed = [];
         var inexact = false;
+        var listing = null;
+
         checkers.forEach(function (id) {
+          var entity = byId[id];
+          var path = entity && entity.raw_name;
+          if (path && listings[path]) listing = listings[path];
           (byProgram[id] || []).forEach(function (c) {
-            options = options.concat(c.options);
+            options = options.concat(c.options || []);
+            ids = ids.concat(c.id_variables || []);
+            narrowed = narrowed.concat(c.narrowed || []);
             if (!c.exact) inexact = true;
           });
         });
 
+        var narrowing = inexact || ids.length || narrowed.length;
+
         body.appendChild(
-          el("tr", { class: inexact ? "flagged" : "" }, [
+          el("tr", { class: narrowing ? "flagged" : "" }, [
             el("td", {}, [entityLink(byId[key], dsName(byId[key]))]),
             el(
               "td",
@@ -1976,10 +2076,8 @@
                   })
                 : [el("span", { class: "muted", text: "not checked" })]
             ),
-            el("td", {
-              class: "mono" + (inexact ? " warnish" : ""),
-              text: checkers.length ? options.join(" ") || "base= compare=" : "—",
-            }),
+            el("td", {}, compareCell(checkers.length, options, ids, narrowed)),
+            el("td", {}, [listingCell(checkers.length, listing)]),
           ])
         );
       });
@@ -1990,7 +2088,8 @@
           el("tr", {}, [
             el("th", { text: "Dataset" }),
             el("th", { text: "Checked by" }),
-            el("th", { text: "PROC COMPARE options" }),
+            el("th", { text: "How it was compared" }),
+            el("th", { text: "Left a listing" }),
           ]),
         ]),
         body,
@@ -1999,45 +2098,107 @@
     root.appendChild(host);
   }
 
-  /* How much each QC program resembles what it checks.
+  function compareCell(checked, options, ids, narrowed) {
+    if (!checked) return [el("span", { class: "muted", text: "—" })];
+
+    var out = [];
+    (options.length ? options : ["base= compare="]).forEach(function (option) {
+      var loosens = /^criterion=|^method=/.test(option);
+      out.push(
+        el("span", {
+          class: "tag mono" + (loosens ? " tag-warn" : ""),
+          text: option,
+        })
+      );
+    });
+    if (ids.length) {
+      out.push(
+        el("span", {
+          class: "tag tag-warn mono",
+          title: "Observations pair by these rather than by position",
+          text: "id " + ids.join(" "),
+        })
+      );
+    }
+    narrowed.forEach(function (n) {
+      out.push(
+        el("span", {
+          class: "tag tag-warn mono",
+          title: "These variables were left out of the comparison",
+          text: n,
+        })
+      );
+    });
+    return out;
+  }
+
+  /* A QC program that ran and wrote nothing is a check with no evidence behind
+   * it. An empty one is worse: it looks like evidence in a folder listing. */
+  function listingCell(checked, listing) {
+    if (!checked) return el("span", { class: "muted", text: "—" });
+    if (!listing) return el("span", { class: "pill bad", text: "none found" });
+    if (!listing.bytes) {
+      return el("span", { class: "pill bad", text: listing.path + " — empty" });
+    }
+    return el("span", { class: "pill ok", text: listing.path });
+  }
+
+
+  /* How much each QC program resembles the program it checks.
    *
-   * Every pair, not only the ones over the threshold. A table showing 74%
-   * beside one program and nothing beside the others reads as though the
-   * others were never measured. */
+   * **The pair matters.** This used to list every QC program against every
+   * production program it shared any code with, so `30_qc_adsl.sas` appeared
+   * beside `16_adam_adex.sas` — two programs that have nothing to do with each
+   * other, whose 3% overlap is a `%include` and a footnote. Rows like that are
+   * not wrong, they are irrelevant, and they buried the one comparison anybody
+   * wants: the QC program against the program it is supposed to be checking.
+   *
+   * The real pair is found through the data rather than the filename: the QC
+   * program checks a dataset, some program writes that dataset, and that is
+   * the program to compare it with. A naming convention would have been easier
+   * and would break on the first study that does not use ours.
+   *
+   * Every real pair is listed, not only the ones over a threshold. A table
+   * showing 74% beside one program and nothing beside the others reads as
+   * though the others were never measured. */
   function viewIndependence(root) {
-    var pairs = DATA.independence || [];
+    var pairs = realPairs();
     if (!pairs.length) return;
 
     var host = section(
       "Are the checks independent?",
-      "A check only proves something if the second program was written from scratch. If it was copied from the first, the comparison always passes and proves nothing."
+      "A check only proves something if the second program was written from scratch. If it was copied from the first, the comparison always passes and proves nothing. Each QC program is measured against the program that builds what it checks."
     );
 
     var body = el("tbody");
-    pairs.forEach(function (p) {
-      var pct = Math.round(p.similarity * 100);
-      body.appendChild(
-        el("tr", { class: pct >= 40 ? "flagged" : "" }, [
-          el("td", {}, [entityLink(byId[p.qc_program], progName(byId[p.qc_program]))]),
-          el("td", {}, [
-            entityLink(byId[p.production_program], progName(byId[p.production_program])),
-          ]),
-          el("td", { class: "num" + (pct >= 40 ? " warnish" : ""), text: pct + "%" }),
-          el("td", {
-            class: pct >= 40 ? "warnish" : "muted",
-            text: pct >= 40 ? "worth reviewing" : "looks independent",
-          }),
-        ])
-      );
-    });
+    pairs
+      .sort(function (a, b) {
+        return b.similarity - a.similarity;
+      })
+      .forEach(function (p) {
+        var pct = Math.round(p.similarity * 100);
+        var band = shareBand(pct);
+        body.appendChild(
+          el("tr", { class: band.row }, [
+            el("td", {}, [entityLink(byId[p.qc_program], progName(byId[p.qc_program]))]),
+            el("td", {}, [
+              entityLink(byId[p.production_program], progName(byId[p.production_program])),
+            ]),
+            el("td", { class: "mono", text: dsName(byId[p.dataset]) }),
+            el("td", { class: "num " + band.ink, text: pct + "%" }),
+            el("td", {}, [el("span", { class: "pill " + band.pill, text: band.word })]),
+          ])
+        );
+      });
 
     host.appendChild(
       el("table", { class: "grid" }, [
         el("thead", {}, [
           el("tr", {}, [
             el("th", { text: "QC program" }),
-            el("th", { text: "Checks" }),
-            el("th", { class: "num", text: "Identical" }),
+            el("th", { text: "Checks the work of" }),
+            el("th", { text: "On" }),
+            el("th", { class: "num", text: "Shared code" }),
             el("th", { text: "" }),
           ]),
         ]),
@@ -2047,7 +2208,64 @@
     root.appendChild(host);
   }
 
-  /* Files a run left behind, and what is missing. */
+  /* QC program → the program that builds what it checks.
+   *
+   * `qc_coverage` says which datasets a QC program checks; the graph says who
+   * writes them. A pair survives only if the same two programs already appear
+   * in the measured similarities — the measurement is the model's, this only
+   * decides which of them is worth showing. */
+  function realPairs() {
+    var measured = {};
+    (DATA.independence || []).forEach(function (p) {
+      measured[p.qc_program + ">" + p.production_program] = p.similarity;
+    });
+
+    var out = [];
+    var seen = {};
+    (DATA.qc_coverage || []).forEach(function (q) {
+      (q.qc_programs || []).forEach(function (checker) {
+        (edgesTo[q.dataset] || []).forEach(function (edge) {
+          if (edge.kind !== "Writes") return;
+          var key = checker + ">" + edge.from;
+          if (seen[key] || !(key in measured)) return;
+          seen[key] = true;
+          out.push({
+            qc_program: checker,
+            production_program: edge.from,
+            dataset: q.dataset,
+            similarity: measured[key],
+          });
+        });
+      });
+    });
+    return out;
+  }
+
+  /* Four bands rather than a threshold.
+   *
+   * A single line at 40% makes 39% and 41% look like different kinds of thing,
+   * which they are not, and says nothing about 90% — which is not "worth
+   * reviewing", it is a check that cannot fail. The words carry the meaning
+   * and the colour repeats it, so the table survives being printed. */
+  function shareBand(pct) {
+    if (pct >= 75) {
+      return { row: "flagged", ink: "badish", pill: "bad", word: "not an independent check" };
+    }
+    if (pct >= 50) {
+      return { row: "flagged", ink: "warnish", pill: "warn", word: "mostly the same code" };
+    }
+    if (pct >= 25) {
+      return { row: "", ink: "warnish", pill: "warn-soft", word: "worth a look" };
+    }
+    return { row: "", ink: "muted", pill: "ok", word: "written separately" };
+  }
+
+  /* What the run left behind, in three sections rather than one paragraph.
+   *
+   * "Files on disk" was a heading and a tally. The tally is the least useful
+   * thing here: a reader arriving at this section wants the two answers that
+   * need acting on — which files are empty, and which have no program behind
+   * them — and both were a footnote under a count of everything. */
   function viewArtifacts(root) {
     var artifacts = DATA.artifacts || [];
     if (!artifacts.length) return;
@@ -2056,38 +2274,77 @@
     artifacts.forEach(function (a) {
       counts[a.kind] = (counts[a.kind] || 0) + 1;
     });
-    var empty = artifacts.filter(function (a) {
-      return a.bytes === 0;
-    });
 
     var host = section(
-      "Files on disk",
-      Object.keys(counts)
-        .sort()
-        .map(function (k) {
-          return plural(counts[k], k.toLowerCase());
-        })
-        .join("  ·  ") +
-        (empty.length ? "  ·  " + plural(empty.length, "of them") + " empty" : "")
+      "What the run produced",
+      "Every file found in the output and log folders, and what it came from."
     );
+    var body = el("tbody");
+    artifacts
+      .slice()
+      .sort(function (a, b) {
+        return String(a.path).localeCompare(String(b.path));
+      })
+      .forEach(function (a) {
+        var program = programByPath(a.program);
+        body.appendChild(
+          el("tr", { class: a.bytes ? "" : "flagged" }, [
+            el("td", { class: "mono", text: a.path }),
+            el("td", { text: KIND_WORDS[a.kind] || a.kind }),
+            el("td", { class: "num" + (a.bytes ? "" : " badish"), text: fileSize(a.bytes) }),
+            el("td", {}, [
+              program
+                ? entityLink(program)
+                : el("span", { class: "muted", text: "nothing here builds it" }),
+            ]),
+          ])
+        );
+      });
+    host.appendChild(
+      el("table", { class: "grid" }, [
+        el("thead", {}, [
+          el("tr", {}, [
+            el("th", { text: "File" }),
+            el("th", { text: "What it is" }),
+            el("th", { class: "num", text: "Size" }),
+            el("th", { text: "Written by" }),
+          ]),
+        ]),
+        body,
+      ])
+    );
+    root.appendChild(host);
 
+    /* Its own section because it is its own problem. A zero-byte file is worse
+     * than a missing one: it is present in every folder listing and in every
+     * transfer manifest, so it passes an eyeball check that a gap would fail. */
+    var empty = artifacts.filter(function (a) {
+      return !a.bytes;
+    });
     if (empty.length) {
-      host.appendChild(
+      var host2 = section(
+        "Empty files",
+        "Zero bytes. Worse than a file that is missing — this one is present in the folder listing, so nothing looking for gaps will find it."
+      );
+      host2.appendChild(
         el(
           "div",
           { class: "linklist" },
-          empty.map(function (a) {
-            return el("span", { class: "chip bad", text: a.path + " — 0 bytes" });
-          })
+          empty
+            .slice()
+            .sort(function (a, b) {
+              return String(a.path).localeCompare(String(b.path));
+            })
+            .map(function (a) {
+              return el("span", { class: "chip bad", text: a.path });
+            })
         )
       );
+      root.appendChild(host2);
     }
-    root.appendChild(host);
 
-    /* A file in the output folder that nothing in this study builds. It reads
-     * as a fact about the folder, which is what it is — a hand-drawn figure
-     * and a table whose program was deleted look identical from here, so it
-     * asks rather than accuses. */
+    /* A hand-drawn figure and a table whose program was deleted look identical
+     * from here, so this asks rather than accuses. */
     var orphans = [];
     ORPHAN_FILES.forEach(function (f) {
       (f.instances || []).forEach(function (i) {
@@ -2096,11 +2353,11 @@
     });
     if (!orphans.length) return;
 
-    var host2 = section(
-      "Files nothing here builds",
-      "In the output folder, produced by something outside this code — or left behind by a program that has since been renamed or deleted. Klew cannot tell those apart."
+    var host3 = section(
+      "Files with no program behind them",
+      "Nothing in this study writes these. Either they came from outside it — a hand-drawn figure, a compiled CSR — or they are left over from a program that has since been renamed or deleted."
     );
-    host2.appendChild(
+    host3.appendChild(
       el(
         "div",
         { class: "linklist" },
@@ -2109,7 +2366,21 @@
         })
       )
     );
-    root.appendChild(host2);
+    root.appendChild(host3);
+  }
+
+  var KIND_WORDS = {
+    log: "run log",
+    listing: "listing (.lst)",
+    output: "deliverable",
+  };
+
+  function fileSize(bytes) {
+    var n = Number(bytes || 0);
+    if (!n) return "empty";
+    if (n < 1024) return n + " B";
+    if (n < 1024 * 1024) return Math.round(n / 1024) + " KB";
+    return (n / (1024 * 1024)).toFixed(1) + " MB";
   }
 
   // ============================================================ ABOUT THIS RUN
@@ -2734,8 +3005,8 @@
     },
     {
       id: "run",
-      title: "The run",
-      lede: "Whether it ran, and whether the evidence is there.",
+      title: "Execution & evidence",
+      lede: "The order things run in, and the proof that they did.",
       sections: [viewRunOrder, viewQcCoverage, viewIndependence, viewLogs, viewArtifacts],
       count: function () {
         return String((DATA.logs || []).length);
