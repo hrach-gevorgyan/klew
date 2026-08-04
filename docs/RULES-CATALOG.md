@@ -61,6 +61,27 @@ problem rather than one occurrence, because the card may stand for fourteen.
 
 ---
 
+### TRACE005 — A program that writes the code it runs
+**Kind:** Limitation
+**Severity:** Medium
+**Detects:** `call execute(...)` or `dosubl(...)`.
+**Evidence:** the program, which form, how many occurrences
+**Why it matters:** The steps run are assembled from data while the program
+runs, so what it reads and writes is not in the source and cannot be. Klew
+reports what it could see around the generated part, and says that is what it
+is doing. Staying quiet would show the program touching nothing at all, which
+is the one thing that is definitely untrue.
+**Why it is not a defect:** driving a build from a control table is a
+deliberate, sensible technique. The remedy text says there is nothing to fix,
+and points at the two things that do answer the question: the control table
+that drives it, and a log from a real run.
+**Near-miss:** `execute (...) by oracle;` inside `PROC SQL`. That is a
+pass-through command to a database and has nothing to do with generating SAS.
+Matching on the word `execute` alone would fire on every pass-through query in
+every study that talks to a database, which is why the rule matches `call`
+followed by `execute`.
+
+
 ## Risk
 
 ### RISK001 — Single point of failure

@@ -24,6 +24,7 @@ pub fn all() -> Vec<Box<dyn Rule>> {
         Box::new(traceability::ExternalInclude),
         Box::new(traceability::UndefinedMacro),
         Box::new(traceability::ExternalInput),
+        Box::new(traceability::GeneratedCode),
         Box::new(risk::SinglePointOfFailure),
         Box::new(risk::ComplexityHotspot),
         Box::new(risk::CircularDependency),

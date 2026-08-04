@@ -1462,10 +1462,11 @@ code that does not run. It also would not have covered the case it was written
 for — a macro invoked through `call execute` is indistinguishable from an
 uncalled one by edges alone.
 
-**Left open:** a driver that builds its calls with `call execute` has control
-flow Klew genuinely cannot follow, and nothing reports it. That belongs on the
-driver, not on the parameters of whatever it happens to invoke.
-`messy_study/programs/17_driver_call_execute.sas` is the fixture waiting for it.
+**Closed by TRACE005.** A driver that builds its calls with `call execute` has
+control flow Klew cannot follow, and it now says so on the driver rather than
+on the parameters of whatever it happens to invoke.
+`messy_study/programs/17_driver_call_execute.sas` was the fixture waiting for
+it.
 
 ---
 

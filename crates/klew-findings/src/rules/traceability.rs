@@ -7,8 +7,10 @@ use klew_model::{
     UnresolvableReason,
 };
 
+use klew_lexer::TokenKind;
+
 use crate::{
-    context::AnalysisContext,
+    context::{AnalysisContext, ProgramView},
     rule::{Draft, DraftBuilder, Rule},
 };
 
@@ -395,4 +397,133 @@ impl Rule for ExternalInput {
 
         drafts
     }
+}
+
+/// TRACE005 — a program that writes the code it runs.
+///
+/// `call execute` and `dosubl` hand SAS a string to submit. What that string
+/// says depends on data, so the steps this program runs, and the datasets they
+/// touch, do not exist anywhere in the source.
+///
+/// This is a limitation and not a defect: driving a build from a control table
+/// is a deliberate, sensible technique and a study using it is not doing
+/// anything wrong. What matters is that the lineage picture around it is
+/// incomplete in a way no amount of reading the code would fix, and that a
+/// report which stayed quiet here would show the program touching nothing at
+/// all — which is the one thing that is definitely untrue.
+pub struct GeneratedCode;
+
+impl Rule for GeneratedCode {
+    fn id(&self) -> RuleId {
+        RuleId::new("TRACE005")
+    }
+    fn aggregation(&self) -> crate::rule::Aggregation {
+        crate::rule::Aggregation::PerRule
+    }
+    fn thing(&self) -> &'static str {
+        "programs that write the code they run"
+    }
+    fn category(&self) -> FindingCategory {
+        FindingCategory::Traceability
+    }
+    fn kind(&self) -> FindingKind {
+        FindingKind::Limitation
+    }
+    fn default_severity(&self) -> Severity {
+        Severity::Medium
+    }
+
+    fn evaluate(&self, context: &AnalysisContext) -> Vec<Draft> {
+        context
+            .programs
+            .iter()
+            .filter(|program| !context.is_ignored("TRACE005", program.path))
+            .filter_map(|program| {
+                let calls = generated_calls(program);
+                let (how, at) = calls.first()?;
+
+                Some(
+                    DraftBuilder::at(
+                        *at,
+                        Evidence::GeneratedCode {
+                            program: program.path.to_string(),
+                            how: (*how).to_string(),
+                            occurrences: calls.len() as u32,
+                        },
+                    )
+                    .title(format!(
+                        "{} builds the code it runs, with {how}",
+                        program.path
+                    ))
+                    .labelled(format!("{} — {how}", program.path))
+                    .detail(
+                        "The steps this program runs are assembled from data while it \
+                         runs, so what it reads and writes is not in the source and \
+                         cannot be. Everything shown for this program is what Klew could \
+                         see around the generated part, not the whole of it.",
+                    )
+                    .remedy(
+                        "Nothing to fix — this is a technique, not a mistake. If the \
+                         lineage through here has to be shown to somebody, the control \
+                         table that drives it is the document that answers them, and a \
+                         log from a real run is the only thing that proves what ran.",
+                    )
+                    .about(program.entity)
+                    .build(),
+                )
+            })
+            .collect()
+    }
+}
+
+/// Every place a program hands SAS a string to submit, with how it does it.
+///
+/// Two forms, both meaning the same thing to a reader and to Klew:
+///
+/// * `call execute(...)` — queues text for after the step.
+/// * `dosubl(...)` — submits it immediately, mid-step.
+///
+/// Matched on the call itself rather than on the string it builds. What the
+/// string contains is the part nobody can know, which is the entire point.
+fn generated_calls(program: &ProgramView) -> Vec<(&'static str, klew_model::SourceSpan)> {
+    let tokens = &program.lexed.tokens;
+    let source = &program.lexed.source;
+    let mut out = Vec::new();
+
+    let significant: Vec<usize> = (0..tokens.len())
+        .filter(|i| tokens.get(*i).is_some_and(|t| !t.is_trivia()))
+        .collect();
+
+    for (position, index) in significant.iter().enumerate() {
+        let Some(token) = tokens.get(*index) else {
+            continue;
+        };
+        if token.kind != TokenKind::Word {
+            continue;
+        }
+        let word = token.text(source).to_ascii_lowercase();
+
+        // `dosubl` stands alone; `call execute` is two words, and `execute`
+        // on its own is a PROC SQL statement that means something else
+        // entirely.
+        if word == "dosubl" {
+            out.push(("dosubl", token.span));
+            continue;
+        }
+        if word != "call" {
+            continue;
+        }
+        let Some(next) = significant
+            .get(position + 1)
+            .and_then(|i| tokens.get(*i))
+            .filter(|t| t.kind == TokenKind::Word)
+        else {
+            continue;
+        };
+        if next.text(source).eq_ignore_ascii_case("execute") {
+            out.push(("call execute", token.span));
+        }
+    }
+
+    out
 }

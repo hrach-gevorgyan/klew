@@ -295,6 +295,12 @@ pub enum Evidence {
         depth: u32,
         threshold: u32,
     },
+    /// TRACE005
+    GeneratedCode {
+        program: String,
+        how: String,
+        occurrences: u32,
+    },
     /// RUN001, RUN002. `what` is "log" or "listing" — spelled out rather
     /// than named `kind`, which serde reserves for the enum tag.
     MissingArtifact {

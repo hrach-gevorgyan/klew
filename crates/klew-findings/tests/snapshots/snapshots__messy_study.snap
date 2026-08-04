@@ -2,7 +2,7 @@
 source: crates/klew-findings/tests/snapshots.rs
 expression: "render(\"messy_study\")"
 ---
-13 findings
+14 findings
 
 [Problem/High] RISK003 macros/mstd_setup.sas and macros/mstd_util.sas depend on each other in a loop @ 9:1
   macros/mstd_setup.sas needs macros/mstd_util.sas needs macros/mstd_setup.sas. Whichever runs first sees the other half-defined, so this works today only by accident of call order.
@@ -79,6 +79,10 @@ expression: "render(\"messy_study\")"
   - QC.ADSL_DIFF @ programs/14_qc_adsl.sas:35
   - WORK.ENROLLMENT @ programs/18_import_external.sas:10
   - WORK.DEV_FLAGGED @ programs/18_import_external.sas:27
+
+[Limitation/Medium] TRACE005 programs/17_driver_call_execute.sas builds the code it runs, with call execute @ 14:4
+  The steps this program runs are assembled from data while it runs, so what it reads and writes is not in the source and cannot be. Everything shown for this program is what Klew could see around the generated part, not the whole of it.
+  do: Nothing to fix — this is a technique, not a mistake. If the lineage through here has to be shown to somebody, the control table that drives it is the document that answers them, and a log from a real run is the only thing that proves what ran.
 
 [Limitation/Info] TRACE001 2 dataset names that could not be followed @ 15:8
   The name is only known while the job runs. Lineage stops here: the flow is real, it just cannot be traced from the source.
