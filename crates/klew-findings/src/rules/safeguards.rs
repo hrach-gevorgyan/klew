@@ -283,7 +283,10 @@ impl Rule for MergeWithoutIn {
         FindingCategory::Risk
     }
     fn default_severity(&self) -> Severity {
-        Severity::Medium
+        // A note, not a defect. Whether the absence of a record means anything
+        // is a question about the data, and only the person who wrote the step
+        // can answer it.
+        Severity::Info
     }
 
     fn evaluate(&self, context: &AnalysisContext) -> Vec<Draft> {
@@ -295,7 +298,12 @@ impl Rule for MergeWithoutIn {
                 if !merge.has_by || merge.datasets.len() < 2 {
                     continue;
                 }
-                if merge.in_count >= merge.datasets.len() {
+                // Only when nobody asked. `merge a(in=x) b;` is how the pattern
+                // is normally written on purpose: the flag goes on the side
+                // whose absence means something, and the other side does not
+                // need one. Firing there reported deliberate, idiomatic code,
+                // which is most of the merges in any study.
+                if merge.in_count > 0 {
                     continue;
                 }
                 if context.is_ignored("SAFE011", &merge.datasets.join(",")) {

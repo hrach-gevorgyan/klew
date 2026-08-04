@@ -1415,6 +1415,60 @@ extra flag, and it would have to be tested and documented forever.
 
 ---
 
+## D037 — A rule fires on the place that can answer the question
+**Status:** accepted
+**Date:** 2026-08-04
+
+**Context:** A rule-by-rule review with the domain expert produced one question
+about TRACE001 that turned out to be the whole problem: *"it shows that there
+is a macro and the user uses it — what is the logic to show it as an issue?"*
+
+On `abc001_study`, TRACE001 reported 23 unfollowable dataset names. Twenty-two
+were macro parameters used inside the macro that declares them:
+
+```sas
+%macro sortu(data=, out=, by=);
+   proc sort data=&data out=&out nodupkey; by &by; run;
+%mend sortu;
+```
+
+Every one of those was correct code. `&data` is unknown *there* because the
+macro is generic — that is what a macro is for. The lineage question has an
+answer, and the answer lives at each call site, where the argument is written
+out literally.
+
+**Decision:** TRACE001 does not report a macro variable that is a parameter of
+the innermost macro whose body contains the reference. SAFE011 gets the same
+treatment from the other direction: it fired whenever *any* contributor to a
+`MERGE` lacked `IN=`, which reported `merge a(in=x) b;` — the idiomatic form —
+and it now fires only when no contributor carries one, at Info.
+
+**Consequences:** abc001 goes from 23 TRACE001 rows to 1, and the 1 is
+`&evtsrc`, a macro variable nothing in the study ever assigns. That is the
+finding worth having: either it comes from outside the scanned folder or the
+name is a typo and the step reads an empty dataset.
+
+The general rule this is an instance of: **a finding belongs on the code that
+could answer it.** A gap reported against a macro body points the reader at the
+one place in the study that can never hold the answer, no matter how carefully
+they read it. Before adding a rule, ask what the reader does next — if the
+honest answer is "nothing, that code is fine", the rule is pointing at the
+wrong line.
+
+Rejected: suppressing only where the macro has a visible call site. It reads as
+more careful and is worse. A macro nothing calls is DEAD001's finding, said
+plainly; adding "and its lineage cannot be followed" says nothing new about
+code that does not run. It also would not have covered the case it was written
+for — a macro invoked through `call execute` is indistinguishable from an
+uncalled one by edges alone.
+
+**Left open:** a driver that builds its calls with `call execute` has control
+flow Klew genuinely cannot follow, and nothing reports it. That belongs on the
+driver, not on the parameters of whatever it happens to invoke.
+`messy_study/programs/17_driver_call_execute.sas` is the fixture waiting for it.
+
+---
+
 ## Template for new entries
 
 ```

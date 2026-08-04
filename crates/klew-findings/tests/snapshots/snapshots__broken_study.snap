@@ -55,10 +55,9 @@ expression: "render(\"broken_study\")"
   Reading stopped part way through: string literal is never closed; the rest of the file is inside it. Anything below that point was not analysed, so problems there are absent from this report.
   do: If SAS runs this file without complaint, this is a Klew bug worth reporting. If SAS also complains, the file has an unclosed quote or comment worth fixing regardless.
 
-[Limitation/Info] TRACE001 4 dataset names that could not be followed @ 17:19
+[Limitation/Info] TRACE001 3 dataset names that could not be followed @ 19:9
   The name is only known while the job runs. Lineage stops here: the flow is real, it just cannot be traced from the source.
   do: Nothing to fix. If someone needs the lineage here proven, the answer is a log from a real run — static analysis cannot supply it.
-  - &ds — built at run time @ programs/missing_mend.sas:17
   - &srclib..&target._&stamp — computed by %sysfunc @ programs/unresolvable.sas:19
   - &source — depends on a branch @ programs/unresolvable.sas:20
   - &&ds&i — built at run time @ programs/unresolvable.sas:27

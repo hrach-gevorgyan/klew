@@ -52,6 +52,20 @@ impl Rule for UnresolvableReference {
                 continue;
             };
 
+            // A macro's own parameter, used inside that macro's body, is not a
+            // gap in the study's lineage. `%macro sortit(data=, out=); data
+            // &out; set &data; run; %mend;` is how every shared macro is
+            // written: the name is unknown *here* because the macro is
+            // generic, and the lineage question is answered at each call site,
+            // where the argument is a literal.
+            //
+            // abc001 reported twenty-two of these against one real gap. A card
+            // that is 96% correct code teaches a reader to skip it, and the
+            // real one goes with it.
+            if is_own_macro_parameter(context, edge, raw_text) {
+                continue;
+            }
+
             drafts.push(
                 DraftBuilder::at(
                     edge.at,
@@ -80,6 +94,70 @@ impl Rule for UnresolvableReference {
 
         drafts
     }
+}
+
+/// Whether `raw_text` names a parameter of the macro whose body this edge sits
+/// in.
+///
+/// A parameter is unknown *inside* the body because the macro is generic —
+/// that is what a macro is. The lineage question is answered at each call site,
+/// where the argument is written out, and reporting the body instead points a
+/// reader at the one place that can never hold the answer.
+///
+/// A macro nothing calls still gets suppressed here. That is DEAD001's finding
+/// and it says it plainly; adding "and its lineage cannot be followed" says
+/// nothing DEAD001 has not, about code that does not run.
+///
+/// Innermost macro only. A nested macro that uses the *outer* macro's parameter
+/// is a different case and stays reported, because the value reaches it through
+/// a scope Klew has not followed.
+fn is_own_macro_parameter(
+    context: &AnalysisContext,
+    edge: &klew_model::Edge,
+    raw_text: &str,
+) -> bool {
+    let Some(name) = macro_variable_name(raw_text) else {
+        return false;
+    };
+    let Some(program) = context.program_by_file(edge.at.file) else {
+        return false;
+    };
+
+    program
+        .parsed
+        .blocks
+        .iter()
+        .flat_map(|block| block.walk())
+        .filter(|block| contains_line(block.span, edge.at.line_start))
+        .filter_map(|block| match &block.kind {
+            klew_sas::BlockKind::MacroDef { params, .. } => Some((block.span, params)),
+            _ => None,
+        })
+        // The innermost enclosing macro is the one with the latest start.
+        .max_by_key(|(span, _)| span.line_start)
+        .is_some_and(|(_, params)| {
+            params
+                .iter()
+                .any(|param| param.name.eq_ignore_ascii_case(&name))
+        })
+}
+
+/// The bare name in a macro-variable reference: `&out`, `&out.`, `&&out` all
+/// give `out`.
+///
+/// Returns `None` for anything with more structure than a single reference —
+/// `&lib..&member` is two names and is not one macro's parameter.
+fn macro_variable_name(raw_text: &str) -> Option<String> {
+    let trimmed = raw_text.trim().trim_end_matches('.');
+    let name = trimmed.trim_start_matches('&');
+    if name.is_empty() || !name.chars().all(|c| c.is_alphanumeric() || c == '_') {
+        return None;
+    }
+    Some(name.to_string())
+}
+
+fn contains_line(span: klew_model::SourceSpan, line: u32) -> bool {
+    span.line_start <= line && line <= span.line_end
 }
 
 /// The reason in a few words, for the row it belongs to.

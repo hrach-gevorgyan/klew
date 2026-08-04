@@ -40,6 +40,7 @@ problem rather than one occurrence, because the card may stand for fourteen.
 **Detects:** A dataset name that could not be statically resolved, so lineage through it cannot be verified.
 **Evidence:** raw text, `UnresolvableReason`, span
 **Why it matters:** If a regulator asks how a deliverable was derived and part of the chain is dynamic, that gap should be known in advance, not discovered during inspection.
+**Not reported inside a macro body:** A macro parameter used in the macro that declares it is not a lineage gap. `%macro sortu(data=, out=); proc sort data=&data out=&out; run; %mend;` is what a macro *is* — the name is unknown there because the code is generic, and the question is answered at each call site. abc001 reported twenty-two of these against one real gap; a card that is 96% correct code teaches a reader to skip it, and the real one goes with it.
 **Why it is not a defect:** The code is almost always correct — a name built by `call symput` is ordinary SAS, not a mistake. It was originally High severity, which put six unfixable items at the top of the first report and taught the reader to distrust the list. The one reason worth acting on is `UnknownMacroVariable`, where the variable is never assigned anywhere and the name may be a typo; the remedy text says so and stays quiet for the rest.
 
 ### TRACE002 — Include outside project boundary
@@ -252,10 +253,11 @@ Rounding to a published precision is legitimate; a criterion added to make a fai
 
 `&SYSINFO` anywhere in the file counts. Requiring it within N lines of the compare would fire on the ordinary habit of checking several comparisons together at the end.
 
-### SAFE011 — MERGE without IN= on every contributor
-**Severity:** Medium
-**Detects:** A `MERGE` with `BY` where fewer contributors carry `IN=` than there are datasets.
-**Why it matters:** A subject present in only one input still produces a row, with the other side's variables missing. That is how someone outside the population ends up counted.
+### SAFE011 — MERGE where no contributor carries IN=
+**Severity:** Info
+**Detects:** A `MERGE` with `BY` where *no* contributor carries `IN=`.
+**Why it matters:** A subject present in only one input still produces a row, with the other side's variables missing, and nothing in the step says whether that was intended.
+**Why Info, and why not "fewer than all":** It used to fire whenever any contributor lacked `IN=`, which reported `merge a(in=x) b;` — the idiomatic form, where the flag goes on the side whose absence means something and the other side does not need one. That is most of the merges in any study. Whether an absent record matters is a question about the data that only the author can answer, so this is a note, not a defect.
 
 ## Formats
 

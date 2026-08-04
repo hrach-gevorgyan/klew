@@ -176,3 +176,47 @@ fn a_hardcoded_path_in_the_setup_folder_is_not_a_finding() {
         after[0].title
     );
 }
+
+/// A macro's own parameters are not a traceability gap. `%macro sortit(data=,
+/// out=); data &out; set &data; run; %mend;` is how every shared macro in every
+/// study is written — the names are unresolvable *inside the body* because the
+/// macro is generic, which is the point of it.
+///
+/// Before this, abc001 reported 23 of these and one real gap. Twenty-two rows
+/// of "lineage could not be followed" against correct code is how a reader
+/// learns to skip the whole card, taking the real one with it.
+#[test]
+fn a_macro_parameter_inside_its_own_body_is_not_a_lineage_gap() {
+    let project = load("abc001_study");
+    let found = only(&findings(&project), "TRACE001");
+
+    // A single occurrence is not aggregated, so the name is on the title.
+    let named: Vec<String> = found
+        .iter()
+        .flat_map(|f| {
+            if f.instances.is_empty() {
+                vec![f.title.clone()]
+            } else {
+                f.instances.iter().map(|i| i.label.clone()).collect()
+            }
+        })
+        .collect();
+
+    for text in &named {
+        for param in ["&data", "&out", "&ds", "&denom"] {
+            assert!(
+                !text.contains(param),
+                "{param} is a parameter of the macro it appears in: {text}"
+            );
+        }
+    }
+
+    // What must survive: a macro variable nothing in the study ever assigns.
+    // That one is worth a look — either it comes from outside the scanned
+    // folder, or the name is a typo and the step reads an empty dataset.
+    assert_eq!(named.len(), 1, "one real gap remains: {named:?}");
+    assert!(
+        named[0].contains("&evtsrc"),
+        "the genuine gap must still be reported: {named:?}"
+    );
+}

@@ -80,15 +80,11 @@ expression: "render(\"messy_study\")"
   - WORK.ENROLLMENT @ programs/18_import_external.sas:10
   - WORK.DEV_FLAGGED @ programs/18_import_external.sas:27
 
-[Limitation/Info] TRACE001 6 dataset names that could not be followed @ 12:9
+[Limitation/Info] TRACE001 2 dataset names that could not be followed @ 15:8
   The name is only known while the job runs. Lineage stops here: the flow is real, it just cannot be traced from the source.
   do: Nothing to fix. If someone needs the lineage here proven, the answer is a log from a real run — static analysis cannot supply it.
-  - &outds — built at run time @ macros/m_unused_legacy.sas:12
-  - &inds — built at run time @ macros/m_unused_legacy.sas:13
   - &evtsrc — set by call symput @ programs/09_adam_adtte.sas:15
   - &ttelib..&ttends — set by call symput @ programs/09_adam_adtte.sas:26
-  - &tgt — built at run time @ programs/17_driver_call_execute.sas:20
-  - &src — built at run time @ programs/17_driver_call_execute.sas:21
 
 [Limitation/Info] TRACE004 12 starting inputs to this study @ 11:16
   Read by this study and created somewhere else — raw data, a transfer, another study area, or a library set up before this code runs.
