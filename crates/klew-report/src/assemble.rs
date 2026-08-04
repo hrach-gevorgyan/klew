@@ -5,8 +5,8 @@ use std::collections::HashMap;
 use klew_graph::ProjectGraph;
 use klew_metrics::ProjectAnalysis;
 use klew_model::{
-    AuditResult, ConfigSnapshot, Entity, FileEntry, FileId, Finding, ProjectMeta, ProjectMetrics,
-    SCHEMA_VERSION,
+    AuditResult, ConfigSnapshot, Entity, Evidence, FileEntry, FileId, Finding, ProjectMeta,
+    ProjectMetrics, SCHEMA_VERSION,
 };
 
 pub struct ReportInput<'a> {
@@ -153,7 +153,24 @@ pub fn build(input: ReportInput) -> AuditResult {
 }
 
 /// The lines around a finding, for a reader who cannot open the file.
+///
+/// Not every finding has any. A file on disk — an empty listing, a deliverable
+/// that never arrived, a file nothing here builds — is a fact about a folder,
+/// and the nearest line of code is a place to start looking rather than
+/// evidence for the claim. Printed as a snippet it reads as the cause, which
+/// is how "output/t_14_3_5_lbshift.lst is empty" came to be illustrated with
+/// seven lines of `proc format`.
 fn snippet_for(finding: &Finding, sources: &HashMap<FileId, String>) -> Option<String> {
+    if matches!(
+        finding.evidence,
+        Evidence::EmptyArtifact { .. }
+            | Evidence::MissingArtifact { .. }
+            | Evidence::OrphanedArtifact { .. }
+            | Evidence::OrphanedOutput { .. }
+    ) {
+        return None;
+    }
+
     let span = finding.locations.first()?;
     let source = sources.get(&span.file)?;
 

@@ -398,10 +398,7 @@ impl Rule for EmptyArtifact {
         empty
             .into_iter()
             .map(|artifact| {
-                let at = artifact
-                    .program
-                    .as_deref()
-                    .and_then(|path| context.programs.iter().find(|p| p.path == path))
+                let at = owning_program(context, artifact)
                     .map(span_of)
                     .unwrap_or_else(|| span_of(anchor));
 
@@ -517,6 +514,42 @@ fn resolvable(resolution: &klew_model::Resolution) -> bool {
 /// `adsl.xpt` because the transfer spec asked for one, and both are talking
 /// about the same deliverable. A rule that treated that as a mismatch would
 /// report the one thing here that is working.
+/// The program a file on disk belongs to.
+///
+/// `artifact.program` is set when the filename matches a program's stem, which
+/// covers logs and QC listings. It is empty for a listing named after the
+/// *output* rather than the program — `t_14_3_5_lbshift.lst` — and the report
+/// used to fall back to the first program in the study, which put "this
+/// listing is empty" against `config/study_formats.sas:7` with seven lines of
+/// `proc format` printed underneath as though they were the cause.
+///
+/// The graph has the answer: find the Output entity the file is named after,
+/// then whoever writes it.
+fn owning_program<'a>(
+    context: &'a AnalysisContext,
+    artifact: &klew_model::RunArtifact,
+) -> Option<&'a ProgramView<'a>> {
+    if let Some(path) = artifact.program.as_deref() {
+        if let Some(view) = context.programs.iter().find(|p| p.path == path) {
+            return Some(view);
+        }
+    }
+
+    let key = deliverable_key(&artifact.path);
+    let output =
+        context.graph.entities().iter().find(|e| {
+            e.kind == klew_model::EntityKind::Output && deliverable_key(&e.name) == key
+        })?;
+
+    let writer = context
+        .graph
+        .edges()
+        .iter()
+        .find(|e| e.to == output.id && e.kind == klew_model::EdgeKind::Writes)?;
+
+    context.programs.iter().find(|p| p.entity == writer.from)
+}
+
 fn deliverable_key(name: &str) -> String {
     let name = name.rsplit(['/', '\\']).next().unwrap_or(name);
     let stem = match name.rsplit_once('.') {
