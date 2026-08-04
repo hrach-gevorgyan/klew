@@ -142,6 +142,30 @@ pub struct StepContext {
 
 ---
 
+## The four stages
+
+```rust
+pub enum DataStage { Collected, Standardised, Analysis, Result }
+```
+
+Every clinical study is built in the same four stages and the industry names
+them the same way everywhere, so that vocabulary is what a lineage picture
+should be drawn in — it is the one thing a study lead, a statistician and a
+regulator already share.
+
+It is also what makes a chain readable. `ChainLink.stage` turns thirteen
+datasets into three groups: thirteen nodes is a graph dump, `ADAE from SDTM.AE
+from RAW.AE` is a sentence.
+
+Derived from the library name, and `None` where Klew has no basis for an
+opinion. A study with a library called `derived` gets no stage for it rather
+than the closest guess: a picture that files a dataset under the wrong stage is
+read as fact, one that leaves it unplaced is read as a gap, and only the second
+is true. `WORK` is deliberately absent — scratch space is not a stage, and the
+chain already skips it.
+
+---
+
 ## The run, as a person describes it
 
 ```rust

@@ -13,6 +13,7 @@ mod product;
 mod resolution;
 mod result;
 mod span;
+mod stage;
 
 pub use artifact::{ArtifactKind, RunArtifact};
 pub use diagnostic::{DiagnosticKind, ParseDiagnostic};
@@ -31,3 +32,4 @@ pub use result::{
     LogLevel, LogSummary, ProjectMeta, RunBand, RunOrder, SCHEMA_VERSION,
 };
 pub use span::SourceSpan;
+pub use stage::DataStage;

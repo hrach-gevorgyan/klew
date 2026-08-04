@@ -51,6 +51,11 @@ pub struct Deliverable {
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
 pub struct ChainLink {
     pub entity: EntityId,
+    /// Which of the four stages this dataset belongs to, where its library
+    /// says. `None` where Klew has no basis for an opinion — a real answer,
+    /// and better than the nearest guess (see [`crate::DataStage`]).
+    #[serde(default)]
+    pub stage: Option<crate::DataStage>,
     /// The program that produced `entity` from the step before it.
     pub via_program: EntityId,
     /// Steps back from the deliverable, starting at 1.

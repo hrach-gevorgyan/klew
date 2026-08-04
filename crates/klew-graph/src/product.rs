@@ -84,6 +84,7 @@ fn milestone_chain(graph: &ProjectGraph, from: EntityId) -> Vec<klew_model::Chai
                         entity,
                         via_program,
                         depth,
+                        stage: klew_model::DataStage::from_library(&e.name),
                     });
                     milestones.push(entity);
                 }

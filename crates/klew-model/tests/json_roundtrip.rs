@@ -438,11 +438,13 @@ fn audit_result() -> AuditResult {
             programs: vec![EntityId(1)],
             chain: vec![
                 klew_model::ChainLink {
+                    stage: Some(klew_model::DataStage::Analysis),
                     entity: EntityId(3),
                     via_program: EntityId(1),
                     depth: 1,
                 },
                 klew_model::ChainLink {
+                    stage: Some(klew_model::DataStage::Analysis),
                     entity: EntityId(4),
                     via_program: EntityId(1),
                     depth: 2,
