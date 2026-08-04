@@ -134,7 +134,43 @@ pub fn run(
             },
         )
         .collect();
-    let analysis = analyse(&metric_inputs, &graph, &metrics_config);
+    let mut analysis = analyse(&metric_inputs, &graph, &metrics_config);
+
+    /* A driver repeating itself is not duplicated code.
+     *
+     * `90_run_all.sas` is thirty `%include` lines with a header comment each,
+     * and the detector found twenty-seven duplicated lines in it. Right about
+     * the tokens, wrong about the meaning: repetition is the *form* of a
+     * driver, the way a table of contents repeats. There is nothing to extract
+     * and nothing to fix, so the finding could only ever be dismissed — and a
+     * report whose largest duplication finding is always dismissed teaches a
+     * reader to skim the ones that are not.
+     *
+     * Dropped here, once, so the rule and the report agree. Only groups that
+     * are *entirely* inside drivers go: a driver sharing a block with a
+     * production program is a different claim and still worth making.
+     */
+    let drivers: std::collections::BTreeSet<FileId> = files
+        .iter()
+        .enumerate()
+        .filter(|(_, file)| {
+            graph
+                .find(
+                    klew_model::EntityKind::Program,
+                    &klew_sas::normalize_path(&file.path),
+                )
+                .and_then(|entity| roles.get(&entity.id))
+                .is_some_and(|role| *role == klew_model::ProgramRole::Driver)
+        })
+        .map(|(index, _)| FileId(index as u32))
+        .collect();
+
+    analysis.clones.retain(|group| {
+        !group
+            .occurrences
+            .iter()
+            .all(|occurrence| drivers.contains(&occurrence.file))
+    });
 
     let program_views: Vec<ProgramView> = files
         .iter()

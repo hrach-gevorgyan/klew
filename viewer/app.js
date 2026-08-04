@@ -263,13 +263,7 @@
     ]);
   }
 
-  function tile(n, what, sub) {
-    return el("div", { class: "tile" }, [
-      el("div", { class: "tile-n", text: String(n) }),
-      el("div", { class: "tile-what", text: what }),
-      sub ? el("div", { class: "tile-sub", text: sub }) : null,
-    ]);
-  }
+
 
   /* A section, foldable.
    *
@@ -461,41 +455,7 @@
    * not know what PROC SQL is; "database queries" they understand, and a
    * programmer still recognises it. */
 
-  function censusTiles() {
-    var m = DATA.metrics || {};
-    var census = m.step_census || {};
-    // SAS step names, as written. "database queries" was a translation
-    // nobody asked for: PROC SQL is what the programming plan says, and a
-    // reader who does not know it is not helped by being told something else.
-    var merged = census;
 
-    var host = el("div", { class: "tiles" });
-    host.appendChild(
-      tile(m.program_count || 0, "programs", count(m.total_loc || 0) + " lines in all")
-    );
-    host.appendChild(tile(m.macro_count || 0, "macros", "see Building blocks"));
-    host.appendChild(
-      tile(
-        m.permanent_dataset_count || 0,
-        "datasets kept",
-        (m.work_dataset_count || 0) + " more are temporary"
-      )
-    );
-
-    Object.keys(merged)
-      .map(function (word) {
-        return [word, merged[word]];
-      })
-      .sort(function (a, b) {
-        return b[1] - a[1];
-      })
-      .slice(0, 5)
-      .forEach(function (row) {
-        host.appendChild(tile(row[1], row[0]));
-      });
-
-    return host;
-  }
 
 
   // ==================================================== What runs, and when
@@ -1176,34 +1136,43 @@
   /* Every program, measured.
    *
    * Klew computes all of this and the report was showing almost none of it.
-   * An audit is a document somebody signs; "how big, how involved, how well
-   * explained, how much depends on it" is the table they read before they do.
+   * An audit is a document somebody signs; "how big, how much branching, how
+   * well explained, how much depends on it" is the table they read first.
    *
-   * Sorted by risk, because the first question is which file to open. The
-   * score's components are on the entity in the JSON — the column here is the
-   * summary, and the detail panel breaks it down. */
+   * Four of the seven columns used to be named for the thing that computes
+   * them rather than the thing they tell you — "decision points", "deepest
+   * nesting", "used by", "unresolved names". They are named for the question
+   * they answer now, and the ones that still need a sentence get one in the
+   * legend underneath: once, rather than in every row.
+   *
+   * "How involved" is gone as a column. It was the branch count drawn a second
+   * time as a bar, in the column next to the number — a chart of one value
+   * against itself, costing a column to say the same thing twice. The bar sits
+   * under the number now.
+   */
   function viewMetrics(root) {
     var programs = entitiesOf("Program")
       .filter(function (e) {
         return e.metrics;
       })
       .sort(function (a, b) {
-        return (b.metrics.risk ? b.metrics.risk.total : 0) - (a.metrics.risk ? a.metrics.risk.total : 0);
+        return b.metrics.cyclomatic_complexity - a.metrics.cyclomatic_complexity;
       });
 
     if (!programs.length) return;
 
-    // The widest program sets the scale for the bar. Drawing the same number
-    // twice -- once as a figure and once as a length -- is what lets a lead
-    // see the shape of the study down the column while a programmer reads the
-    // value, and it is a better use of a wide screen than spreading the
-    // columns further apart.
     var busiest = Math.max.apply(
       null,
       programs.map(function (p) {
         return p.metrics.cyclomatic_complexity;
       })
     );
+
+    var host = section(
+      "Every program, measured",
+      "Most branching first. A long program with deep nesting and almost no comments is the combination worth opening."
+    );
+    host.appendChild(metricsLegend());
 
     var body = el("tbody");
     programs.forEach(function (p) {
@@ -1213,41 +1182,43 @@
 
       body.appendChild(
         el("tr", {}, [
-          el("td", {}, [entityLink(p, progName(p))]),
-          el("td", { class: "num", text: count(m.loc) }),
-          el("td", { class: "num", text: String(m.cyclomatic_complexity) }),
-          el("td", { class: "num" + (comments < 5 ? " thin" : ""), text: comments + "%" }),
-          el("td", { class: "num", text: String(m.max_nesting_depth) }),
-          el("td", { class: "num", text: String(m.fan_in) }),
-          el("td", { class: "num", text: String(m.unresolvable_ref_count) }),
-          el("td", { class: "bar-cell" }, [
-            el("span", { class: "bar" }, [
-              el("span", {
-                class: "bar-fill" + (comments < 5 && share > 0.25 ? " hot" : ""),
-                style: "width:" + Math.round(share * 100) + "%",
-              }),
-            ]),
+          el("td", { class: "tight" }, [entityLink(p, progName(p))]),
+          el("td", { class: "num tight", text: count(m.loc) }),
+          // The number over its own bar. One column, both readings.
+          el("td", { class: "num tight branch-cell" }, [
+            el("span", { class: "branch-n", text: String(m.cyclomatic_complexity) }),
+            el("span", {
+              class: "branch-bar" + (comments < 5 && share > 0.25 ? " hot" : ""),
+              style: "width:" + Math.round(share * 100) + "%",
+            }),
           ]),
+          el("td", {
+            class: "num tight" + (comments < 5 ? " thin" : ""),
+            text: comments + "%",
+          }),
+          el("td", { class: "num tight", text: String(m.max_nesting_depth) }),
+          el("td", { class: "num tight", text: String(m.fan_in) }),
+          el("td", {
+            class: "num tight" + (m.unresolvable_ref_count ? " warnish" : ""),
+            text: String(m.unresolvable_ref_count),
+          }),
+          el("td", { class: "pad" }),
         ])
       );
     });
 
-    var host = section(
-      "Every program, measured",
-      "Sorted with the most involved first. A thin comment share on a long, deeply nested program is the combination worth opening."
-    );
     host.appendChild(
-      el("table", { class: "grid metrics" }, [
+      el("table", { class: "grid grid-hug metrics" }, [
         el("thead", {}, [
           el("tr", {}, [
             el("th", { class: "tight", text: "Program" }),
-            el("th", { class: "num", text: "Lines" }),
-            el("th", { class: "num", text: "Decision points" }),
-            el("th", { class: "num", text: "Comments" }),
-            el("th", { class: "num", text: "Deepest nesting" }),
-            el("th", { class: "num", text: "Used by" }),
-            el("th", { class: "num", text: "Unresolved names" }),
-            el("th", { text: "How involved" }),
+            el("th", { class: "num tight", text: "Lines" }),
+            el("th", { class: "num tight", text: "Branches" }),
+            el("th", { class: "num tight", text: "Comments" }),
+            el("th", { class: "num tight", text: "Nesting" }),
+            el("th", { class: "num tight", text: "Read by" }),
+            el("th", { class: "num tight", text: "Names built at run time" }),
+            el("th", { class: "pad" }),
           ]),
         ]),
         body,
@@ -1255,6 +1226,36 @@
     );
     root.appendChild(host);
   }
+
+  /* What each column is, in one clause each. Under the table rather than in a
+   * tooltip: a reader who does not know what "branches" counts is not going to
+   * discover it by hovering, and a reader who does know skips four lines. */
+  function metricsLegend() {
+    var host = el("dl", { class: "legend" });
+    [
+      [
+        "Branches",
+        "how many places the program can take a different path — every if, select, do-while and where. A high number is not a defect; it is how much has to be held in the head at once.",
+      ],
+      [
+        "Nesting",
+        "how deep the deepest if-inside-a-do-inside-an-if goes. Past about five, the condition a line runs under stops being readable from the line.",
+      ],
+      [
+        "Read by",
+        "how many other programs use something this one writes. A change here reaches all of them.",
+      ],
+      [
+        "Names built at run time",
+        "dataset names assembled from macro variables, so Klew cannot say what was read or written. Lineage through these lines is unverified.",
+      ],
+    ].forEach(function (row) {
+      host.appendChild(el("dt", { text: row[0] }));
+      host.appendChild(el("dd", { text: row[1] }));
+    });
+    return host;
+  }
+
 
   /* Every log, every pattern, with counts.
    *
@@ -3213,7 +3214,7 @@
       id: "health",
       title: "Codebase health",
       lede: "Whether this code is in a state somebody can keep working on.",
-      sections: [viewMetrics, viewDuplication, viewCensus],
+      sections: [viewCensus, viewMetrics, viewDuplication],
     },
     {
       id: "inventory",
@@ -3262,11 +3263,70 @@
     root.appendChild(host);
   }
 
+/* What kind of work this study does.
+   *
+   * The three tiles that used to lead this card — programs, macros, datasets
+   * kept — are the header line at the top of every page, and repeating them
+   * here said nothing new. What is left is the part the header cannot carry:
+   * the mix of steps, which is the one place a reader can see at a glance that
+   * this study is 121 DATA steps and 51 PROC SQLs rather than the other way
+   * round. That is a fact about how it was written, and it is what belongs in
+   * a card about the health of the code.
+   *
+   * Shown as a proportion, not a count. "PROC SORT 60" is a number nobody has
+   * a reference for; sixty sorts against a hundred and twenty-one data steps
+   * is a shape somebody recognises.
+   */
   function viewCensus(root) {
-    var host = section("What this study is made of");
-    host.appendChild(censusTiles());
+    var census = (DATA.metrics || {}).step_census || {};
+    var steps = Object.keys(census).map(function (name) {
+      return { name: name, n: census[name] };
+    });
+    if (!steps.length) return;
+
+    var total = steps.reduce(function (sum, step) {
+      return sum + step.n;
+    }, 0);
+
+    var host = section(
+      "What kind of work this study does",
+      count(total) + " steps in all. The mix is what tells you how it was written."
+    );
+
+    var widest = Math.max.apply(
+      null,
+      steps.map(function (step) {
+        return step.n;
+      })
+    );
+
+    var list = el("div", { class: "mix" });
+    steps
+      .sort(function (a, b) {
+        return b.n - a.n;
+      })
+      .forEach(function (step) {
+        list.appendChild(
+          el("div", { class: "mix-row" }, [
+            el("span", { class: "mix-name mono", text: step.name.toLowerCase() }),
+            el("span", { class: "mix-track" }, [
+              el("span", {
+                class: "mix-fill",
+                style: "width:" + Math.round((step.n / widest) * 100) + "%",
+              }),
+            ]),
+            el("span", { class: "mix-n", text: String(step.n) }),
+            el("span", {
+              class: "mix-pct muted",
+              text: Math.round((step.n / total) * 100) + "%",
+            }),
+          ])
+        );
+      });
+    host.appendChild(list);
     root.appendChild(host);
   }
+
 
   // ================================================================ SEARCH
 
