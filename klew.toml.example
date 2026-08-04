@@ -75,6 +75,32 @@ staleness_days    = 365
 unresolvable_refs = 5
 
 # ---------------------------------------------------------------------------
+# Folder structure
+#
+# Several rules are only correct once they know which folder is which. A
+# hardcoded path in a setup program is where a path belongs; the same line in a
+# derivation program is a finding, and without this block Klew reports both.
+#
+# Klew guesses the structure from folder names it recognises and prints what it
+# worked out at the start of every run. Check that line. Where it is wrong, or
+# where your folders are named something it cannot know, write the structure
+# here.
+#
+# Writing ANY of these replaces detection entirely rather than adding to it,
+# so list every folder you have, not just the one Klew got wrong.
+#
+# Paths are relative to the project root. A folder claims everything beneath it,
+# and the deepest match wins, so "programs" and "programs/qc" can both be listed.
+#
+# [layout]
+# setup    = ["setup"]              # libnames, filerefs, global options
+# macros   = ["macros"]             # shared macro definitions
+# programs = ["pgm/sdtm", "pgm/adam", "pgm/tlf"]
+# qc       = ["qc"]                 # independent QC or validation programs
+# output   = ["output"]             # where deliverables land; holds no code
+# logs     = ["logs"]               # where run logs land; holds no code
+
+# ---------------------------------------------------------------------------
 # Deliverables
 #
 # Klew recognises `ods rtf file=`, `ods pdf file=`, `proc export outfile=` and

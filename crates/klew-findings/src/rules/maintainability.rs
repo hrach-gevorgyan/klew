@@ -333,6 +333,19 @@ impl Rule for HardcodedPath {
         let mut drafts = Vec::new();
 
         for program in &context.programs {
+            // A hardcoded path in a setup program is the right answer, not a
+            // defect. Something has to name the machine eventually, and doing
+            // it in one place is the remedy this rule recommends everywhere
+            // else — reporting it there punished studies for being correct.
+            //
+            // Only skipped where a setup folder is actually known. An empty
+            // layout means Klew could not tell, and silently excusing every
+            // program on that basis would turn an unrecognised structure into
+            // a way to hide findings.
+            if context.layout.is_in(program.path, klew_model::Area::Setup) {
+                continue;
+            }
+
             for (span, path) in
                 klew_metrics::hardcoded_path_spans(&program.lexed.tokens, &program.lexed.source)
             {
@@ -361,6 +374,8 @@ impl Rule for HardcodedPath {
         drafts
     }
 }
+
+/// Trims a long path to its tail for use in a title, where the interesting
 /// part is the end and the full text is one line below anyway.
 fn short_path(path: &str) -> String {
     const MAX: usize = 40;

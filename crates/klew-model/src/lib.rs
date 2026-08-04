@@ -6,6 +6,7 @@ mod edge;
 mod entity;
 mod finding;
 mod ids;
+mod layout;
 mod metrics;
 mod product;
 mod resolution;
@@ -20,6 +21,7 @@ pub use finding::{
     Severity,
 };
 pub use ids::{EntityId, FileId, FindingId, RuleId};
+pub use layout::{Area, Layout};
 pub use metrics::{EntityMetrics, ProjectMetrics, RiskComponent, RiskScore};
 pub use product::{ChainLink, Deliverable, Impact, QcCoverage};
 pub use resolution::{Resolution, UnresolvableReason};

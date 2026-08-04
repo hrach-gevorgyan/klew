@@ -53,6 +53,10 @@ pub struct AnalysisContext<'a> {
     /// provided — which is not the same as a clean run, and the rules that
     /// read this must not treat it as one.
     pub logs: Vec<klew_model::LogSummary>,
+    /// Where this study keeps its things, configured or detected. Empty means
+    /// unknown, which every rule must read as an absence of evidence rather
+    /// than as evidence that no such folder exists.
+    pub layout: klew_model::Layout,
     /// Passed in rather than read from the clock, so a run is reproducible.
     pub now: i64,
 }

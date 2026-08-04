@@ -119,6 +119,9 @@ pub struct Config {
     /// Which libraries QC coverage is reported for. ADaM by default; some
     /// shops double-programme SDTM too and can say so.
     pub qc_scope: klew_graph::QcScope,
+    /// The study's folder structure. Empty unless `[layout]` was written;
+    /// detection fills it in later, at the point the file list is known.
+    pub layout: klew_model::Layout,
 }
 
 impl Default for Config {
@@ -141,6 +144,7 @@ impl Default for Config {
             output_macros: Vec::new(),
             roles: klew_graph::RoleConfig::default(),
             qc_scope: Default::default(),
+            layout: klew_model::Layout::default(),
         }
     }
 }
@@ -198,6 +202,50 @@ struct RawConfig {
     outputs: RawOutputs,
     #[serde(default)]
     roles: RawRoles,
+    #[serde(default)]
+    layout: RawLayout,
+}
+
+/// Where the study keeps its things.
+///
+/// Every field is a list of directories, project-relative. Writing any of them
+/// replaces detection outright for that run: a team that has written the
+/// structure down has said what it is, and merging a guess into it would
+/// produce a layout nobody wrote.
+#[derive(Debug, Default, Deserialize)]
+#[serde(deny_unknown_fields)]
+struct RawLayout {
+    #[serde(default)]
+    setup: Vec<String>,
+    #[serde(default)]
+    macros: Vec<String>,
+    #[serde(default)]
+    programs: Vec<String>,
+    #[serde(default)]
+    qc: Vec<String>,
+    #[serde(default)]
+    output: Vec<String>,
+    #[serde(default)]
+    logs: Vec<String>,
+}
+
+impl RawLayout {
+    fn into_layout(self) -> klew_model::Layout {
+        use klew_model::Area;
+        let pairs = [
+            (Area::Setup, self.setup),
+            (Area::Macros, self.macros),
+            (Area::Programs, self.programs),
+            (Area::Qc, self.qc),
+            (Area::Output, self.output),
+            (Area::Logs, self.logs),
+        ];
+        klew_model::Layout::new(
+            pairs
+                .into_iter()
+                .flat_map(|(area, dirs)| dirs.into_iter().map(move |dir| (area, dir))),
+        )
+    }
 }
 
 #[derive(Debug, Default, Deserialize)]
@@ -354,6 +402,8 @@ impl RawConfig {
                 .overrides
                 .insert(klew_graph::normalize_path(path), parsed);
         }
+
+        config.layout = self.layout.into_layout();
 
         for entry in self.outputs.macros {
             // An unrecognised kind is a typo worth surfacing, but not worth

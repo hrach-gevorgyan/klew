@@ -22,14 +22,33 @@ pub struct DiscoveredFile {
 /// permission problem on one file is not a reason to refuse to analyse the
 /// other nine hundred (`CONSTRAINTS.md` C8).
 pub fn discover(root: &Path) -> (Vec<DiscoveredFile>, Vec<String>) {
-    let mut found = Vec::new();
-    let mut notes = Vec::new();
-    walk(root, root, &mut found, &mut notes);
-    found.sort_by(|a, b| a.path.cmp(&b.path));
+    let (found, _, notes) = discover_all(root);
     (found, notes)
 }
 
-fn walk(dir: &Path, root: &Path, found: &mut Vec<DiscoveredFile>, notes: &mut Vec<String>) {
+/// As [`discover`], and also the project-relative paths of everything that is
+/// not a `.sas` file.
+///
+/// Those paths are never read — only their names matter. Layout detection needs
+/// them because a folder holding RTFs and a folder holding programs can have
+/// the same name, and what is in it is the only thing that says which is which.
+pub fn discover_all(root: &Path) -> (Vec<DiscoveredFile>, Vec<String>, Vec<String>) {
+    let mut found = Vec::new();
+    let mut other = Vec::new();
+    let mut notes = Vec::new();
+    walk(root, root, &mut found, &mut other, &mut notes);
+    found.sort_by(|a, b| a.path.cmp(&b.path));
+    other.sort();
+    (found, other, notes)
+}
+
+fn walk(
+    dir: &Path,
+    root: &Path,
+    found: &mut Vec<DiscoveredFile>,
+    other: &mut Vec<String>,
+    notes: &mut Vec<String>,
+) {
     let entries = match fs::read_dir(dir) {
         Ok(entries) => entries,
         Err(error) => {
@@ -52,7 +71,7 @@ fn walk(dir: &Path, root: &Path, found: &mut Vec<DiscoveredFile>, notes: &mut Ve
             if SKIPPED.contains(&name.as_str()) || name.starts_with('.') {
                 continue;
             }
-            walk(&path, root, found, notes);
+            walk(&path, root, found, other, notes);
             continue;
         }
 
@@ -61,6 +80,7 @@ fn walk(dir: &Path, root: &Path, found: &mut Vec<DiscoveredFile>, notes: &mut Ve
             .and_then(|e| e.to_str())
             .is_some_and(|e| e.eq_ignore_ascii_case("sas"));
         if !is_sas {
+            other.push(relative(&path, root));
             continue;
         }
 

@@ -432,16 +432,25 @@ fn audit_command(args: &[String]) -> Result<(), String> {
         return Err(format!("{} is not a directory", root.display()));
     }
 
-    let config =
+    let mut config =
         klew_cli::config::Config::load_from_project(&root).map_err(|error| error.to_string())?;
 
-    let (files, notes) = discover(&root);
+    let (files, other, notes) = klew_cli::discover::discover_all(&root);
     for note in &notes {
         eprintln!("skipped: {note}");
     }
     if files.is_empty() {
         return Err(format!("no .sas files under {}", root.display()));
     }
+
+    // Several rules are only correct once they know which folder is which, so
+    // the structure is settled before anything reads it. Detection is printed
+    // rather than applied quietly: a guess nobody sees is a guess nobody can
+    // correct.
+    let sas_paths: Vec<String> = files.iter().map(|f| f.path.clone()).collect();
+    let configured = !config.layout.is_empty();
+    config.layout = klew_cli::layout::resolve(&config.layout, &sas_paths, &other);
+    report_layout(&config.layout, configured);
 
     // A malformed baseline stops the run. Ignoring it would mean reporting
     // findings the team believes they have already accepted, which is exactly
@@ -568,4 +577,32 @@ fn report_summary(audit: &klew_model::AuditResult, include_snippets: bool) {
     if !include_snippets {
         eprintln!("source snippets omitted (--no-snippets); spans are retained");
     }
+}
+
+/// Prints the folder structure the run will use.
+///
+/// Detection guesses, and a guess nobody sees is a guess nobody can correct.
+/// Printing it makes the first thing a reader checks Klew's reading of their
+/// study — and the message names the config block, so disagreeing with it takes
+/// one edit rather than a search through the docs.
+fn report_layout(layout: &klew_model::Layout, configured: bool) {
+    if layout.is_empty() {
+        eprintln!(
+            "layout: no recognised folders. Rules that depend on knowing setup \
+             from production code will treat every program the same. Set \
+             [layout] in klew.toml to fix that."
+        );
+        return;
+    }
+
+    let source = if configured {
+        "from klew.toml"
+    } else {
+        "detected"
+    };
+    let mut parts: Vec<String> = Vec::new();
+    for (area, prefix) in layout.entries() {
+        parts.push(format!("{}={prefix}", area.label()));
+    }
+    eprintln!("layout ({source}): {}", parts.join("  "));
 }

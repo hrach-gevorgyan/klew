@@ -161,6 +161,10 @@ pub fn context_for<'a>(
         // No logs in the rule fixtures: the LOG family is covered end to end
         // by klew-cli/tests/logs.rs, which has real ones.
         logs: Vec::new(),
+        // Unknown by default, which is how a project with no klew.toml and an
+        // unrecognised structure is analysed. Tests about a specific layout
+        // set it explicitly.
+        layout: Default::default(),
         now: project.now,
     }
 }

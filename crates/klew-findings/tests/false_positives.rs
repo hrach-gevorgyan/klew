@@ -142,3 +142,37 @@ fn a_utility_macro_everything_calls_is_still_a_finding() {
         hubs.iter().map(|f| &f.title).collect::<Vec<_>>()
     );
 }
+
+/// The setup folder is where a path *should* be written down, and HARD001
+/// reporting it there told studies off for doing the thing the rule's own
+/// remedy recommends: set the root once, in one place.
+#[test]
+fn a_hardcoded_path_in_the_setup_folder_is_not_a_finding() {
+    use klew_model::{Area, Layout};
+
+    let project = load("abc001_study");
+
+    // Without a known layout the rule cannot tell setup from anything else,
+    // and must keep reporting — an unrecognised structure is not a licence to
+    // go quiet.
+    let unknown = common::context_for(&project, Default::default(), Vec::new());
+    let before = only(&klew_findings::evaluate(&unknown), "HARD001");
+    assert!(
+        !before.is_empty(),
+        "study_setup.sas hardcodes /prod/studies/abc001/..."
+    );
+
+    let mut known = common::context_for(&project, Default::default(), Vec::new());
+    known.layout = Layout::new([(Area::Setup, "config".to_string())]);
+    let after = only(&klew_findings::evaluate(&known), "HARD001");
+
+    // What survives is the one path outside setup: an ad-hoc program pointing
+    // at somebody's own Documents folder, which is exactly the case the rule
+    // exists for.
+    assert_eq!(after.len(), 1, "one path survives, in 91_adhoc_review.sas");
+    assert!(
+        after[0].title.contains("jsmith"),
+        "the surviving path is the ad-hoc one: {}",
+        after[0].title
+    );
+}

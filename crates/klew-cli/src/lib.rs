@@ -6,5 +6,6 @@ pub mod baseline;
 pub mod config;
 pub mod discover;
 pub mod identity;
+pub mod layout;
 pub mod logs;
 pub mod mermaid;

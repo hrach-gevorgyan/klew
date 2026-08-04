@@ -171,6 +171,7 @@ pub fn run(
         severity_overrides: config.severity_overrides.clone(),
         ignores: config.rule_ignores.clone(),
         logs: logs.clone(),
+        layout: config.layout.clone(),
         now: options.now,
     };
     let (mut findings, checks) = klew_findings::evaluate_with_checks(&context);
