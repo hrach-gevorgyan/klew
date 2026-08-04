@@ -974,14 +974,28 @@ p {
    collapse the same way. They looked identical to a section header and did
    nothing when clicked, which is a difference nobody should have to find by
    trying. */
+/* The title takes the space; the count sits at the end.
+
+   `justify-content: space-between` was right when this row held two things.
+   Adding the marker made the title the middle child of three, and
+   space-between centred it — the run order came out looking like a wedding
+   invitation. The title claiming the free space puts everything back on the
+   left where a column of headings is read. */
 .band-head {
   display: flex;
-  justify-content: space-between;
   align-items: baseline;
-  gap: 16px;
+  gap: 10px;
   margin-bottom: 11px;
   cursor: pointer;
   list-style: none;
+}
+
+.band-title {
+  flex: 1 1 auto;
+}
+
+.band-count {
+  flex: 0 0 auto;
 }
 
 .band-head::-webkit-details-marker {

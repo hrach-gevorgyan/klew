@@ -541,15 +541,20 @@
   function viewRunOrder(root) {
     var bands = (DATA.run_order || {}).bands || [];
 
-    root.appendChild(
-      section(
-        "What runs, and when",
-        "Grouped by what each part of the run is for. Only the numbered steps had to wait for the one before them."
-      )
+    /* The bands go **inside** the section.
+     *
+     * They were appended beside it, so collapsing the section took its heading
+     * and its one-line blurb away and left ten cards of content sitting on the
+     * page under a closed header. That is what "the collapse does not work"
+     * was: it worked exactly, on almost nothing. */
+    var host = section(
+      "What runs, and when",
+      "Grouped by what each part of the run is for. Only the numbered steps had to wait for the one before them."
     );
+    root.appendChild(host);
 
     if (!bands.length) {
-      root.appendChild(el("p", { class: "state", text: "No run order could be worked out." }));
+      host.appendChild(el("p", { class: "state", text: "No run order could be worked out." }));
       return;
     }
 
@@ -558,17 +563,17 @@
        * with a heading that looked exactly like the collapsible ones above
        * them and did nothing when clicked — which is the kind of difference
        * nobody should have to learn by trying. */
-      var host = el("details", {
+      var card = el("details", {
         class: "band" + (band.step ? " band-step" : ""),
         open: "",
       });
-      host.appendChild(
+      card.appendChild(
         el("summary", { class: "band-head" }, [
           el("div", { class: "band-title", text: bandTitle(band) }),
           el("div", { class: "band-count", text: plural(band.programs.length, "program") }),
         ])
       );
-      host.appendChild(
+      card.appendChild(
         el(
           "div",
           { class: "band-items" },
@@ -578,8 +583,8 @@
         )
       );
       var note = BAND_NOTES[band.title];
-      if (note) host.appendChild(el("div", { class: "band-note", text: note }));
-      root.appendChild(host);
+      if (note) card.appendChild(el("div", { class: "band-note", text: note }));
+      host.appendChild(card);
     });
   }
 
@@ -605,13 +610,6 @@
   // ======================================== What breaks if something changes
 
   function viewImpact(root) {
-    root.appendChild(
-      section(
-        "What breaks if something changes",
-        "The question a new data cut raises: if this changes, what has to run again, and which results could move?"
-      )
-    );
-
     var ranked = (DATA.impact || [])
       .map(function (i) {
         return {
@@ -627,14 +625,23 @@
         return b.programs.length - a.programs.length;
       });
 
+    /* One section, not a titled one holding nothing and an untitled one
+     * holding everything. A header with only a blurb under it collapses to
+     * nothing visible and leaves its content on the page, which reads as a
+     * disclosure that does not work. */
+    var picker = section(
+      "What breaks if something changes",
+      "The question a new data cut raises: if this changes, what has to run again, and which results could move?"
+    );
+    root.appendChild(picker);
+
     if (!ranked.length) {
-      root.appendChild(
+      picker.appendChild(
         el("p", { class: "state", text: "Nothing here has anything downstream of it." })
       );
       return;
     }
 
-    var picker = section("Pick something");
     var select = el("select", { class: "picker" });
     ranked.forEach(function (row, index) {
       select.appendChild(el("option", { value: String(index), text: row.entity.name }));
@@ -643,7 +650,6 @@
 
     var answer = el("div", { class: "impact-answer" });
     picker.appendChild(answer);
-    root.appendChild(picker);
 
     function show(index) {
       var row = ranked[index];
