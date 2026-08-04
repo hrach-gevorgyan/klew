@@ -1196,10 +1196,24 @@
 
     if (!programs.length) return;
 
+    // The widest program sets the scale for the bar. Drawing the same number
+    // twice -- once as a figure and once as a length -- is what lets a lead
+    // see the shape of the study down the column while a programmer reads the
+    // value, and it is a better use of a wide screen than spreading the
+    // columns further apart.
+    var busiest = Math.max.apply(
+      null,
+      programs.map(function (p) {
+        return p.metrics.cyclomatic_complexity;
+      })
+    );
+
     var body = el("tbody");
     programs.forEach(function (p) {
       var m = p.metrics;
       var comments = m.loc ? Math.round((m.comment_lines / m.loc) * 100) : 0;
+      var share = busiest ? m.cyclomatic_complexity / busiest : 0;
+
       body.appendChild(
         el("tr", {}, [
           el("td", {}, [entityLink(p, progName(p))]),
@@ -1209,6 +1223,14 @@
           el("td", { class: "num", text: String(m.max_nesting_depth) }),
           el("td", { class: "num", text: String(m.fan_in) }),
           el("td", { class: "num", text: String(m.unresolvable_ref_count) }),
+          el("td", { class: "bar-cell" }, [
+            el("span", { class: "bar" }, [
+              el("span", {
+                class: "bar-fill" + (comments < 5 && share > 0.25 ? " hot" : ""),
+                style: "width:" + Math.round(share * 100) + "%",
+              }),
+            ]),
+          ]),
         ])
       );
     });
@@ -1228,6 +1250,7 @@
             el("th", { class: "num", text: "Deepest nesting" }),
             el("th", { class: "num", text: "Used by" }),
             el("th", { class: "num", text: "Unresolved names" }),
+            el("th", { text: "How involved" }),
           ]),
         ]),
         body,
@@ -2483,30 +2506,57 @@
       title: "Issues & fixes",
       lede: "What to do, in the order it matters.",
       sections: [viewFix],
+      count: function () {
+        return String(
+          worklist().filter(function (i) {
+            return i.rank <= 2;
+          }).length
+        );
+      },
     },
     {
       id: "trace",
       title: "Traceability",
       lede: "Where every result came from, and what moves if something changes.",
       sections: [viewDiagram, viewTrace, viewImpact],
+      count: function () {
+        var res = results();
+        return (
+          res.filter(function (d) {
+            return d.traceable;
+          }).length +
+          "/" +
+          res.length
+        );
+      },
     },
     {
       id: "health",
       title: "Codebase health",
       lede: "Whether this code is in a state somebody can keep working on.",
       sections: [viewMetrics, viewDuplication, viewCensus],
+      count: function () {
+        return String((DATA.metrics || {}).program_count || 0);
+      },
     },
     {
       id: "inventory",
       title: "Inventory",
       lede: "What is actually here.",
       sections: [viewPrograms, viewMacros, viewFormats, viewMacroVariables, viewLibraries],
+      count: function () {
+        var m = DATA.metrics || {};
+        return String((m.program_count || 0) + (m.macro_count || 0));
+      },
     },
     {
       id: "run",
       title: "The run",
       lede: "Whether it ran, and whether the evidence is there.",
       sections: [viewRunOrder, viewQcCoverage, viewIndependence, viewLogs, viewArtifacts],
+      count: function () {
+        return String((DATA.logs || []).length);
+      },
     },
     {
       id: "about",
@@ -2585,7 +2635,13 @@
     var tabs = el("nav", { class: "tabs" });
     var buttons = {};
     MENUS.forEach(function (menu) {
-      var button = el("button", { type: "button", class: "tab", text: menu.title });
+      var button = el("button", { type: "button", class: "tab" }, [
+        el("span", { class: "tab-name", text: menu.title }),
+        // The count is what makes the menu bar readable without opening
+        // anything: a programmer sees where the work is, a lead sees the
+        // shape of the study, and neither has to click to find out.
+        menu.count ? el("span", { class: "tab-count", text: menu.count() }) : null,
+      ]);
       button.addEventListener("click", function () {
         select(menu.id);
       });
