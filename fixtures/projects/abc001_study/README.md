@@ -167,6 +167,15 @@ about a rule that fires on absence.
   observations, `22_tlf_lb_shift.log` shows the shift table read zero rows,
   and the listing was created anyway. Three files, one failure, and only the
   third is visible to somebody checking that the outputs are all there.
+- **RUN006, a deliverable with no file.** `27_tlf_eg_qtc.sas` writes
+  `t_14_3_6_qtc` and nothing of that name is in the folder. The program ran --
+  its log is there and clean -- so the table went somewhere else, and the
+  shell is missing from what ships.
+- **RUN007, a file nothing here builds.** `csr_tables_abc001.pdf` and
+  `f_14_2_2_lbbox.png`. The first is the legitimate case, assembled outside the
+  study; the second is a figure whose program is gone. Klew cannot tell them
+  apart, which is why the rule is Info and phrased as a question -- and why
+  both are here rather than only the suspicious one.
 - **RUN005, a program with no code**, is not exercised here. `broken_study`
   holds two, which is where an emptied-out file belongs.
 

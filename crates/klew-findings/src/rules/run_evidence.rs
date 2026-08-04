@@ -467,3 +467,226 @@ impl Rule for EmptyProgram {
             .collect()
     }
 }
+
+/// Whether Klew worked out this name well enough to look for a file with it.
+///
+/// A partially-resolved name is not enough: knowing the deliverable ends in
+/// `_ae` does not say what to look for in the folder.
+fn resolvable(resolution: &klew_model::Resolution) -> bool {
+    matches!(
+        resolution,
+        klew_model::Resolution::Literal | klew_model::Resolution::ResolvedMacroVar { .. }
+    )
+}
+
+/// The comparable form of a deliverable's name or a file's name.
+///
+/// Case is dropped, and so is a trailing extension. The extension has to go
+/// because the two sides disagree about it more often than not: a program says
+/// `%export_transfer(file=adsl)` and writes a `.csv`, the folder holds
+/// `adsl.xpt` because the transfer spec asked for one, and both are talking
+/// about the same deliverable. A rule that treated that as a mismatch would
+/// report the one thing here that is working.
+fn deliverable_key(name: &str) -> String {
+    let name = name.rsplit(['/', '\\']).next().unwrap_or(name);
+    let stem = match name.rsplit_once('.') {
+        // Only a recognised extension is stripped. `T_14_3_5_LBSHIFT` has no
+        // extension, and `L_16_2_4_2_CM` must not lose its `_2_CM`.
+        Some((base, ext)) if klew_model::ArtifactKind::from_extension(ext).is_some() => base,
+        _ => name,
+    };
+    stem.to_ascii_lowercase()
+}
+
+/// RUN006 — a deliverable the code produces, with no file to show for it.
+pub struct MissingDeliverable;
+
+impl Rule for MissingDeliverable {
+    fn id(&self) -> RuleId {
+        RuleId::new("RUN006")
+    }
+    fn aggregation(&self) -> crate::rule::Aggregation {
+        crate::rule::Aggregation::PerRule
+    }
+    fn thing(&self) -> &'static str {
+        "deliverables with no file in the output folder"
+    }
+    fn category(&self) -> FindingCategory {
+        FindingCategory::Traceability
+    }
+    fn default_severity(&self) -> Severity {
+        Severity::High
+    }
+
+    fn evaluate(&self, context: &AnalysisContext) -> Vec<Draft> {
+        if !has_any(context, ArtifactKind::Output) {
+            return Vec::new();
+        }
+
+        let present: BTreeSet<String> = context
+            .artifacts
+            .iter()
+            .filter(|a| a.kind == ArtifactKind::Output)
+            .map(|a| deliverable_key(&a.path))
+            .collect();
+
+        context
+            .graph
+            .entities()
+            .iter()
+            .filter(|entity| entity.kind == klew_model::EntityKind::Output)
+            .filter(|entity| !entity.is_synthetic)
+            // A name Klew could not work out cannot be looked for. TRACE001
+            // reports that, and claiming the file is missing on top of it
+            // would be asserting something Klew does not know.
+            .filter(|entity| resolvable(&entity.resolution))
+            .filter(|entity| !present.contains(&deliverable_key(&entity.name)))
+            .filter(|entity| !context.is_ignored("RUN006", &entity.name))
+            .filter_map(|entity| {
+                let at = entity.defined_at.or_else(|| {
+                    context
+                        .graph
+                        .edges()
+                        .iter()
+                        .find(|e| e.to == entity.id)
+                        .map(|e| e.at)
+                })?;
+
+                Some(
+                    DraftBuilder::at(
+                        at,
+                        Evidence::MissingArtifact {
+                            program: entity.name.clone(),
+                            what: "output file".to_string(),
+                        },
+                    )
+                    .title(format!("{} was produced, and is not there", entity.name))
+                    .labelled(entity.name.clone())
+                    .detail(
+                        "A program in this study writes this deliverable and no file of \
+                         that name is in the output folder. Either the program did not \
+                         run, or it ran and wrote somewhere else — and the shell it \
+                         belongs to is missing from what ships either way.",
+                    )
+                    .remedy(
+                        "Check whether the program ran and where it wrote. A deliverable \
+                         named in the code and absent from the folder is the one gap \
+                         nobody notices until the reviewer asks for it.",
+                    )
+                    .about(entity.id)
+                    .build(),
+                )
+            })
+            .collect()
+    }
+}
+
+/// RUN007 — a file in the output folder that nothing in this study builds.
+///
+/// Info, and worded as a question. Output folders legitimately hold things no
+/// program here produced: the compiled CSR, a define.xml, a cover letter, a
+/// figure drawn by hand. This cannot tell those from a table whose program was
+/// deleted, and it says so rather than guessing.
+pub struct UnexplainedOutput;
+
+impl Rule for UnexplainedOutput {
+    fn id(&self) -> RuleId {
+        RuleId::new("RUN007")
+    }
+    fn aggregation(&self) -> crate::rule::Aggregation {
+        crate::rule::Aggregation::PerRule
+    }
+    fn thing(&self) -> &'static str {
+        "files in the output folder nothing here builds"
+    }
+    fn category(&self) -> FindingCategory {
+        FindingCategory::Traceability
+    }
+    fn kind(&self) -> FindingKind {
+        FindingKind::Limitation
+    }
+    fn default_severity(&self) -> Severity {
+        Severity::Info
+    }
+
+    fn evaluate(&self, context: &AnalysisContext) -> Vec<Draft> {
+        if !has_any(context, ArtifactKind::Output) {
+            return Vec::new();
+        }
+
+        let declared: BTreeSet<String> = context
+            .graph
+            .entities()
+            .iter()
+            .filter(|entity| entity.kind == klew_model::EntityKind::Output)
+            .map(|entity| deliverable_key(&entity.name))
+            .collect();
+
+        // Deliverables whose name Klew could not work out. Any file here might
+        // be one of theirs, and the caveat on each finding says so.
+        //
+        // Going silent on the whole study instead was this rule's first draft.
+        // Nearly every study routes at least one deliverable through a wrapper
+        // that builds the name, so a blanket guard made the rule fire on
+        // almost nothing — and a rule that is quiet because it gave up is
+        // worse than one that reports with its limits attached, because only
+        // the second tells the reader which of the two it is doing.
+        let unresolved = context
+            .graph
+            .entities()
+            .iter()
+            .filter(|entity| entity.kind == klew_model::EntityKind::Output)
+            .filter(|entity| !resolvable(&entity.resolution))
+            .count();
+
+        let unexplained: Vec<_> = context
+            .artifacts
+            .iter()
+            .filter(|a| a.kind == ArtifactKind::Output)
+            .filter(|a| !declared.contains(&deliverable_key(&a.path)))
+            .filter(|a| !context.is_ignored("RUN007", &a.path))
+            .collect();
+
+        if unexplained.is_empty() {
+            return Vec::new();
+        }
+        let Some(anchor) = context.programs.first() else {
+            return Vec::new();
+        };
+
+        unexplained
+            .into_iter()
+            .map(|artifact| {
+                DraftBuilder::at(
+                    span_of(anchor),
+                    Evidence::OrphanedArtifact {
+                        path: artifact.path.clone(),
+                        what: "output".to_string(),
+                    },
+                )
+                .title(format!("Nothing in this study builds {}", artifact.path))
+                .labelled(artifact.path.clone())
+                .detail(if unresolved == 0 {
+                    "The file is in the output folder and no program here writes a \
+                     deliverable of that name. That is ordinary for a compiled report \
+                     or anything assembled by hand, and it is also what a table left \
+                     behind by a deleted program looks like."
+                        .to_string()
+                } else {
+                    format!(
+                        "The file is in the output folder and no program here writes a \
+                         deliverable of that name. Note that {unresolved} deliverable \
+                         name(s) in this study are built while the job runs and could \
+                         not be read, so this file may well be one of theirs."
+                    )
+                })
+                .remedy(
+                    "Worth one look to say which it is. If it is built elsewhere, that is \
+                     the answer and nothing needs doing; if nobody can say where it came \
+                     from, it should not be shipping.",
+                )
+                .build()
+            })
+            .collect()
+    }
+}

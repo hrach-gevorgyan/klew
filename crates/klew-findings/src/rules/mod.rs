@@ -61,6 +61,8 @@ pub fn all() -> Vec<Box<dyn Rule>> {
         Box::new(run_evidence::OrphanedArtifact),
         Box::new(run_evidence::EmptyArtifact),
         Box::new(run_evidence::EmptyProgram),
+        Box::new(run_evidence::MissingDeliverable),
+        Box::new(run_evidence::UnexplainedOutput),
         Box::new(formats::DuplicateFormat),
         Box::new(formats::UndefinedFormat),
     ]

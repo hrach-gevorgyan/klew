@@ -409,6 +409,40 @@ deleted. The folder lists it as a program and it does nothing.
 every statement in it does something, so it parses to blocks and is not
 reported.
 
+### RUN006 — A deliverable the code produces, with no file to show for it
+**Severity:** High
+**Detects:** An output entity whose name matches no file in the output folder.
+**Why it matters:** A program in this study writes it and it is not there.
+Either the program did not run, or it ran and wrote somewhere else, and the
+shell it belongs to is missing from what ships either way. This is the gap
+nobody notices until a reviewer asks for the table by number.
+**Matched on the stem, with the extension dropped.** The two sides disagree
+about the extension more often than not: a program says
+`%export_transfer(file=adsl)` and writes a `.csv`, the folder holds `adsl.xpt`
+because the transfer spec asked for one, and both are talking about the same
+deliverable. Treating that as a mismatch would report the one thing there that
+is working — which is what `RUN006_nearmiss` holds.
+**Silent on a deliverable whose name Klew could not read.** A name it could not
+work out cannot be looked for. TRACE001 reports that, and claiming the file is
+missing on top of it would assert something Klew does not know.
+
+### RUN007 — A file in the output folder nothing here builds
+**Kind:** Limitation
+**Severity:** Info
+**Detects:** An output file matching no deliverable any program in the study
+writes.
+**Why it is Info, and phrased as a question:** output folders legitimately hold
+things no program here produced — the compiled CSR, a define.xml, a cover
+letter, a figure drawn by hand. This rule cannot tell those from a table whose
+program was deleted at the last amendment, and it says so rather than guessing.
+**Where some deliverable names are unresolvable, it reports anyway and says how
+many.** Going silent on the whole study was this rule's first draft. Nearly
+every study routes at least one deliverable through a wrapper that builds the
+name, so a blanket guard made the rule fire on almost nothing — and a rule that
+is quiet because it gave up is worse than one that reports with its limits
+attached, because only the second tells the reader which of the two it is
+doing.
+
 ## Design rules for all findings
 
 1. **Deterministic text.** `detail` is generated from a template over structured `evidence`. Never free prose, never AI-generated. The same input always produces the same string.
