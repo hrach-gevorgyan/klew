@@ -296,7 +296,7 @@
 
   function producedFiles() {
     return (DATA.artifacts || []).filter(function (a) {
-      return a.kind === "Output";
+      return a.kind === "output";
     });
   }
 
@@ -328,26 +328,6 @@
   }
 
   // ==================================================== What's in this study
-
-  function viewContents(root) {
-    var libs = section(
-      "Libraries",
-      "Every libname this study assigns, and how many datasets Klew found in each."
-    );
-    libs.appendChild(libraryTable());
-    root.appendChild(libs);
-
-    var outs = section(
-      "What this study produces",
-      "Tables, listings, figures and transfers — and whether the file is actually in the output folder."
-    );
-    outs.appendChild(resultTable());
-    root.appendChild(outs);
-
-    var made = section("What this study is made of");
-    made.appendChild(censusTiles());
-    root.appendChild(made);
-  }
 
   function libraryTable() {
     var libs = entitiesOf("Library");
@@ -676,227 +656,6 @@
     );
     root.appendChild(widest);
   }
-
-  // ============================================= What's been double-checked
-
-  function viewQc(root) {
-    root.appendChild(
-      section(
-        "What's been double-checked",
-        "In this industry important results are programmed twice by two people and compared. This is what has been checked that way, and what has not."
-      )
-    );
-
-    var qc = qcByDataset();
-    var keys = Object.keys(qc);
-    var done = keys.filter(function (k) {
-      return qc[k].length > 0;
-    });
-
-    var datasets = section("Analysis datasets");
-    datasets.appendChild(
-      bigFact(
-        done.length + " of " + keys.length,
-        "have an independent checking program.",
-        done.length === keys.length ? "ok-strong" : "warn-strong"
-      )
-    );
-
-    var list = el("div", { class: "checklist" });
-    keys
-      .sort(function (a, b) {
-        return (byId[a] ? byId[a].name : a).localeCompare(byId[b] ? byId[b].name : b);
-      })
-      .forEach(function (key) {
-        var checkers = qc[key];
-        list.appendChild(
-          el("div", { class: "check-row" }, [
-            el("span", {
-              class: "mark " + (checkers.length ? "ok" : "off"),
-              text: checkers.length ? "✓" : "—",
-            }),
-            entityLink(byId[key]),
-            el("span", {
-              class: "check-by",
-              text: checkers.length
-                ? "checked by " +
-                  checkers
-                    .map(function (id) {
-                      return label(byId[id]);
-                    })
-                    .join(", ")
-                : "not checked",
-            }),
-          ])
-        );
-      });
-    datasets.appendChild(list);
-    root.appendChild(datasets);
-
-    var res = results();
-    var n = checkedResults();
-    var outs = section("Results");
-    outs.appendChild(
-      n === 0
-        ? el("p", {
-            class: "state warn",
-            text:
-              "No table, listing or figure has an independent checking program. Each of the " +
-              res.length +
-              " results this study produces rests on one programmer having been right.",
-          })
-        : bigFact(n + " of " + res.length, "have one.")
-    );
-    root.appendChild(outs);
-
-    var independence = section(
-      "Are the checks independent?",
-      "A check only proves something if the second program was written from scratch. If it was copied from the first, the comparison always passes and proves nothing."
-    );
-    independence.appendChild(independenceList());
-    root.appendChild(independence);
-  }
-
-  function independenceList() {
-    var host = el("div", { class: "checklist" });
-    var flagged = {};
-
-    FINDINGS.filter(function (f) {
-      return checkName(f.rule).indexOf("Checking programs that look copied") === 0;
-    }).forEach(function (f) {
-      var rows = f.instances && f.instances.length ? f.instances : [{ label: f.title }];
-      rows.forEach(function (i) {
-        flagged[i.label] = true;
-        host.appendChild(
-          el("div", { class: "check-row" }, [
-            el("span", { class: "mark warn", text: "!" }),
-            el("span", { text: i.label }),
-            el("span", { class: "check-by", text: "worth reviewing" }),
-          ])
-        );
-      });
-    });
-
-    programsOf("QC").forEach(function (p) {
-      if (flagged[label(p)]) return;
-      host.appendChild(
-        el("div", { class: "check-row" }, [
-          el("span", { class: "mark ok", text: "✓" }),
-          entityLink(p),
-          el("span", { class: "check-by", text: "looks independent" }),
-        ])
-      );
-    });
-
-    if (!host.children.length) {
-      return el("p", { class: "state", text: "This study has no checking programs." });
-    }
-    return host;
-  }
-
-  // ========================================================= Building blocks
-
-  function viewBlocks(root) {
-    root.appendChild(
-      section(
-        "Building blocks",
-        "Macros, macro variables and formats, with where each is defined and how often it is used."
-      )
-    );
-
-    var macros = entitiesOf("Macro");
-    var used = macros.filter(function (m) {
-      return (edgesTo[m.id] || []).some(function (e) {
-        return e.kind === "Calls";
-      });
-    });
-
-    var m = section("Macros");
-    m.appendChild(bigFact(used.length + " of " + macros.length, "are used somewhere in this study."));
-    m.appendChild(macroTable(macros));
-    root.appendChild(m);
-
-    var formats = entitiesOf("Format");
-    if (formats.length) {
-      var f = section(
-        "Formats",
-        "Defined by PROC FORMAT. Two definitions of one format is a real problem: which applies depends on which was loaded last."
-      );
-      f.appendChild(
-        el(
-          "div",
-          { class: "linklist" },
-          formats
-            .sort(function (a, b) {
-              return a.name.localeCompare(b.name);
-            })
-            .map(function (e) {
-              return entityLink(e);
-            })
-        )
-      );
-      root.appendChild(f);
-    }
-
-    var vars = entitiesOf("MacroVariable");
-    if (vars.length) {
-      var v = section(
-        "Macro variables",
-        "Set by %let or passed as a parameter. One assigned while the job runs cannot be read from the code at all."
-      );
-      v.appendChild(
-        el(
-          "div",
-          { class: "linklist" },
-          vars
-            .slice()
-            .sort(function (a, b) {
-              return a.name.localeCompare(b.name);
-            })
-            .map(function (e) {
-              return entityLink(e);
-            })
-        )
-      );
-      root.appendChild(v);
-    }
-  }
-
-  function macroTable(macros) {
-    var body = el("tbody");
-    macros
-      .slice()
-      .sort(function (a, b) {
-        return a.name.localeCompare(b.name);
-      })
-      .forEach(function (macro) {
-        var callers = (edgesTo[macro.id] || []).filter(function (e) {
-          return e.kind === "Calls";
-        }).length;
-        body.appendChild(
-          el("tr", { class: callers ? "" : "dimmed" }, [
-            el("td", {}, [entityLink(macro)]),
-            el("td", {
-              class: "mono",
-              text: macro.defined_at ? fileById[macro.defined_at.file] : "defined elsewhere",
-            }),
-            el("td", { text: callers ? plural(callers, "place") : "nothing calls it" }),
-          ])
-        );
-      });
-
-    return el("table", { class: "grid" }, [
-      el("thead", {}, [
-        el("tr", {}, [
-          el("th", { text: "Name" }),
-          el("th", { text: "Defined in" }),
-          el("th", { text: "Used by" }),
-        ]),
-      ]),
-      body,
-    ]);
-  }
-
 
   // ================================================== What Klew couldn't see
 
@@ -1806,36 +1565,642 @@
     return host;
   }
 
+  // ============================================================== INVENTORY
+
+  /* What is actually here.
+   *
+   * The reference half of the report: a lead opens this to answer "where is
+   * that defined" and "what do I pass it", not to be told anything is wrong.
+   * Nothing here is a finding; the flags link across to the worklist. */
+  function viewMacros(root) {
+    var macros = entitiesOf("Macro");
+    if (!macros.length) return;
+
+    var used = macros.filter(function (m) {
+      return callersOf(m).length > 0;
+    });
+
+    var host = section(
+      "Macros",
+      used.length + " of " + macros.length + " are called somewhere in this study."
+    );
+
+    var body = el("tbody");
+    macros
+      .slice()
+      .sort(function (a, b) {
+        return a.name.localeCompare(b.name);
+      })
+      .forEach(function (macro) {
+        var callers = callersOf(macro).length;
+        body.appendChild(
+          el("tr", { class: callers ? "" : "dimmed" }, [
+            el("td", {}, [entityLink(macro, "%" + macro.name.toLowerCase())]),
+            // The signature, not a count. The first question about a macro you
+            // did not write is what to pass it.
+            el("td", { class: "mono args", text: "(" + (macro.params || []).join(", ") + ")" }),
+            el("td", {
+              class: "mono",
+              text: macro.defined_at
+                ? shortWhere(macro.defined_at)
+                : macro.is_external
+                  ? "outside this study"
+                  : "not found",
+            }),
+            el("td", { class: "num", text: callers ? String(callers) : "—" }),
+          ])
+        );
+      });
+
+    host.appendChild(
+      el("table", { class: "grid" }, [
+        el("thead", {}, [
+          el("tr", {}, [
+            el("th", { text: "Macro" }),
+            el("th", { text: "Arguments" }),
+            el("th", { text: "Defined at" }),
+            el("th", { class: "num", text: "Called" }),
+          ]),
+        ]),
+        body,
+      ])
+    );
+    root.appendChild(host);
+  }
+
+  /* What a program writes, in one cell. Names it can, counts what it cannot:
+   * "work.dm, sdtm.dm, +1 built at run time" is honest about both halves,
+   * where listing the fabricated identity would put Klew's internals on the
+   * page and dropping it silently would overstate what is known. */
+  function writesText(names, unresolved) {
+    var parts = names.slice(0, 3);
+    if (names.length > 3) parts.push("+" + (names.length - 3) + " more");
+    if (unresolved) parts.push("+" + unresolved + " built at run time");
+    return parts.join(", ") || "—";
+  }
+
+  function callersOf(entity) {
+    return (edgesTo[entity.id] || []).filter(function (e) {
+      return e.kind === "Calls";
+    });
+  }
+
+  function shortWhere(span) {
+    var path = fileById[span.file] || "?";
+    return path.replace(/^.*\//, "") + ":" + span.line_start;
+  }
+
+  function viewFormats(root) {
+    var formats = entitiesOf("Format");
+    if (!formats.length) return;
+
+    /* Two definitions of one format is the finding worth having here, and the
+     * value counts are what make it concrete: `$AGEGRP` with six values in one
+     * file and five in another is a real difference, visible without opening
+     * either file. */
+    var defined = {};
+    (DATA.edges || []).forEach(function (e) {
+      if (e.kind !== "Defines") return;
+      var target = byId[e.to];
+      if (!target || target.kind !== "Format") return;
+      (defined[target.id] = defined[target.id] || []).push(e);
+    });
+
+    var host = section(
+      "Formats",
+      "Defined by PROC FORMAT. A format applied but never defined here is a run that will stop, or a value that silently shows as a code."
+    );
+
+    var body = el("tbody");
+    formats
+      .slice()
+      .sort(function (a, b) {
+        return a.name.localeCompare(b.name);
+      })
+      .forEach(function (format) {
+        var places = defined[format.id] || [];
+        body.appendChild(
+          el("tr", { class: places.length > 1 ? "flagged" : "" }, [
+            el("td", {}, [entityLink(format, format.name.toLowerCase())]),
+            el("td", {
+              class: "mono",
+              text: places.length
+                ? places
+                    .map(function (e) {
+                      return shortWhere(e.at);
+                    })
+                    .join("   ")
+                : "used, not defined here",
+            }),
+            el("td", {
+              class: "num",
+              text: format.value_count === null || format.value_count === undefined
+                ? "—"
+                : String(format.value_count),
+            }),
+          ])
+        );
+        if (places.length > 1) {
+          body.appendChild(
+            el("tr", { class: "flag-note" }, [
+              el("td", { colspan: "3" }, [
+                el("span", {
+                  text:
+                    "Defined in " +
+                    places.length +
+                    " places. Which one applies depends on which was loaded last.",
+                }),
+              ]),
+            ])
+          );
+        }
+      });
+
+    host.appendChild(
+      el("table", { class: "grid" }, [
+        el("thead", {}, [
+          el("tr", {}, [
+            el("th", { text: "Format" }),
+            el("th", { text: "Defined at" }),
+            el("th", { class: "num", text: "Values" }),
+          ]),
+        ]),
+        body,
+      ])
+    );
+    root.appendChild(host);
+  }
+
+  function viewMacroVariables(root) {
+    var vars = entitiesOf("MacroVariable");
+    if (!vars.length) return;
+
+    var host = section(
+      "Macro variables",
+      "Set by %let or passed as a parameter. One assigned while the job runs cannot be read from the code at all."
+    );
+    host.appendChild(
+      el(
+        "div",
+        { class: "linklist" },
+        vars
+          .slice()
+          .sort(function (a, b) {
+            return a.name.localeCompare(b.name);
+          })
+          .map(function (v) {
+            return entityLink(v, "&" + v.name.toLowerCase());
+          })
+      )
+    );
+    root.appendChild(host);
+  }
+
+  function viewPrograms(root) {
+    var programs = entitiesOf("Program");
+    if (!programs.length) return;
+
+    var logged = {};
+    (DATA.artifacts || []).forEach(function (a) {
+      if (a.kind === "log" && a.program) logged[a.program] = a.path;
+    });
+
+    var host = section(
+      "Programs",
+      plural(programs.length, "file") + ", with what each one is for and whether it left a log."
+    );
+
+    var body = el("tbody");
+    programs
+      .slice()
+      .sort(function (a, b) {
+        return String(a.raw_name).localeCompare(String(b.raw_name));
+      })
+      .forEach(function (p) {
+        // Synthetic entities are identities Klew fabricated for a name it
+        // could not resolve, like `&out@macros/m_core.sas:42`. They belong in
+        // the graph and in no list a person reads.
+        var writes = (edgesFrom[p.id] || [])
+          .filter(function (e) {
+            return e.kind === "Writes";
+          })
+          .map(function (e) {
+            return byId[e.to];
+          })
+          .filter(function (target) {
+            return target && !target.is_synthetic;
+          })
+          .map(dsName);
+        var unresolved = (edgesFrom[p.id] || []).filter(function (e) {
+          return e.kind === "Writes" && byId[e.to] && byId[e.to].is_synthetic;
+        }).length;
+
+        body.appendChild(
+          el("tr", {}, [
+            el("td", {}, [entityLink(p, progName(p))]),
+            el("td", { text: ROLE_WORDS[p.role] || "—" }),
+            el("td", { class: "mono", text: writesText(writes, unresolved) }),
+            el("td", {
+              class: logged[p.raw_name] ? "" : "muted",
+              text: logged[p.raw_name] ? "yes" : "no log",
+            }),
+          ])
+        );
+      });
+
+    host.appendChild(
+      el("table", { class: "grid" }, [
+        el("thead", {}, [
+          el("tr", {}, [
+            el("th", { text: "Program" }),
+            el("th", { text: "What it is" }),
+            el("th", { text: "Writes" }),
+            el("th", { text: "Log" }),
+          ]),
+        ]),
+        body,
+      ])
+    );
+    root.appendChild(host);
+  }
+
+  // ========================================================= CODEBASE HEALTH
+
+  /* Duplicated blocks, as pairs with both line ranges.
+   *
+   * "6 blocks of duplicated code" is a category. Two file:line ranges and a
+   * size is a decision somebody can make in a minute — and when one copy is
+   * corrected and the other is not, the ranges say which two files start
+   * disagreeing. */
+  function viewDuplication(root) {
+    var clones = DATA.clones || [];
+    if (!clones.length) return;
+
+    var host = section(
+      "Duplicated code",
+      plural(clones.length, "block") + " appearing in more than one place, largest first."
+    );
+
+    var body = el("tbody");
+    clones
+      .slice()
+      .sort(function (a, b) {
+        return b.lines - a.lines;
+      })
+      .forEach(function (group) {
+        body.appendChild(
+          el("tr", {}, [
+            el("td", { class: "num", text: plural(group.lines, "line") }),
+            el(
+              "td",
+              { class: "mono" },
+              group.occurrences.map(function (span, index) {
+                return el("span", { class: "dup-place" }, [
+                  index ? el("span", { class: "dup-eq", text: "  =  " }) : null,
+                  whereRange(span),
+                ]);
+              })
+            ),
+          ])
+        );
+      });
+
+    host.appendChild(
+      el("table", { class: "grid" }, [
+        el("thead", {}, [
+          el("tr", {}, [
+            el("th", { class: "num", text: "Size" }),
+            el("th", { text: "Where" }),
+          ]),
+        ]),
+        body,
+      ])
+    );
+    root.appendChild(host);
+  }
+
+  function whereRange(span) {
+    var path = (fileById[span.file] || "?").replace(/^.*\//, "");
+    var text = path + ":" + span.line_start + "-" + span.line_end;
+    var program = (DATA.entities || []).find(function (e) {
+      return e.kind === "Program" && e.raw_name === fileById[span.file];
+    });
+    if (!program) return el("span", { text: text });
+    var node = el("button", { type: "button", class: "where elink", text: text });
+    node.addEventListener("click", function () {
+      openDetail(program.id);
+    });
+    return node;
+  }
+
+  // ================================================================ THE RUN
+
+  /* QC coverage, with the options each comparison ran with.
+   *
+   * "Checked" and "checked exactly" are different claims and only one is worth
+   * much, so the options are the column that matters — a criterion can let a
+   * comparison pass while the two implementations genuinely disagree. */
+  function viewQcCoverage(root) {
+    var qc = {};
+    (DATA.qc_coverage || []).forEach(function (q) {
+      qc[q.dataset] = q.qc_programs || [];
+    });
+    var keys = Object.keys(qc);
+    if (!keys.length) return;
+
+    var byProgram = {};
+    (DATA.comparisons || []).forEach(function (c) {
+      (byProgram[c.program] = byProgram[c.program] || []).push(c);
+    });
+
+    var done = keys.filter(function (k) {
+      return qc[k].length > 0;
+    });
+
+    var host = section(
+      "QC coverage",
+      done.length +
+        " of " +
+        keys.length +
+        " analysis datasets have an independent checking program. Important results are programmed twice by two people and compared; this is what has been checked that way."
+    );
+
+    var body = el("tbody");
+    keys
+      .sort(function (a, b) {
+        return (byId[a] ? byId[a].name : a).localeCompare(byId[b] ? byId[b].name : b);
+      })
+      .forEach(function (key) {
+        var checkers = qc[key];
+        var options = [];
+        var inexact = false;
+        checkers.forEach(function (id) {
+          (byProgram[id] || []).forEach(function (c) {
+            options = options.concat(c.options);
+            if (!c.exact) inexact = true;
+          });
+        });
+
+        body.appendChild(
+          el("tr", { class: inexact ? "flagged" : "" }, [
+            el("td", {}, [entityLink(byId[key], dsName(byId[key]))]),
+            el(
+              "td",
+              {},
+              checkers.length
+                ? checkers.map(function (id) {
+                    return entityLink(byId[id], progName(byId[id]));
+                  })
+                : [el("span", { class: "muted", text: "not checked" })]
+            ),
+            el("td", {
+              class: "mono" + (inexact ? " warnish" : ""),
+              text: checkers.length ? options.join(" ") || "base= compare=" : "—",
+            }),
+          ])
+        );
+      });
+
+    host.appendChild(
+      el("table", { class: "grid" }, [
+        el("thead", {}, [
+          el("tr", {}, [
+            el("th", { text: "Dataset" }),
+            el("th", { text: "Checked by" }),
+            el("th", { text: "PROC COMPARE options" }),
+          ]),
+        ]),
+        body,
+      ])
+    );
+    root.appendChild(host);
+  }
+
+  /* How much each QC program resembles what it checks.
+   *
+   * Every pair, not only the ones over the threshold. A table showing 74%
+   * beside one program and nothing beside the others reads as though the
+   * others were never measured. */
+  function viewIndependence(root) {
+    var pairs = DATA.independence || [];
+    if (!pairs.length) return;
+
+    var host = section(
+      "Are the checks independent?",
+      "A check only proves something if the second program was written from scratch. If it was copied from the first, the comparison always passes and proves nothing."
+    );
+
+    var body = el("tbody");
+    pairs.forEach(function (p) {
+      var pct = Math.round(p.similarity * 100);
+      body.appendChild(
+        el("tr", { class: pct >= 40 ? "flagged" : "" }, [
+          el("td", {}, [entityLink(byId[p.qc_program], progName(byId[p.qc_program]))]),
+          el("td", {}, [
+            entityLink(byId[p.production_program], progName(byId[p.production_program])),
+          ]),
+          el("td", { class: "num" + (pct >= 40 ? " warnish" : ""), text: pct + "%" }),
+          el("td", {
+            class: pct >= 40 ? "warnish" : "muted",
+            text: pct >= 40 ? "worth reviewing" : "looks independent",
+          }),
+        ])
+      );
+    });
+
+    host.appendChild(
+      el("table", { class: "grid" }, [
+        el("thead", {}, [
+          el("tr", {}, [
+            el("th", { text: "QC program" }),
+            el("th", { text: "Checks" }),
+            el("th", { class: "num", text: "Identical" }),
+            el("th", { text: "" }),
+          ]),
+        ]),
+        body,
+      ])
+    );
+    root.appendChild(host);
+  }
+
+  /* Files a run left behind, and what is missing. */
+  function viewArtifacts(root) {
+    var artifacts = DATA.artifacts || [];
+    if (!artifacts.length) return;
+
+    var counts = {};
+    artifacts.forEach(function (a) {
+      counts[a.kind] = (counts[a.kind] || 0) + 1;
+    });
+    var empty = artifacts.filter(function (a) {
+      return a.bytes === 0;
+    });
+
+    var host = section(
+      "Files on disk",
+      Object.keys(counts)
+        .sort()
+        .map(function (k) {
+          return plural(counts[k], k.toLowerCase());
+        })
+        .join("  ·  ") +
+        (empty.length ? "  ·  " + plural(empty.length, "of them") + " empty" : "")
+    );
+
+    if (empty.length) {
+      host.appendChild(
+        el(
+          "div",
+          { class: "linklist" },
+          empty.map(function (a) {
+            return el("span", { class: "chip bad", text: a.path + " — 0 bytes" });
+          })
+        )
+      );
+    }
+    root.appendChild(host);
+  }
+
+  // ============================================================ ABOUT THIS RUN
+
+  function viewAbout(root) {
+    var config = DATA.config || {};
+    var project = DATA.project || {};
+
+    var host = section(
+      "This run",
+      "What Klew read, and the settings it read it with. A report has to explain its own numbers six months later."
+    );
+
+    host.appendChild(
+      plainRows([
+        ["Project", project.root || "—"],
+        ["Files read", String(project.file_count || (DATA.files || []).length)],
+        ["Code identity", (project.code_identity || "—") + "  (" + (project.hash_algorithm || "?") + ")"],
+        ["Klew version", DATA.klew_version || "—"],
+        ["Report format", DATA.schema_version || "—"],
+      ])
+    );
+    root.appendChild(host);
+
+    var thresholds = config.thresholds || {};
+    var keys = Object.keys(thresholds);
+    if (keys.length) {
+      var t = section(
+        "Thresholds used",
+        "Every one of these can be changed in klew.toml. They are Klew's published starting point, not a validated model."
+      );
+      var body = el("tbody");
+      keys.sort().forEach(function (k) {
+        body.appendChild(
+          el("tr", {}, [
+            el("td", { class: "mono", text: k }),
+            el("td", { class: "num", text: String(thresholds[k]) }),
+          ])
+        );
+      });
+      t.appendChild(
+        el("table", { class: "grid" }, [
+          el("thead", {}, [
+            el("tr", {}, [
+              el("th", { text: "Setting" }),
+              el("th", { class: "num", text: "Value" }),
+            ]),
+          ]),
+          body,
+        ])
+      );
+      root.appendChild(t);
+    }
+
+    var disabled = config.disabled_rules || [];
+    if (disabled.length) {
+      root.appendChild(
+        section(
+          "Checks switched off",
+          disabled.join(", ") + " did not run for this study, so nothing is known about them."
+        )
+      );
+    }
+  }
+
   // ------------------------------------------------------------------ mount
 
-  /* One document. No menu.
+  /* Six menus, from docs/REPORT-PLAN.md.
    *
-   * Nine screens behind a sidebar meant a reader had to decide where to go
-   * before they had read anything, and the decision was the obstacle. This is
-   * an audit report: it has sections, in the order an audit goes in, and it
-   * scrolls. The strip at the top jumps, it does not hide.
+   * Everything Klew computes appears exactly once. The menus link into each
+   * other rather than repeating: the inventory flags a format defined twice
+   * and the worklist says what to do about it, and neither restates the
+   * other.
    *
-   * Everything Klew computed is on the page. Nothing is summarised away — the
-   * per-program measurements, the log tallies, the macro inventory and the
-   * chains are what makes it an audit rather than a list of complaints.
+   * Each menu is one scroll — its sections are all built when it opens, so
+   * inside a menu there is nothing further to choose. Five sections or fewer
+   * in each, which is the rule that keeps a menu readable rather than
+   * scanned.
    */
-  var SECTIONS = [
-    { id: "study", title: "The study", build: viewStudy },
-    { id: "fix", title: "What to fix", build: viewFix },
-    { id: "trace", title: "Traceability", build: viewTrace },
-    { id: "run", title: "Run order", build: viewRunOrder },
-    { id: "qc", title: "QC coverage", build: viewQc },
-    { id: "impact", title: "Impact", build: viewImpact },
-    { id: "blocks", title: "Macros & formats", build: viewBlocks },
-    { id: "metrics", title: "Measurements", build: viewMetrics },
-    { id: "logs", title: "Logs", build: viewLogs },
-    { id: "limits", title: "Not followed", build: viewLimits },
+  var MENUS = [
+    {
+      id: "issues",
+      title: "Issues & fixes",
+      lede: "What to do, in the order it matters.",
+      sections: [viewFix],
+    },
+    {
+      id: "trace",
+      title: "Traceability",
+      lede: "Where every result came from, and what moves if something changes.",
+      sections: [viewTrace, viewImpact],
+    },
+    {
+      id: "health",
+      title: "Codebase health",
+      lede: "Whether this code is in a state somebody can keep working on.",
+      sections: [viewMetrics, viewDuplication, viewCensus],
+    },
+    {
+      id: "inventory",
+      title: "Inventory",
+      lede: "What is actually here.",
+      sections: [viewPrograms, viewMacros, viewFormats, viewMacroVariables, viewLibraries],
+    },
+    {
+      id: "run",
+      title: "The run",
+      lede: "Whether it ran, and whether the evidence is there.",
+      sections: [viewRunOrder, viewQcCoverage, viewIndependence, viewLogs, viewArtifacts],
+    },
+    {
+      id: "about",
+      title: "About this run",
+      lede: "What Klew could not follow, and the settings it ran with.",
+      sections: [viewLimits, viewAbout],
+    },
   ];
 
-  /* The study, and what it is made of. Formerly two screens; there was never
-   * a reason for a reader to visit them separately. */
-  function viewStudy(root) {
-    viewContents(root);
+  /* Split out of the old "what's in this study" screen so each menu gets the
+   * part that belongs to it: the library table is inventory, the step census
+   * is a health measure. */
+  function viewLibraries(root) {
+    var host = section(
+      "Libraries",
+      "Every libname this study assigns, and how many datasets Klew found in each."
+    );
+    host.appendChild(libraryTable());
+    root.appendChild(host);
+
+    var outs = section(
+      "What this study produces",
+      "Tables, listings, figures and transfers — and whether the file is in the output folder."
+    );
+    outs.appendChild(resultTable());
+    root.appendChild(outs);
+  }
+
+  function viewCensus(root) {
+    var host = section("What this study is made of");
+    host.appendChild(censusTiles());
+    root.appendChild(host);
   }
 
   function mount() {
@@ -1858,8 +2223,6 @@
     }
 
     var m = DATA.metrics || {};
-    var res = (DATA.deliverables || []).length;
-
     var top = el("header", { class: "top" });
     top.appendChild(
       el("div", { class: "top-line" }, [
@@ -1875,25 +2238,46 @@
             "  ·  " +
             plural(m.permanent_dataset_count || 0, "dataset") +
             "  ·  " +
-            plural(res, "output") +
+            plural((DATA.deliverables || []).length, "output") +
             readOn(),
         }),
       ])
     );
 
-    var strip = el("nav", { class: "jump" });
-    SECTIONS.forEach(function (s) {
-      var link = el("a", { class: "jump-item", href: "#s-" + s.id, text: s.title });
-      strip.appendChild(link);
+    var tabs = el("nav", { class: "tabs" });
+    var buttons = {};
+    MENUS.forEach(function (menu) {
+      var button = el("button", { type: "button", class: "tab", text: menu.title });
+      button.addEventListener("click", function () {
+        select(menu.id);
+      });
+      buttons[menu.id] = button;
+      tabs.appendChild(button);
     });
-    top.appendChild(strip);
+    top.appendChild(tabs);
 
     var main = el("main", { class: "main" });
-    SECTIONS.forEach(function (s) {
-      var host = el("section", { class: "sheet", id: "s-" + s.id });
-      safely(s.build, host);
-      main.appendChild(host);
-    });
+
+    function select(id) {
+      var menu = MENUS.find(function (x) {
+        return x.id === id;
+      });
+      if (!menu) return;
+
+      Object.keys(buttons).forEach(function (key) {
+        buttons[key].setAttribute("class", "tab" + (key === id ? " on" : ""));
+      });
+
+      main.textContent = "";
+      closeDetail();
+      main.appendChild(el("p", { class: "menu-lede", text: menu.lede }));
+      menu.sections.forEach(function (build) {
+        var host = el("section", { class: "sheet" });
+        safely(build, host);
+        main.appendChild(host);
+      });
+      window.scrollTo(0, 0);
+    }
 
     app.appendChild(top);
     app.appendChild(main);
@@ -1906,13 +2290,18 @@
             "  ·  code identity " +
             ((DATA.project || {}).code_identity || "not recorded") +
             "  ·  " +
-            plural((DATA.checks || []).filter(function (c) {
-              return c.ran;
-            }).length, "check") +
+            plural(
+              (DATA.checks || []).filter(function (c) {
+                return c.ran;
+              }).length,
+              "check"
+            ) +
             " ran",
         }),
       ])
     );
+
+    select("issues");
   }
 
   /* The date the report was read, where there is one. `--now 0` pins the clock

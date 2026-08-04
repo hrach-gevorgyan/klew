@@ -327,35 +327,34 @@ fn an_empty_project_still_produces_a_valid_report() {
 }
 
 #[test]
-fn the_report_is_one_document_with_no_menu() {
-    // A sidebar meant a reader had to decide where to go before they had read
-    // anything, and the decision was the obstacle. This is an audit report:
-    // sections, in the order an audit goes in, all built at mount, and it
-    // scrolls. The strip at the top jumps; it does not hide.
+fn the_report_has_six_menus_and_none_offers_more_than_five_sections() {
+    // The structure agreed in docs/REPORT-PLAN.md. Everything Klew computes
+    // appears exactly once; the menus link into each other rather than
+    // repeating. Five sections or fewer in each is what keeps a menu read
+    // rather than scanned.
     //
     // Normalised first: a checkout can restore the viewer with CRLF, and a
     // pattern written with a bare newline then matches nothing, so the test
     // would pass by finding nothing at all.
-    let script = include_str!("../../../viewer/app.js").replace(
-        "
-", "
-",
-    );
+    let script = include_str!("../../../viewer/app.js").replace("\r\n", "\n");
 
-    let sections = script.matches(", build: view").count();
-    assert!(
-        sections >= 9,
-        "an audit shows what it found; {sections} sections is not an audit"
-    );
+    // Anchored on `sections: [`, which appears once per menu and nowhere else.
+    // The first draft split on `id: "` and counted nine, because `id` is a
+    // common key — a test that matches too much fails for the wrong reason.
+    let menus: Vec<&str> = script
+        .split("sections: [")
+        .skip(1)
+        .map(|rest| rest.split(']').next().unwrap_or(""))
+        .collect();
 
-    // Nothing is behind a click. Every section is built when the page mounts,
-    // so a reader scrolls rather than choosing.
-    assert!(
-        script.contains("SECTIONS.forEach"),
-        "every section is built at mount"
-    );
-    assert!(
-        !script.contains("rail-item"),
-        "the sidebar was removed and must not come back"
-    );
+    assert_eq!(menus.len(), 6, "six menus, per docs/REPORT-PLAN.md");
+
+    for (index, list) in menus.iter().enumerate() {
+        let sections = list.matches("view").count();
+        assert!(
+            (1..=5).contains(&sections),
+            "menu {} has {sections} sections; one to five is the rule",
+            index + 1
+        );
+    }
 }

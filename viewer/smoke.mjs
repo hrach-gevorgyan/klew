@@ -110,9 +110,10 @@ function run(path) {
   // The report is one scrolling document: every section is built at mount,
   // so there is nothing to click and every section is exercised on load.
   const classOf = (node) => String(node.attributes?.class ?? "");
-  const found = { sheets: [], main: null };
+  const found = { sheets: [], tabs: [], main: null };
   const walk = (node) => {
     const cls = classOf(node);
+    if (cls.split(" ").includes("tab")) found.tabs.push(node);
     if (cls === "sheet") found.sheets.push(node);
     if (cls === "main") found.main = node;
     for (const child of node.children ?? []) walk(child);
@@ -120,14 +121,25 @@ function run(path) {
   walk(slots.get("app"));
 
   if (!found.main) failures.push("the document was never mounted");
-  if (found.sheets.length < 8) {
-    failures.push(`only ${found.sheets.length} sections were built`);
+  if (found.tabs.length < 6) {
+    failures.push(`only ${found.tabs.length} menus were built`);
   }
 
-  const rendered = found.sheets.map((sheet) => [
-    String(sheet.attributes?.id ?? "?"),
-    JSON.stringify(sheet),
-  ]);
+  // Every menu, not only the one that opens. Without clicking through, this
+  // exercises one menu out of six and proves almost nothing — which is exactly
+  // what an earlier version of this harness did, reporting "ok" against a
+  // deliberately broken renderer.
+  const rendered = [];
+  for (const tab of found.tabs) {
+    const menu = tab.textContent;
+    try {
+      tab.click();
+    } catch (error) {
+      failures.push(`${menu}: ${error.message}`);
+      continue;
+    }
+    rendered.push([menu, JSON.stringify(found.main)]);
+  }
 
   // The guard that swallows a throw into the page. A try/catch turning a
   // crash into a polite message is right for the reader and invisible to a
@@ -163,20 +175,20 @@ function run(path) {
   // screen, so the sentences can be read against a real project rather than
   // reasoned about.
   if (process.env.KLEW_SMOKE_TEXT) {
-    for (const button of found.rail) {
-      button.click();
-      console.log("\n=== " + button.textContent + " ===");
+    for (const tab of found.tabs) {
+      tab.click();
+      console.log("\n=== " + tab.textContent + " ===");
       const say = (node, depth) => {
         if (depth > 4) return;
         const text = node._text;
         if (text && String(text).trim()) console.log("  ".repeat(depth) + text);
         for (const child of node.children ?? []) say(child, depth + 1);
       };
-      for (const child of sheet.children ?? []) say(child, 0);
+      for (const child of found.main.children ?? []) say(child, 0);
     }
   }
 
-  return { path, screens: found.sheets.length, failures };
+  return { path, screens: found.tabs.length, failures };
 }
 
 const paths = process.argv.slice(2);
@@ -193,7 +205,7 @@ for (const path of paths) {
     console.error(`FAIL ${result.path}`);
     for (const failure of result.failures) console.error(`       ${failure}`);
   } else {
-    console.log(`ok   ${result.path} — ${result.screens} screens rendered`);
+    console.log(`ok   ${result.path} — ${result.screens} menus rendered`);
   }
 }
 
