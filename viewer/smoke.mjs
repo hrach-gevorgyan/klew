@@ -53,6 +53,9 @@ function element(tag) {
     click() {
       for (const handler of this._handlers.click ?? []) handler();
     },
+    focus() {},
+    select() {},
+    blur() {},
     querySelectorAll() {
       return [];
     },
@@ -88,6 +91,11 @@ function run(path) {
     createElementNS: (_ns, tag) => element(tag),
     getElementById: (id) => slots.get(id) ?? element("div"),
     createRange: () => ({ selectNodeContents() {} }),
+    // The keyboard shortcuts bind on document; the search box focuses and
+    // selects. Without these the module throws before a single menu is built,
+    // which is a failure the browser does not have.
+    addEventListener() {},
+    activeElement: null,
     body: element("body"),
   };
 

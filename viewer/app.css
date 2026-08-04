@@ -1276,3 +1276,78 @@ p {
 .bar-fill.hot {
   background: var(--warn);
 }
+
+/* ----------------------------------------------------------------- search */
+
+.top-line {
+  justify-content: space-between;
+  align-items: center;
+}
+
+.top-id {
+  display: flex;
+  align-items: baseline;
+  gap: 16px;
+  flex-wrap: wrap;
+  min-width: 0;
+}
+
+.search {
+  flex: 0 0 auto;
+  width: min(320px, 40vw);
+  font: inherit;
+  font-size: 13.5px;
+  padding: 7px 13px;
+  border: 1px solid var(--line);
+  border-radius: 999px;
+  background: var(--paper);
+  color: var(--ink);
+  -webkit-appearance: none;
+  appearance: none;
+}
+
+.search::placeholder {
+  color: var(--ink-3);
+}
+
+.search:focus {
+  outline: none;
+  border-color: var(--accent);
+  box-shadow: 0 0 0 3px color-mix(in srgb, var(--accent) 18%, transparent);
+}
+
+/* Menus are all built at mount and shown one at a time, so switching is
+   instant and a search can count matches in the ones nobody is looking at. */
+.menu {
+  display: none;
+}
+
+.menu.on {
+  display: block;
+}
+
+.filtered-out {
+  display: none !important;
+}
+
+/* Only shown when a search left a menu with nothing in it. Saying so beats an
+   empty page, which reads as a rendering fault. */
+.no-hits {
+  display: none;
+  color: var(--ink-3);
+  padding: 26px 4px;
+}
+
+.menu.empty .no-hits {
+  display: block;
+}
+
+/* A zero on a tab is information — "not here, and not anywhere else either" —
+   so it stays visible rather than being hidden with the rows. */
+.tab-count.zero {
+  opacity: 0.4;
+}
+
+body.searching .sheet {
+  scroll-margin-top: 120px;
+}

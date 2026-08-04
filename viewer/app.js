@@ -2563,6 +2563,13 @@
       title: "About this run",
       lede: "What Klew could not follow, and the settings it ran with.",
       sections: [viewLimits, viewAbout],
+      // Every menu carries a counter, even where the resting number is dull.
+      // While a search is running the counter is the match count, and a menu
+      // without one is the one place a reader cannot tell whether their term
+      // is there.
+      count: function () {
+        return String(LIMITS.length);
+      },
     },
   ];
 
@@ -2591,6 +2598,134 @@
     root.appendChild(host);
   }
 
+  // ================================================================ SEARCH
+
+  /* One box, filtering everything.
+   *
+   * A report about fifty programs is a reference document, and the question a
+   * reader arrives with is almost always about one thing: `adlb`, `%bign`,
+   * `t_14_3_1`. Making them find it by reading is the difference between a
+   * document and a document somebody uses.
+   *
+   * Two decisions that make it worth having:
+   *
+   * Every menu is built at mount rather than on click. It costs a few hundred
+   * milliseconds once and buys instant menu switching — and, more to the
+   * point, it lets a search count matches in menus the reader is not looking
+   * at. Typing `adlb` and seeing `Inventory 4` tells them where else to go,
+   * which a filter over one page cannot.
+   *
+   * Filtering is by row, not by section. Hiding a whole table because one row
+   * matched would be a search that answers "is it here" when the question is
+   * "where is it".
+   */
+  var FILTER_UNITS = [
+    "tbody tr",
+    ".work-row",
+    ".chain",
+    ".band",
+    ".check-row",
+    ".clear-row",
+    ".tile",
+    ".broken",
+    ".linklist > *",
+  ].join(", ");
+
+  function matches(node, query) {
+    return String(node.textContent || "").toLowerCase().indexOf(query) !== -1;
+  }
+
+  /* Filters one menu and returns how many units survived.
+   *
+   * A `.flag-note` row is the explanation printed under the row above it, so
+   * it follows that row's fate rather than being matched on its own — shown
+   * alone it is a sentence about nothing. */
+  function filterMenu(root, query) {
+    var units = root.querySelectorAll(FILTER_UNITS);
+    var hits = 0;
+
+    for (var i = 0; i < units.length; i += 1) {
+      var unit = units[i];
+      var cls = String(unit.getAttribute("class") || "");
+
+      if (cls.indexOf("flag-note") !== -1) continue;
+
+      var show = !query || matches(unit, query);
+      unit.classList.toggle("filtered-out", !show);
+      if (show && query) hits += 1;
+    }
+
+    // Explanation rows follow the row they explain.
+    var notes = root.querySelectorAll("tr.flag-note");
+    for (var n = 0; n < notes.length; n += 1) {
+      var previous = notes[n].previousElementSibling;
+      var hidden = previous && previous.classList.contains("filtered-out");
+      notes[n].classList.toggle("filtered-out", !!hidden);
+    }
+
+    /* Empty containers go too, innermost first.
+     *
+     * Blocks before sheets, because one sheet can hold several blocks — the
+     * inventory's libraries and outputs share one — and hiding only at sheet
+     * level left a table header with no rows under it, which reads as a
+     * rendering fault rather than as a filter.
+     *
+     * A container with no filterable units at all is left alone: a lone
+     * paragraph or the pipeline was never something the filter looked at, and
+     * hiding it would be hiding an answer nobody asked about. */
+    hideEmpty(root, ".block", query);
+    hideEmpty(root, ".sheet", query);
+
+    dimDiagram(root, query);
+    return hits;
+  }
+
+  function hideEmpty(root, selector, query) {
+    var boxes = root.querySelectorAll(selector);
+    for (var i = 0; i < boxes.length; i += 1) {
+      var box = boxes[i];
+      var inside = box.querySelectorAll(FILTER_UNITS);
+      if (!inside.length) continue;
+
+      var anyVisible = false;
+      for (var u = 0; u < inside.length; u += 1) {
+        if (!inside[u].classList.contains("filtered-out")) {
+          anyVisible = true;
+          break;
+        }
+      }
+      box.classList.toggle("filtered-out", !!query && !anyVisible);
+    }
+  }
+
+  /* The pipeline cannot be filtered by hiding boxes — a column with holes in
+   * it stops being a picture of the study. Matching nodes are lit and the
+   * rest dimmed, which is what the hover already does and reads the same way. */
+  function dimDiagram(root, query) {
+    var nodes = root.querySelectorAll(".pipe-node");
+    var links = root.querySelectorAll(".pipe-link");
+    var lit = {};
+
+    for (var i = 0; i < nodes.length; i += 1) {
+      var node = nodes[i];
+      var hit = !query || matches(node, query);
+      node.setAttribute("class", "pipe-node" + (query ? (hit ? " lit" : " dim") : ""));
+      if (hit) lit[node.getAttribute("data-id")] = true;
+    }
+
+    for (var j = 0; j < links.length; j += 1) {
+      var link = links[j];
+      var base = (link.getAttribute("class") || "").replace(/ (lit|dim)/g, "");
+      if (!query) {
+        link.setAttribute("class", base);
+        continue;
+      }
+      var touches =
+        lit[link.getAttribute("data-from")] && lit[link.getAttribute("data-to")];
+      link.setAttribute("class", base + (touches ? " lit" : " dim"));
+    }
+  }
+
   function mount() {
     var app = document.getElementById("app") || document.body;
     app.textContent = "";
@@ -2612,66 +2747,125 @@
 
     var m = DATA.metrics || {};
     var top = el("header", { class: "top" });
+
+    var search = el("input", {
+      type: "search",
+      class: "search",
+      placeholder: "Search  ⌘K",
+      "aria-label": "Filter everything in this report",
+      autocomplete: "off",
+      spellcheck: "false",
+    });
+
     top.appendChild(
       el("div", { class: "top-line" }, [
-        el("div", { class: "study", text: (DATA.project || {}).name || "study" }),
-        el("div", {
-          class: "study-facts",
-          text:
-            plural(m.program_count || 0, "program") +
-            "  ·  " +
-            count(m.total_loc || 0) +
-            " lines  ·  " +
-            plural(m.macro_count || 0, "macro") +
-            "  ·  " +
-            plural(m.permanent_dataset_count || 0, "dataset") +
-            "  ·  " +
-            plural((DATA.deliverables || []).length, "output") +
-            readOn(),
-        }),
+        el("div", { class: "top-id" }, [
+          el("div", { class: "study", text: (DATA.project || {}).name || "study" }),
+          el("div", {
+            class: "study-facts",
+            text:
+              plural(m.program_count || 0, "program") +
+              "  ·  " +
+              count(m.total_loc || 0) +
+              " lines  ·  " +
+              plural(m.macro_count || 0, "macro") +
+              "  ·  " +
+              plural(m.permanent_dataset_count || 0, "dataset") +
+              "  ·  " +
+              plural((DATA.deliverables || []).length, "output") +
+              readOn(),
+          }),
+        ]),
+        search,
       ])
     );
 
     var tabs = el("nav", { class: "tabs" });
     var buttons = {};
+    var panels = {};
+    var counters = {};
+
+    var main = el("main", { class: "main" });
+
     MENUS.forEach(function (menu) {
+      var counter = menu.count ? el("span", { class: "tab-count", text: menu.count() }) : null;
       var button = el("button", { type: "button", class: "tab" }, [
         el("span", { class: "tab-name", text: menu.title }),
-        // The count is what makes the menu bar readable without opening
-        // anything: a programmer sees where the work is, a lead sees the
-        // shape of the study, and neither has to click to find out.
-        menu.count ? el("span", { class: "tab-count", text: menu.count() }) : null,
+        counter,
       ]);
       button.addEventListener("click", function () {
         select(menu.id);
       });
       buttons[menu.id] = button;
+      counters[menu.id] = counter;
       tabs.appendChild(button);
-    });
-    top.appendChild(tabs);
 
-    var main = el("main", { class: "main" });
-
-    function select(id) {
-      var menu = MENUS.find(function (x) {
-        return x.id === id;
-      });
-      if (!menu) return;
-
-      Object.keys(buttons).forEach(function (key) {
-        buttons[key].setAttribute("class", "tab" + (key === id ? " on" : ""));
-      });
-
-      main.textContent = "";
-      closeDetail();
-      main.appendChild(el("p", { class: "menu-lede", text: menu.lede }));
+      /* Built now, not on click. It costs a few hundred milliseconds once and
+       * buys instant switching — and it is what lets a search say how many
+       * matches are waiting in the menus the reader is not looking at. */
+      var panel = el("div", { class: "menu" });
+      panel.appendChild(el("p", { class: "menu-lede", text: menu.lede }));
       menu.sections.forEach(function (build) {
         var host = el("section", { class: "sheet" });
         safely(build, host);
-        main.appendChild(host);
+        panel.appendChild(host);
       });
+      panel.appendChild(
+        el("p", { class: "no-hits", text: "Nothing in this menu matches." })
+      );
+      panels[menu.id] = panel;
+      main.appendChild(panel);
+    });
+
+    top.appendChild(tabs);
+
+    var current = "issues";
+
+    function select(id) {
+      if (!panels[id]) return;
+      current = id;
+      Object.keys(buttons).forEach(function (key) {
+        buttons[key].setAttribute("class", "tab" + (key === id ? " on" : ""));
+        panels[key].setAttribute("class", "menu" + (key === id ? " on" : ""));
+      });
+      closeDetail();
       window.scrollTo(0, 0);
     }
+
+    /* Filtering every menu on every keystroke, not only the visible one. The
+     * counts on the tabs are the point: they turn "not on this page" into
+     * "four of them are in Inventory". */
+    function runSearch() {
+      var query = String(search.value || "").trim().toLowerCase();
+      document.body.classList.toggle("searching", !!query);
+
+      MENUS.forEach(function (menu) {
+        var hits = filterMenu(panels[menu.id], query);
+        panels[menu.id].classList.toggle("empty", !!query && hits === 0);
+        if (!counters[menu.id]) return;
+        counters[menu.id].textContent = query ? String(hits) : menu.count ? menu.count() : "";
+        counters[menu.id].classList.toggle("zero", !!query && hits === 0);
+      });
+    }
+
+    search.addEventListener("input", runSearch);
+    search.addEventListener("keydown", function (event) {
+      if (event.key === "Escape") {
+        search.value = "";
+        runSearch();
+        search.blur();
+      }
+    });
+
+    // `/` and ⌘K, the two shortcuts everybody already tries.
+    document.addEventListener("keydown", function (event) {
+      var typing = document.activeElement === search;
+      if ((event.key === "k" && (event.metaKey || event.ctrlKey)) || (event.key === "/" && !typing)) {
+        event.preventDefault();
+        search.focus();
+        search.select();
+      }
+    });
 
     app.appendChild(top);
     app.appendChild(main);
@@ -2695,7 +2889,7 @@
       ])
     );
 
-    select("issues");
+    select(current);
   }
 
   /* The date the report was read, where there is one. `--now 0` pins the clock
