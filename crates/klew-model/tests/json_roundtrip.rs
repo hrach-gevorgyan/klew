@@ -466,6 +466,12 @@ fn audit_result() -> AuditResult {
             downstream_datasets: vec![EntityId(7)],
         }],
         run_order: klew_model::RunOrder {
+            bands: vec![klew_model::RunBand {
+                title: "Step 1".to_string(),
+                role: Some(klew_model::ProgramRole::Production),
+                step: Some(1),
+                programs: vec![klew_model::EntityId(1)],
+            }],
             waves: vec![vec![EntityId(1)], vec![EntityId(2)]],
             undetermined: vec![EntityId(3)],
         },

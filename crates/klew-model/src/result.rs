@@ -71,8 +71,46 @@ pub struct AuditResult {
 /// program appears exactly once across the two.
 #[derive(Debug, Clone, Default, PartialEq, Serialize, Deserialize)]
 pub struct RunOrder {
+    /// The run as a person would describe it: named bands, cut by role first
+    /// and ordered by dependency second. This is what the report shows.
+    #[serde(default)]
+    pub bands: Vec<RunBand>,
+    /// The raw dependency levels the bands are built from. Kept because it is
+    /// the answer to a different question — what could run in parallel — and
+    /// because a band ordering that disagreed with it would be a bug worth
+    /// being able to see.
     pub waves: Vec<Vec<crate::ids::EntityId>>,
+    /// Programs caught in a dependency cycle, which are given no position
+    /// rather than an invented one.
     pub undetermined: Vec<crate::ids::EntityId>,
+}
+
+/// One named band in the run order, as a person would describe it.
+///
+/// Waves alone answered "what has no dependency on what", which is a question
+/// about the graph. The question a study lead asks is "what happens, in what
+/// order" — and to that, a first wave holding the setup file, eleven macro
+/// libraries, the driver and six analysis programs is not an answer. Those
+/// four things happen at completely different points in a run and share a wave
+/// only because none of them reads a dataset another writes.
+///
+/// So the bands are cut by role first and ordered by dependency second. Setup
+/// and shared code come first because everything includes them; the driver
+/// comes last because it is what runs the rest; the production programs in
+/// between keep their dependency order, which is where a wave number is
+/// genuinely the answer.
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
+pub struct RunBand {
+    /// What this band is, in words: "Build the analysis datasets", "Run the
+    /// independent checks". Never "wave 2".
+    pub title: String,
+    /// The role every program in the band shares, where they share one.
+    pub role: Option<crate::entity::ProgramRole>,
+    /// Position among the numbered production steps, 1-based. `None` for the
+    /// bands that are not steps — setup, shared code, the driver, and the
+    /// programs nothing runs.
+    pub step: Option<u32>,
+    pub programs: Vec<crate::ids::EntityId>,
 }
 
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]

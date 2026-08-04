@@ -28,6 +28,6 @@ pub use product::{ChainLink, Deliverable, Impact, QcCoverage};
 pub use resolution::{Resolution, UnresolvableReason};
 pub use result::{
     AuditResult, CheckSummary, Comparison, ConfigSnapshot, FileEntry, FixedFinding, LogEntry,
-    LogLevel, LogSummary, ProjectMeta, RunOrder, SCHEMA_VERSION,
+    LogLevel, LogSummary, ProjectMeta, RunBand, RunOrder, SCHEMA_VERSION,
 };
 pub use span::SourceSpan;

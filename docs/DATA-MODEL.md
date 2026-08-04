@@ -142,6 +142,40 @@ pub struct StepContext {
 
 ---
 
+## The run, as a person describes it
+
+```rust
+pub struct RunOrder {
+    pub bands: Vec<RunBand>,              // what the report shows
+    pub waves: Vec<Vec<EntityId>>,        // the dependency levels behind it
+    pub undetermined: Vec<EntityId>,      // caught in a cycle
+}
+
+pub struct RunBand {
+    pub title: String,                    // "Step 2", "And run the independent checks"
+    pub role: Option<ProgramRole>,
+    pub step: Option<u32>,                // Some(n) only for production steps
+    pub programs: Vec<EntityId>,
+}
+```
+
+Waves answer "what has no dependency on what", which is a question about the
+graph. Bands answer "what happens, in what order", which is the question a
+study lead asks — and a first wave holding the setup file, eleven macro
+libraries, the driver and six analysis programs is not an answer to it. Bands
+are cut by role first and ordered by dependency second.
+
+Only production steps carry a number, because a step number means "this had to
+wait for the one before it" and a QC program numbered in the same sequence
+makes the number mean two things in one list.
+
+**"Not part of the run" and "Order could not be worked out" are separate
+bands.** An ad-hoc program is not in the run; a program caught in a dependency
+cycle is — the driver calls it — and Klew simply cannot say when. One heading
+over both would be a confident wrong answer where an honest blank is available.
+
+---
+
 ## Metrics
 
 ```rust

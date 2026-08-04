@@ -7,6 +7,7 @@
 //! six months later.
 
 mod assemble;
+mod bands;
 mod html;
 
 pub use assemble::{build, ReportInput};

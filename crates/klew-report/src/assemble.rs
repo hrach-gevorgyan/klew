@@ -122,6 +122,7 @@ pub fn build(input: ReportInput) -> AuditResult {
         run_order: {
             let order = input.graph.program_run_order();
             klew_model::RunOrder {
+                bands: crate::bands::bands(&order.waves, &input.roles, &order.undetermined),
                 waves: order.waves,
                 undetermined: order.undetermined,
             }
