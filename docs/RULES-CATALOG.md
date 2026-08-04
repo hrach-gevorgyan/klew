@@ -211,7 +211,16 @@ Deliberately narrower than "options set outside setup". Klew cannot tell a setup
 
 ### GPP021 — Logging switched off
 **Severity:** Critical
-**Detects:** `NONOTES`, `NOSOURCE`, `NOSOURCE2`, or `ERRORS=0`.
+**Detects:** `options nonotes`, `nosource`, `nosource2`, `errors=0` — and
+`proc printto log=`, which is the more complete version of the same act: an
+option thins the log, a redirect removes it. The redirect was invisible to this
+rule until the batch-1 review, so a study could send its entire log to a
+scratch file and pass a Critical check. `messy_study` had been doing exactly
+that.
+
+A bare `proc printto;` restores the default destination and does not fire — it
+is how a program *ends* a redirect, and flagging it would report the fix rather
+than the fault.
 **Why it matters:** The log is what proves a run happened and what it did. In a regulated setting it is the artefact an inspector asks for, and these remove part of it. `NODATE` and `NONUMBER` change page furniture rather than evidence, and do not fire — that is the near-miss.
 
 ### DUP002 — Same code over different names

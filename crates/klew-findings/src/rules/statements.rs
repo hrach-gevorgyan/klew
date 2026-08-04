@@ -189,6 +189,47 @@ pub fn options_in(program: &ProgramView) -> Vec<OptionSetting> {
     out
 }
 
+/// `proc printto log=…;` — the log sent somewhere else.
+///
+/// A more complete way of switching the log off than any option, and the one
+/// GPP021 could not see: `options nonotes` thins the log, `proc printto log=`
+/// removes it. Whatever the run did afterwards, there is no record of it.
+///
+/// A bare `proc printto;` is the opposite — it restores the default
+/// destination, which is how a program *ends* a redirect. Firing on that would
+/// flag the fix rather than the fault, so only a `log=` counts.
+pub fn log_redirects(program: &ProgramView) -> Vec<SourceSpan> {
+    let source = &program.lexed.source;
+    let tokens = &program.lexed.tokens;
+    let mut out = Vec::new();
+
+    for block in &program.parsed.blocks {
+        let BlockKind::ProcStep { name } = &block.kind else {
+            continue;
+        };
+        if !name.eq_ignore_ascii_case("PRINTTO") {
+            continue;
+        }
+        let range = block.tokens.start as usize..(block.tokens.end as usize).min(tokens.len());
+        let Some(step) = tokens.get(range) else {
+            continue;
+        };
+
+        let redirects = step.iter().enumerate().any(|(i, token)| {
+            token.text(source).eq_ignore_ascii_case("log")
+                && (i + 1..step.len())
+                    .find(|k| !step[*k].is_trivia())
+                    .is_some_and(|k| step[k].text(source) == "=")
+        });
+
+        if redirects {
+            out.push(block.span);
+        }
+    }
+
+    out
+}
+
 /// One `PROC COMPARE`, with the options that decide whether it proves
 /// anything.
 pub struct Compare {

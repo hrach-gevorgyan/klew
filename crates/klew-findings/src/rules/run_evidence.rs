@@ -151,6 +151,13 @@ impl Rule for MissingLog {
         Severity::High
     }
 
+    /// Says so rather than passing. The guard below is right — a study
+    /// with no such folder is not a study whose every file is wrong — but
+    /// returning nothing made the report print `pass`, which is a claim
+    /// this rule never earned.
+    fn cannot_check(&self, context: &AnalysisContext) -> Option<String> {
+        (!has_any(context, ArtifactKind::Log)).then(|| "no logs were given — point Klew at the run's log folder with --logs, or place one beside the code".to_string())
+    }
     fn evaluate(&self, context: &AnalysisContext) -> Vec<Draft> {
         if !has_any(context, ArtifactKind::Log) {
             return Vec::new();
@@ -219,6 +226,13 @@ impl Rule for MissingListing {
         Severity::High
     }
 
+    /// Says so rather than passing. The guard below is right — a study
+    /// with no such folder is not a study whose every file is wrong — but
+    /// returning nothing made the report print `pass`, which is a claim
+    /// this rule never earned.
+    fn cannot_check(&self, context: &AnalysisContext) -> Option<String> {
+        (!has_any(context, ArtifactKind::Listing)).then(|| "no .lst listings were found, so there is nothing to check a comparison's output against".to_string())
+    }
     fn evaluate(&self, context: &AnalysisContext) -> Vec<Draft> {
         if !has_any(context, ArtifactKind::Listing) {
             return Vec::new();
@@ -587,6 +601,13 @@ impl Rule for MissingDeliverable {
         Severity::Critical
     }
 
+    /// Says so rather than passing. The guard below is right — a study
+    /// with no such folder is not a study whose every file is wrong — but
+    /// returning nothing made the report print `pass`, which is a claim
+    /// this rule never earned.
+    fn cannot_check(&self, context: &AnalysisContext) -> Option<String> {
+        (!has_any(context, ArtifactKind::Output)).then(|| "no files were found in the output folder, so there is nothing to compare the code's deliverables against".to_string())
+    }
     fn evaluate(&self, context: &AnalysisContext) -> Vec<Draft> {
         if !has_any(context, ArtifactKind::Output) {
             return Vec::new();
@@ -684,6 +705,13 @@ impl Rule for UnexplainedOutput {
         Severity::Info
     }
 
+    /// Says so rather than passing. The guard below is right — a study
+    /// with no such folder is not a study whose every file is wrong — but
+    /// returning nothing made the report print `pass`, which is a claim
+    /// this rule never earned.
+    fn cannot_check(&self, context: &AnalysisContext) -> Option<String> {
+        (!has_any(context, ArtifactKind::Output)).then(|| "no files were found in the output folder, so there is nothing to compare the code's deliverables against".to_string())
+    }
     fn evaluate(&self, context: &AnalysisContext) -> Vec<Draft> {
         if !has_any(context, ArtifactKind::Output) {
             return Vec::new();

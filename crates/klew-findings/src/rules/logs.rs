@@ -95,6 +95,15 @@ impl Rule for LogErrors {
         Severity::Critical
     }
 
+    /// Klew reads logs it was given. Given none, it knows nothing about the
+    /// run — which is not the same as knowing the run was clean, and the
+    /// report used to print the second. The Run logs card said "Klew was
+    /// given no logs for this study" on the very same page.
+    fn cannot_check(&self, context: &AnalysisContext) -> Option<String> {
+        context.logs.is_empty().then(|| {
+            "no logs were given — point Klew at the run's log folder with --logs".to_string()
+        })
+    }
     fn evaluate(&self, context: &AnalysisContext) -> Vec<Draft> {
         log_rule(context, LogLevel::Error, "LOG001")
             .into_iter()
@@ -164,6 +173,15 @@ impl Rule for LogNotes {
         Severity::Info
     }
 
+    /// Klew reads logs it was given. Given none, it knows nothing about the
+    /// run — which is not the same as knowing the run was clean, and the
+    /// report used to print the second. The Run logs card said "Klew was
+    /// given no logs for this study" on the very same page.
+    fn cannot_check(&self, context: &AnalysisContext) -> Option<String> {
+        context.logs.is_empty().then(|| {
+            "no logs were given — point Klew at the run's log folder with --logs".to_string()
+        })
+    }
     fn evaluate(&self, context: &AnalysisContext) -> Vec<Draft> {
         log_rule(context, LogLevel::Note, "LOG003")
             .into_iter()

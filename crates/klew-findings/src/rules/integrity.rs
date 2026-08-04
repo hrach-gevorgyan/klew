@@ -45,6 +45,38 @@ impl Rule for SuppressedLogging {
         let mut drafts = Vec::new();
 
         for program in &context.programs {
+            // The log sent somewhere nobody keeps. More complete than any
+            // option — `options nonotes` thins the log, this removes it —
+            // and invisible to the option scan below, which is why a study
+            // could redirect its whole log and pass this check.
+            for at in crate::rules::statements::log_redirects(program) {
+                if context.is_ignored("GPP021", "PRINTTO") {
+                    continue;
+                }
+                drafts.push(
+                    DraftBuilder::at(
+                        at,
+                        Evidence::SuppressedLogging {
+                            option: "PROC PRINTTO".to_string(),
+                        },
+                    )
+                    .title("The log is redirected away from the run".to_string())
+                    .labelled(format!("{} — proc printto log=", program.path))
+                    .detail(
+                        "`proc printto log=` sends the log somewhere else for the rest of the \
+                         session. Whatever the steps after it did, the run's own record of it \
+                         is not in the file anybody will read afterwards.",
+                    )
+                    .remedy(
+                        "If the redirect is deliberate — a wrapper collecting logs per \
+                         program — make sure the file it writes to is kept with the run. If it \
+                         is left over from debugging, remove it. A bare `proc printto;` restores \
+                         the default destination.",
+                    )
+                    .build(),
+                );
+            }
+
             for setting in crate::rules::statements::options_in(program) {
                 let what = match setting.name.as_str() {
                     "NONOTES" => "NONOTES stops the log recording what each step did",
