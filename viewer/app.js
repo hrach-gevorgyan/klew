@@ -894,7 +894,14 @@
 
   function passWords(check) {
     if (!check.ran) {
-      return "This check was switched off in klew.toml, so nothing is known about it either way.";
+      // The reason comes from the run rather than being assumed. It used to
+      // say "switched off in klew.toml" for every skip, which was a guess —
+      // and wrong for a rule that could not be applied to this study at all.
+      return (
+        "Not checked: " +
+        (check.skipped_because || "no reason recorded") +
+        ". Nothing is known about it either way."
+      );
     }
     return "Klew looked and found none: " + (check.looks_for || check.name) + ".";
   }

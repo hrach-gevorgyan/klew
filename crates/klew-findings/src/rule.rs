@@ -92,6 +92,15 @@ pub trait Rule: Send + Sync {
     }
 
     fn evaluate(&self, context: &AnalysisContext) -> Vec<Draft>;
+
+    /// Why this rule cannot be applied to this study, if it cannot.
+    ///
+    /// `None` means it ran. Anything else is reported as a skip rather than
+    /// a pass, because "we looked and it is fine" and "we could not look"
+    /// are different sentences and only one of them is evidence.
+    fn cannot_check(&self, _context: &AnalysisContext) -> Option<String> {
+        None
+    }
 }
 
 /// A finding before ids and severity overrides are applied. Rules produce

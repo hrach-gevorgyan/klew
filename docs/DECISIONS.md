@@ -1807,6 +1807,15 @@ default. The bump is honest rather than forced: the shape grew. `platform` is
 deliberately coarse — OS and architecture, from `std::env::consts`, compiled in.
 A hostname or username would say more and would put the client's machine into a
 file that leaves the client's building.
+**Also under 0.5.0**, added the same session and additive in the same way —
+every one `serde(default)`, so a 0.4.0 consumer still parses:
+
+* `Comparison.unfair_because` — why a PROC COMPARE cannot show the two versions
+  agree. One definition, read by QC020 and by the report, after the two kept
+  their own and disagreed.
+* `CheckSummary.skipped_because` — why a check did not run, when the reason is
+  not that somebody switched it off. A rule that needs something the study does
+  not have used to return no findings, which the report printed as a pass.
 
 ---
 

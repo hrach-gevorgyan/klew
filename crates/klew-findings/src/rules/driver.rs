@@ -105,6 +105,21 @@ impl Rule for DriverOrder {
         Severity::Critical
     }
 
+    /// This rule reads an order out of a driver. Without one there is no
+    /// order to read, and the answer is not "the order is fine".
+    ///
+    /// A study run from a shell script, from an interactive submit, or whose
+    /// driver also builds a dataset has no driver Klew can recognise — and
+    /// those are the studies least likely to be running in a controlled
+    /// order, so a silent pass was worst exactly where it mattered most.
+    fn cannot_check(&self, context: &AnalysisContext) -> Option<String> {
+        driver_steps(context).is_empty().then(|| {
+            format!(
+                "no driver found — Klew needs a program with at least {MIN_INCLUDES_FOR_DRIVER} %includes that writes no data of its own, and this study has none"
+            )
+        })
+    }
+
     fn evaluate(&self, context: &AnalysisContext) -> Vec<Draft> {
         let mut drafts = Vec::new();
 

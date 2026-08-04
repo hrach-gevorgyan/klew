@@ -52,6 +52,23 @@ pub fn evaluate_with_checks(
                 severity: rule.default_severity(),
                 instances: 0,
                 ran: false,
+                skipped_because: Some("switched off in klew.toml".to_string()),
+            });
+            continue;
+        }
+
+        // The study may not have what the rule needs to look at.
+        if let Some(why) = rule.cannot_check(context) {
+            checks.push(klew_model::CheckSummary {
+                rule: id.clone(),
+                name: rule.name().to_string(),
+                looks_for: rule.looks_for().to_string(),
+                family: family_of(&name),
+                category: rule.category(),
+                severity: rule.default_severity(),
+                instances: 0,
+                ran: false,
+                skipped_because: Some(why),
             });
             continue;
         }
@@ -80,6 +97,7 @@ pub fn evaluate_with_checks(
             severity,
             instances: occurrences as u32,
             ran: true,
+            skipped_because: None,
         });
 
         for draft in drafts {

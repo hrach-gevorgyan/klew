@@ -362,7 +362,7 @@ impl Rule for EmptyArtifact {
         RuleId::new("RUN004")
     }
     fn name(&self) -> &'static str {
-        "Files that exist and hold nothing"
+        "Empty files"
     }
     fn looks_for(&self) -> &'static str {
         "Logs, listings or results of zero size, which pass every check that the file is there"
@@ -371,7 +371,7 @@ impl Rule for EmptyArtifact {
         crate::rule::Aggregation::PerRule
     }
     fn thing(&self) -> &'static str {
-        "files that exist and hold nothing"
+        "empty files"
     }
     fn category(&self) -> FindingCategory {
         FindingCategory::Traceability

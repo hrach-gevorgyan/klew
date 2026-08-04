@@ -74,7 +74,7 @@ impl Rule for LogErrors {
         RuleId::new("LOG001")
     }
     fn name(&self) -> &'static str {
-        "Runs that did not do what the code says"
+        "Logs that are not clean"
     }
     fn looks_for(&self) -> &'static str {
         "Errors in the run logs, and the notes that mean a number came out wrong while the run finished cleanly"

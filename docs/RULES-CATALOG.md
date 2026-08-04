@@ -130,6 +130,12 @@ Fan-in relative to the project's own distribution was considered instead of a fi
 
 ## Maintainability
 
+**It says when it could not look.** The rule needs a driver: a program with at
+least two `%include`s that writes no data of its own. A study run from a shell
+script, from an interactive submit, or whose driver also builds a dataset has
+none — and the rule returned nothing, which the report printed as a pass. Three
+of Klew's own five fixtures were being told the run order was fine by a check
+that had never seen an order. It now reports as not run, with the reason.
 ### DUP001 — Duplicated code block
 **Severity:** Medium
 **Detects:** Normalized token sequences of ≥ N tokens (default 50) appearing in more than one location.
@@ -315,7 +321,7 @@ lands in is decided by what it means, never by what SAS called it — an
 uninitialized variable is a `NOTE:` and it means a number is wrong; a missing
 style sheet is a `WARNING:` and means nothing.
 
-### LOG001 — The run did not do what the code says
+### LOG001 — Logs that are not clean
 **Severity:** Critical
 **Detects:** `ERROR`, `WARNING`, `ATTN:`, and fourteen `NOTE:` patterns — a
 variable read before it was set, a many-to-many merge, the same variable
@@ -423,7 +429,7 @@ table, and the two cannot be told apart from the file name. The rule's first
 draft included `.lst` and fired on every table listing in the study;
 `RUN003_nearmiss/output/t_14_3_1_ae.lst` is there so it cannot come back.
 
-### RUN004 — A file that exists and holds nothing
+### RUN004 — Empty files
 **Severity:** Critical
 **Detects:** Any log, listing or output of zero bytes.
 **Why it matters:** That is the shape a step leaves when it dies before

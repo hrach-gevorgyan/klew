@@ -224,6 +224,16 @@ pub struct CheckSummary {
     /// False when the check did not run, so it counts as neither pass nor
     /// fail. A disabled check must never be reported as passed.
     pub ran: bool,
+    /// Why it did not run, when the reason is not that somebody switched
+    /// it off.
+    ///
+    /// A rule can need something the study does not have — RISK006 needs a
+    /// driver to read an order from. It used to return no findings in that
+    /// case, which the report printed as a pass: the most severe check in
+    /// the tool telling a reader the run order was fine when it had never
+    /// looked at one.
+    #[serde(default)]
+    pub skipped_because: Option<String>,
 }
 
 /// How severe a log line is, in Klew's reading rather than SAS's.

@@ -517,6 +517,7 @@ fn audit_result() -> AuditResult {
             severity: Severity::Medium,
             instances: 4,
             ran: true,
+            skipped_because: None,
         }],
         logs: Vec::new(),
         artifacts: Vec::new(),
