@@ -1517,21 +1517,37 @@ body.roomy .tile {
   flex: 0 0 auto;
 }
 
+/* Both options are shown at once with the current one marked. A single
+   button reading "Roomy" cannot say whether that is the state or the
+   action, and the first reader asked exactly that. */
 .density {
-  font: inherit;
-  font-size: 12.5px;
-  padding: 6px 13px;
+  display: inline-flex;
   border: 1px solid var(--line);
   border-radius: 999px;
   background: var(--paper);
-  color: var(--ink-2);
+  padding: 2px;
+  flex: 0 0 auto;
+}
+
+.density-option {
+  font: inherit;
+  font-size: 12.5px;
+  padding: 4px 12px;
+  border: 0;
+  border-radius: 999px;
+  background: none;
+  color: var(--ink-3);
   cursor: pointer;
   white-space: nowrap;
 }
 
-.density:hover {
-  border-color: var(--accent);
+.density-option:hover {
   color: var(--accent);
+}
+
+.density-option.on {
+  background: var(--accent);
+  color: var(--paper);
 }
 
 /* Everything opens for print. A folded section is a reading convenience and
