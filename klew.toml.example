@@ -75,6 +75,31 @@ staleness_days    = 365
 unresolvable_refs = 5
 
 # ---------------------------------------------------------------------------
+# Log patterns
+#
+# Klew scans logs for 21 patterns. Which finding a line lands in is decided by
+# what it means, not by what SAS called it: an uninitialized variable is a
+# NOTE: and means a number is wrong, so it outranks a WARNING: about a style
+# sheet. Counts are reported per pattern, not as one total per log.
+#
+# Switch one off where it appears on every run in your setup and means nothing.
+# Name it either as the text appears in the log or as the phrase appears in the
+# report -- both work, matched without regard to case.
+#
+# An entry matching neither is an ERROR that stops the run. A typo here would
+# leave a team believing they had switched a pattern off while it kept
+# appearing in every report, with nothing saying the line did nothing.
+#
+# WARNING: Could not locate style reference is already excluded and needs no
+# entry: ODS writes it every run in some setups.
+#
+# [logs]
+# ignore = [
+#   "a character variable defaulted to length 200",   # the report's phrase
+#   "has 0 observations",                             # or the log's own text
+# ]
+
+# ---------------------------------------------------------------------------
 # Folder structure
 #
 # Several rules are only correct once they know which folder is which. A

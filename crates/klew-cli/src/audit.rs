@@ -158,7 +158,7 @@ pub fn run(
     let logs = options
         .logs
         .as_ref()
-        .map(|dir| crate::logs::read_logs(dir, &program_paths))
+        .map(|dir| crate::logs::read_logs(dir, &program_paths, &config.log_ignores))
         .unwrap_or_default();
 
     let context = AnalysisContext {

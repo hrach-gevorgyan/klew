@@ -90,6 +90,11 @@ pub enum ConfigError {
     UnknownRole { path: String, value: String },
 
     #[error(
+        "{path}: [logs] ignore has no pattern named \"{value}\"; name it either as \n         the text appears in the log or as the phrase appears in the report"
+    )]
+    UnknownLogPattern { path: PathBuf, value: String },
+
+    #[error(
         "{path}: [rules.{rule}] severity_override = \"{value}\": expected one of \
          info, low, medium, high, critical"
     )]
@@ -122,6 +127,8 @@ pub struct Config {
     /// The study's folder structure. Empty unless `[layout]` was written;
     /// detection fills it in later, at the point the file list is known.
     pub layout: klew_model::Layout,
+    /// Log patterns this study has switched off, as written in the config.
+    pub log_ignores: Vec<String>,
 }
 
 impl Default for Config {
@@ -145,6 +152,7 @@ impl Default for Config {
             roles: klew_graph::RoleConfig::default(),
             qc_scope: Default::default(),
             layout: klew_model::Layout::default(),
+            log_ignores: Vec::new(),
         }
     }
 }
@@ -204,6 +212,18 @@ struct RawConfig {
     roles: RawRoles,
     #[serde(default)]
     layout: RawLayout,
+    #[serde(default)]
+    logs: RawLogs,
+}
+
+/// Log patterns this study does not want reported.
+#[derive(Debug, Default, Deserialize)]
+#[serde(deny_unknown_fields)]
+struct RawLogs {
+    /// Named either as the text appears in the log or as the phrase appears in
+    /// the report. An entry matching neither is an error, not a no-op.
+    #[serde(default)]
+    ignore: Vec<String>,
 }
 
 /// Where the study keeps its things.
@@ -402,6 +422,19 @@ impl RawConfig {
                 .overrides
                 .insert(klew_graph::normalize_path(path), parsed);
         }
+
+        for entry in &self.logs.ignore {
+            // A typo here is the worst kind of silent failure: the team
+            // believes they switched a pattern off, and it keeps appearing in
+            // every report with no signal that the line did nothing.
+            if !crate::logs::names_a_pattern(entry) {
+                return Err(ConfigError::UnknownLogPattern {
+                    path: path.to_path_buf(),
+                    value: entry.clone(),
+                });
+            }
+        }
+        config.log_ignores = self.logs.ignore.clone();
 
         config.layout = self.layout.into_layout();
 

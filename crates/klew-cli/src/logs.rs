@@ -126,13 +126,42 @@ const PATTERNS: &[(LogLevel, &str, &str)] = &[
 /// scroll past, and the habit does not stop at that line.
 const IGNORED: &[&str] = &["Could not locate style reference"];
 
+/// Every pattern, as `(the text in the log, the phrase in the report)`.
+///
+/// Exposed so `klew.toml` can be checked against it. A `[logs] ignore` entry
+/// that matches nothing is a typo, and a typo there means a team believes they
+/// have switched a pattern off while it keeps appearing.
+pub fn known_patterns() -> Vec<(&'static str, &'static str)> {
+    PATTERNS
+        .iter()
+        .map(|(_, pattern, what)| (*pattern, *what))
+        .collect()
+}
+
+/// Whether a `[logs] ignore` entry names a pattern.
+///
+/// Either form is accepted: the text as it appears in the log, or the phrase as
+/// it appears in the report. Both are in front of the person writing the
+/// config — one in the log they are tired of reading, the other on the card
+/// they want rid of — and making them look up a third name for it would be a
+/// small cruelty with no benefit.
+pub fn names_a_pattern(entry: &str) -> bool {
+    let entry = entry.trim();
+    PATTERNS.iter().any(|(_, pattern, what)| {
+        pattern.eq_ignore_ascii_case(entry) || what.eq_ignore_ascii_case(entry)
+    })
+}
+
 /// Reads every `.log` under `root`, pairing each with the program it belongs
 /// to by file stem.
+///
+/// `ignore` holds patterns this study has switched off, in either accepted
+/// form. Suppressed lines are dropped at the scan, so they never reach a count.
 ///
 /// A log with no matching program is still reported — it is evidence about the
 /// study, and silently dropping it would be the same mistake as silently
 /// dropping a parse failure.
-pub fn read_logs(root: &Path, programs: &[String]) -> Vec<LogSummary> {
+pub fn read_logs(root: &Path, programs: &[String], ignore: &[String]) -> Vec<LogSummary> {
     let mut out = Vec::new();
     let mut paths = Vec::new();
     collect(root, &mut paths);
@@ -169,7 +198,7 @@ pub fn read_logs(root: &Path, programs: &[String]) -> Vec<LogSummary> {
             })
             .cloned();
 
-        let entries = scan(&text);
+        let entries = scan(&text, ignore);
         out.push(LogSummary {
             path: display_path(root, &path),
             program,
@@ -195,8 +224,8 @@ pub fn read_logs(root: &Path, programs: &[String]) -> Vec<LogSummary> {
     out
 }
 
-/// Every reportable line in one log.
-fn scan(text: &str) -> Vec<LogEntry> {
+/// Every reportable line in one log, minus anything this study switched off.
+fn scan(text: &str, ignore: &[String]) -> Vec<LogEntry> {
     let mut out = Vec::new();
 
     for (index, line) in text.lines().enumerate() {
@@ -215,6 +244,15 @@ fn scan(text: &str) -> Vec<LogEntry> {
             };
             if !matched {
                 continue;
+            }
+            // Suppressed at the scan rather than at the finding, so a switched-off
+            // pattern never reaches a count. A number that silently includes
+            // lines the reader was told are hidden is worse than no number.
+            if ignore.iter().any(|entry| {
+                let entry = entry.trim();
+                pattern.eq_ignore_ascii_case(entry) || what.eq_ignore_ascii_case(entry)
+            }) {
+                break;
             }
             out.push(LogEntry {
                 level: *level,
@@ -257,6 +295,12 @@ fn display_path(root: &Path, path: &Path) -> String {
 mod tests {
     use super::*;
 
+    /// Scanning with nothing switched off, which is the default and what
+    /// most of these tests are about.
+    fn scan_for_test(text: &str) -> Vec<LogEntry> {
+        scan(text, &[])
+    }
+
     #[test]
     fn every_pattern_has_its_own_phrase() {
         // The phrase is how the per-pattern count table is keyed. Two patterns
@@ -272,7 +316,7 @@ mod tests {
     fn a_style_reference_warning_is_not_reported() {
         // ODS writes this on every run in some setups. A line that always
         // appears is a line a reader learns to scroll past.
-        let entries = scan(
+        let entries = scan_for_test(
             "WARNING: Could not locate style reference RTF.
 ",
         );
@@ -291,7 +335,7 @@ mod tests {
                    NOTE: Invalid argument to function INPUT at line 12.\n\
                    ATTN: check the derivation below.\n\
                    WARNING: Variable AGE already exists on file WORK.X.\n";
-        let entries = scan(log);
+        let entries = scan_for_test(log);
 
         assert_eq!(entries.len(), 6, "{entries:?}");
         assert_eq!(
@@ -310,7 +354,7 @@ mod tests {
         // Common, usually deliberate, occasionally the reason a numeric field
         // sorts as text. Worth reporting, not worth ranking with the ones that
         // mean a number is wrong.
-        let entries = scan(
+        let entries = scan_for_test(
             "NOTE: Numeric values have been converted to character values at line 42.\n\
              NOTE: Character values have been converted to numeric values at line 51.\n",
         );
@@ -322,7 +366,7 @@ mod tests {
 
     #[test]
     fn the_quieter_half_is_reported_as_notes() {
-        let entries = scan(
+        let entries = scan_for_test(
             "NOTE: The data set WORK.EMPTY has 0 observations and 4 variables.\n\
              WARNING: Data point 412 outside the axis range.\n\
              NOTE: Values are unequal in 3 records.\n",
@@ -339,13 +383,13 @@ mod tests {
     fn the_word_error_inside_a_title_is_not_an_error() {
         // The near miss. `ERROR` counts where SAS writes it — at the start of
         // a line — and a report title is not a failed step.
-        let entries = scan("title \"Standard error of the mean\";\n");
+        let entries = scan_for_test("title \"Standard error of the mean\";\n");
         assert!(entries.is_empty(), "{entries:?}");
     }
 
     #[test]
     fn a_real_error_is_found_even_when_indented() {
-        let entries = scan("   ERROR: File RAW.DEMOG does not exist.\n");
+        let entries = scan_for_test("   ERROR: File RAW.DEMOG does not exist.\n");
         assert_eq!(entries.len(), 1);
         assert_eq!(entries[0].level, LogLevel::Error);
         assert_eq!(entries[0].line, 1);
@@ -353,10 +397,67 @@ mod tests {
 
     #[test]
     fn a_clean_log_reports_nothing() {
-        let entries = scan(
+        let entries = scan_for_test(
             "NOTE: The data set SDTM.DM has 24 observations and 11 variables.\n\
              NOTE: DATA statement used (Total process time):\n",
         );
         assert!(entries.is_empty(), "{entries:?}");
+    }
+
+    #[test]
+    fn a_switched_off_pattern_never_reaches_a_count() {
+        // The length-200 note appears on every run in some shops. Suppression
+        // happens at the scan, not at the finding, so the number a reader sees
+        // does not quietly include lines they were told are hidden.
+        let log = "NOTE: Character variables have defaulted to a length of 200.
+                   NOTE: Variable BASE is uninitialized.
+";
+
+        assert_eq!(scan(log, &[]).len(), 2);
+
+        let quiet = scan(
+            log,
+            &["Character variables have defaulted to a length of 200".to_string()],
+        );
+        assert_eq!(quiet.len(), 1);
+        assert_eq!(quiet[0].what, "a variable was read before it was set");
+    }
+
+    #[test]
+    fn a_pattern_can_be_named_the_way_the_report_says_it() {
+        // Both forms are in front of whoever writes the config: the log text
+        // they are tired of reading, and the phrase on the card they want rid
+        // of. Making them look up a third name would be a small cruelty.
+        let log = "NOTE: The data set WORK.X has 0 observations and 4 variables.
+";
+        assert_eq!(scan(log, &["a step produced no rows".to_string()]).len(), 0);
+        assert_eq!(scan(log, &["has 0 observations".to_string()]).len(), 0);
+        assert_eq!(scan(log, &["A STEP PRODUCED NO ROWS".to_string()]).len(), 0);
+    }
+
+    #[test]
+    fn switching_one_pattern_off_leaves_the_others_alone() {
+        let log = "ERROR: File RAW.DEMOG does not exist.
+                   NOTE: Variable BASE is uninitialized.
+";
+        let quiet = scan(log, &["a variable was read before it was set".to_string()]);
+        assert_eq!(quiet.len(), 1);
+        assert_eq!(quiet[0].level, LogLevel::Error);
+    }
+
+    #[test]
+    fn an_ignore_entry_is_recognised_only_if_it_names_something() {
+        assert!(names_a_pattern("has 0 observations"));
+        assert!(names_a_pattern("  a step produced no rows  "));
+        assert!(!names_a_pattern("has 0 observation"));
+        assert!(!names_a_pattern(""));
+    }
+
+    #[test]
+    fn every_pattern_can_be_named_by_both_of_its_forms() {
+        for (pattern, what) in known_patterns() {
+            assert!(names_a_pattern(pattern), "log text {pattern:?}");
+            assert!(names_a_pattern(what), "report phrase {what:?}");
+        }
     }
 }

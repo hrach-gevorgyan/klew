@@ -316,6 +316,14 @@ a new one.
 deliberately — ranking these higher would train a reader to skim the family,
 taking LOG001 with it.
 
+**Switching one off.**  in  takes a pattern named
+either as the text appears in the log or as the phrase appears in the report.
+An entry matching neither stops the run: a typo there would leave a team
+believing they had switched a pattern off while it kept appearing, with nothing
+saying the line did nothing. Suppression happens at the scan, so a hidden
+pattern never reaches a count — a number that quietly includes lines the reader
+was told are hidden is worse than no number.
+
 **Two near-misses the tests hold.** `ERROR` and `WARNING` count only at the
 start of a line, where SAS writes them: a title reading "Standard error of the
 mean" is not a failed step. And `WARNING: Could not locate style reference` is

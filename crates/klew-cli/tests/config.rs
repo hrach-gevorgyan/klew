@@ -319,3 +319,33 @@ fn the_risk_scaling_thresholds_have_documented_defaults() {
     assert_eq!(metrics.thresholds.staleness_days, 365.0);
     assert_eq!(metrics.thresholds.unresolvable_refs, 5.0);
 }
+
+#[test]
+fn a_log_pattern_can_be_switched_off_by_either_name() {
+    let config = load_with(
+        "cfg_log_ignore",
+        "[logs]
+ignore = [\"has 0 observations\", \"a variable was read before it was set\"]
+",
+    )
+    .expect("loads");
+    assert_eq!(config.log_ignores.len(), 2);
+}
+
+#[test]
+fn a_misspelled_log_pattern_stops_the_run() {
+    // The worst kind of silent failure: the team believes they switched a
+    // pattern off, and it keeps appearing in every report with nothing saying
+    // the line did nothing.
+    let error = load_with(
+        "cfg_log_typo",
+        "[logs]
+ignore = [\"has 0 observation\"]
+",
+    )
+    .expect_err("a typo is not a no-op");
+
+    let text = error.to_string();
+    assert!(text.contains("has 0 observation"), "{text}");
+    assert!(text.contains("[logs] ignore"), "{text}");
+}
