@@ -1092,50 +1092,34 @@
    * under "where the data comes from" it read as a fact about the study; it
    * is a question about six programs.
    */
+  /* Where the study begins.
+   *
+   * Only what arrives from outside the codebase. `RAW.DEMOG` and
+   * `REF.LAB_RANGES` are study inputs and there is nothing to fix about them.
+   *
+   * WORK datasets are filtered out rather than listed. A WORK dataset read by
+   * a program that nothing here writes is not where the data comes from — it
+   * is a question about that program — and it had no business under this
+   * heading. The instances are still in audit.json for a consumer that wants
+   * them; the report does not ask the question.
+   */
   function viewSources(root) {
     var rows = [];
     EXTERNAL_INPUTS.forEach(function (f) {
       (f.instances || []).forEach(function (i) {
-        rows.push(i);
+        if (!isWork(i.label)) rows.push(i);
       });
     });
     if (!rows.length) return;
 
-    var outside = rows.filter(function (i) {
-      return !isWork(i.label);
-    });
-    var scratch = rows.filter(function (i) {
-      return isWork(i.label);
-    });
+    var host = section(
+      "Where the data comes from",
+      plural(rows.length, "dataset") +
+        " this study reads and nothing in it builds. Every chain ends at one of these, and what is inside them is outside what Klew can see."
+    );
 
-    if (outside.length) {
-      var host = section(
-        "Where the data comes from",
-        plural(outside.length, "dataset") +
-          " this study reads and nothing in it builds. Every chain ends at one of these, and what is inside them is outside what Klew can see."
-      );
-      host.appendChild(sourceTable(outside, "First read at"));
-      root.appendChild(host);
-    }
-
-    if (scratch.length) {
-      var gap = section(
-        "Read from WORK, but nothing here writes it",
-        "A WORK dataset only exists while a session is running. These are read by a program that does not create them, so either a macro builds them under a name Klew could not resolve, or the program depends on whatever ran before it in the same session — which works from the driver and fails when somebody runs that one program."
-      );
-      gap.appendChild(sourceTable(scratch, "Read at"));
-      root.appendChild(gap);
-    }
-  }
-
-  function isWork(name) {
-    return String(name).toUpperCase().indexOf("WORK.") === 0;
-  }
-
-  function sourceTable(rows, whereHeader) {
     var body = el("tbody");
     rows
-      .slice()
       .sort(function (a, b) {
         return String(a.label).localeCompare(String(b.label));
       })
@@ -1149,17 +1133,28 @@
         );
       });
 
-    return el("table", { class: "grid grid-hug" }, [
-      el("thead", {}, [
-        el("tr", {}, [
-          el("th", { class: "tight", text: "Dataset" }),
-          el("th", { class: "tight", text: whereHeader }),
-          el("th", { class: "pad" }),
+    host.appendChild(
+      el("table", { class: "grid grid-hug" }, [
+        el("thead", {}, [
+          el("tr", {}, [
+            el("th", { class: "tight", text: "Dataset" }),
+            el("th", { class: "tight", text: "First read at" }),
+            el("th", { class: "pad" }),
+          ]),
         ]),
-      ]),
-      body,
-    ]);
+        body,
+      ])
+    );
+    root.appendChild(host);
   }
+
+
+
+  function isWork(name) {
+    return String(name).toUpperCase().indexOf("WORK.") === 0;
+  }
+
+
 
   function chainCard(d) {
     var steps = d.steps || [];
