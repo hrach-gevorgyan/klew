@@ -152,9 +152,13 @@
     var node = document.createElement(tag);
     attrs = attrs || {};
     Object.keys(attrs).forEach(function (key) {
+      if (attrs[key] === undefined || attrs[key] === null) return;
       if (key === "text") node.textContent = attrs[key];
       else node.setAttribute(key, attrs[key]);
     });
+    // A key set to undefined would arrive as the string "undefined" — which
+    // on a boolean attribute like <details open> means open. Skipped instead,
+    // so a caller can write `open: wanted ? "" : undefined`.
     (children || []).forEach(function (child) {
       if (child) node.appendChild(child);
     });
@@ -540,6 +544,13 @@
 
   // ======================================== What breaks if something changes
 
+  /* Pick a thing, see what a change to it costs.
+   *
+   * The answer used to arrive as a sentence and two loose runs of chips under
+   * two uppercase sub-headings, which is a lot of furniture for two lists. It
+   * is a count and a list each now, side by side, so the size of the answer is
+   * legible before any of it is read.
+   */
   function viewImpact(root) {
     var ranked = (DATA.impact || [])
       .map(function (i) {
@@ -556,18 +567,14 @@
         return b.programs.length - a.programs.length;
       });
 
-    /* One section, not a titled one holding nothing and an untitled one
-     * holding everything. A header with only a blurb under it collapses to
-     * nothing visible and leaves its content on the page, which reads as a
-     * disclosure that does not work. */
-    var picker = section(
-      "What breaks if something changes",
-      "The question a new data cut raises: if this changes, what has to run again, and which results could move?"
+    var host = section(
+      "If this changes, what has to run again",
+      "The question a new data cut raises. Pick a dataset or a result and Klew walks forward from it."
     );
-    root.appendChild(picker);
+    root.appendChild(host);
 
     if (!ranked.length) {
-      picker.appendChild(
+      host.appendChild(
         el("p", { class: "state", text: "Nothing here has anything downstream of it." })
       );
       return;
@@ -575,88 +582,150 @@
 
     var select = el("select", { class: "picker" });
     ranked.forEach(function (row, index) {
-      select.appendChild(el("option", { value: String(index), text: row.entity.name }));
+      select.appendChild(
+        el("option", { value: String(index), text: dsName(row.entity) })
+      );
     });
-    picker.appendChild(select);
+    host.appendChild(select);
 
     var answer = el("div", { class: "impact-answer" });
-    picker.appendChild(answer);
+    host.appendChild(answer);
 
     function show(index) {
       var row = ranked[index];
       answer.textContent = "";
       answer.appendChild(
-        el("p", { class: "big-fact" }, [
-          el("span", { text: "If " }),
-          el("b", { text: row.entity.name }),
-          el("span", {
-            text:
-              " changes, " +
-              plural(row.programs.length, "program") +
-              " must run again and " +
-              plural(row.outputs.length, "result") +
-              " could move.",
-          }),
-        ])
-      );
-
-      answer.appendChild(el("h3", { text: "Must run again" }));
-      answer.appendChild(
-        el(
-          "div",
-          { class: "linklist" },
-          row.programs.map(function (id) {
-            return entityLink(byId[id]);
-          })
+        impactColumn(
+          row.programs.length,
+          "programs must run again",
+          row.programs,
+          "warnish"
         )
       );
-
-      if (row.outputs.length) {
-        answer.appendChild(el("h3", { text: "Results that could move" }));
-        answer.appendChild(
-          el(
-            "div",
-            { class: "linklist" },
-            row.outputs.map(function (id) {
-              return entityLink(byId[id]);
-            })
-          )
-        );
-      }
+      answer.appendChild(
+        impactColumn(
+          row.outputs.length,
+          "results could move",
+          row.outputs,
+          row.outputs.length ? "badish" : "muted"
+        )
+      );
     }
 
     select.addEventListener("change", function () {
       show(Number(select.value));
     });
     show(0);
+  }
 
-    var widest = section(
+/* What most of the study hangs off.
+   *
+   * Datasets only, before — which answered half the question. A shared macro
+   * is the other half and often the sharper one: `%bign` is called by thirteen
+   * programs and a mistake in it is wrong in thirteen tables at once, with
+   * nothing in any of them pointing back at it. A dataset at least appears in
+   * the lineage.
+   *
+   * The two are counted differently and the table says so rather than adding
+   * them up. A dataset's reach is what reads it, directly or downstream; a
+   * macro's is what calls it. One number over both would be a number that
+   * means neither.
+   */
+  function viewReach(root) {
+    var rows = (DATA.impact || [])
+      .map(function (i) {
+        var entity = byId[i.entity];
+        return {
+          entity: entity,
+          kind: entity && entity.kind === "Output" ? "result" : "dataset",
+          programs: (i.downstream_programs || []).length,
+          outputs: (i.downstream_outputs || []).length,
+        };
+      })
+      .filter(function (row) {
+        return row.entity && row.programs;
+      });
+
+    entitiesOf("Macro").forEach(function (macro) {
+      var callers = callersOf(macro);
+      if (!callers.length) return;
+      rows.push({
+        entity: macro,
+        kind: "shared code",
+        programs: callers.length,
+        outputs: null,
+      });
+    });
+
+    if (!rows.length) return;
+
+    rows.sort(function (a, b) {
+      return b.programs - a.programs || b.outputs - a.outputs;
+    });
+
+    var host = section(
       "The things with the widest reach",
-      "Change one of these and most of the study follows."
+      "Change one of these and most of the study follows. A dataset's reach is everything that reads it, directly or further down; a macro's is everything that calls it."
     );
+
     var body = el("tbody");
-    ranked.slice(0, 5).forEach(function (row) {
+    rows.slice(0, 10).forEach(function (row) {
       body.appendChild(
         el("tr", {}, [
-          el("td", {}, [entityLink(row.entity)]),
-          el("td", { text: plural(row.programs.length, "program") }),
-          el("td", { text: plural(row.outputs.length, "result") }),
+          el("td", { class: "tight" }, [
+            entityLink(
+              row.entity,
+              row.entity.kind === "Macro" ? "%" + row.entity.name.toLowerCase() : dsName(row.entity)
+            ),
+          ]),
+          el("td", { class: "tight muted", text: row.kind }),
+          el("td", { class: "num tight", text: String(row.programs) }),
+          el("td", {
+            class: "num tight" + (row.outputs ? " warnish" : ""),
+            text: row.outputs === null ? "—" : String(row.outputs),
+          }),
+          el("td", { class: "pad" }),
         ])
       );
     });
-    widest.appendChild(
-      el("table", { class: "grid" }, [
+
+    host.appendChild(
+      el("table", { class: "grid grid-hug" }, [
         el("thead", {}, [
           el("tr", {}, [
-            el("th", { text: "Change this…" }),
-            el("th", { text: "…and this must run again" }),
-            el("th", { text: "Results affected" }),
+            el("th", { class: "tight", text: "Change this" }),
+            el("th", { class: "tight", text: "" }),
+            el("th", { class: "num tight", text: "Programs affected" }),
+            el("th", { class: "num tight", text: "Results affected" }),
+            el("th", { class: "pad" }),
           ]),
         ]),
         body,
       ])
     );
-    root.appendChild(widest);
+    root.appendChild(host);
+  }
+
+  function impactColumn(n, label, ids, tone) {
+    var host = el("div", { class: "impact-col" });
+    host.appendChild(
+      el("div", { class: "impact-head" }, [
+        el("span", { class: "impact-n " + (n ? tone : "muted"), text: String(n) }),
+        el("span", { class: "impact-label", text: label }),
+      ])
+    );
+    host.appendChild(
+      el(
+        "div",
+        { class: "linklist" },
+        ids.length
+          ? ids.map(function (id) {
+              return entityLink(byId[id]);
+            })
+          : [el("span", { class: "muted", text: "none" })]
+      )
+    );
+    return host;
   }
 
   // ================================================================== FIX
@@ -968,42 +1037,61 @@
    *
    * Built to be read by somebody who has been asked "where did this number
    * come from", and to be printed and put in a validation file. */
+  /* Where each result comes from.
+   *
+   * Sixteen chains, each four to six steps, all open at once: a wall of two
+   * hundred lines in which the two that break are indistinguishable from the
+   * fourteen that do not. It is one card now, and each result is a line you
+   * can open — name, what it is, whether it traces, and how many steps. The
+   * broken ones sort first and stay open, because they are the reason anybody
+   * opened this card.
+   */
   function viewTrace(root) {
     var res = results();
+    if (!res.length) return;
+
     var traced = res.filter(function (d) {
       return d.traceable;
     });
 
-    root.appendChild(
-      el("div", { class: "page-head" }, [
-        el("h1", { text: "Where each result comes from" }),
-        el("p", { class: "lede" }, [
-          el("b", {
-            class: traced.length === res.length ? "ok-strong" : "warn-strong",
-            text: traced.length + " of " + res.length,
-          }),
-          el("span", {
-            text:
-              " results trace all the way back to raw data. WORK datasets are left out — they are how a program gets from one step to the next, not a step.",
-          }),
-        ]),
-      ])
+    var host = section(
+      "Where each result comes from",
+      traced.length +
+        " of " +
+        res.length +
+        " results trace all the way back to raw data. WORK datasets are left out of the count — they are how a program gets from one step to the next, not a step."
     );
 
     res
       .sort(function (a, b) {
-        return (a.traceable === b.traceable ? 0 : a.traceable ? 1 : -1) ||
-          a.name.localeCompare(b.name);
+        return (
+          (a.traceable === b.traceable ? 0 : a.traceable ? 1 : -1) ||
+          a.name.localeCompare(b.name)
+        );
       })
       .forEach(function (d) {
-        root.appendChild(chainCard(d));
+        host.appendChild(chainCard(d));
       });
+    root.appendChild(host);
   }
 
   /* Where the study begins. Moved out of "where Klew stopped", which is what
    * these were filed under and is not what they are: a dataset with no
    * producer in this codebase is data that arrived from outside it, and the
    * chains above all terminate here. */
+  /* Where the study begins — and two different things were in one list.
+   *
+   * `RAW.DEMOG` and `REF.LAB_RANGES` arrive from outside the codebase. That is
+   * what a study input is, and there is nothing to fix about it.
+   *
+   * `WORK.BIGN` is not that. A WORK dataset read by a program that nothing in
+   * this study writes means one of two things: it is built by a macro whose
+   * name Klew could not resolve, or the program depends on something left in
+   * WORK by whatever ran before it — which works when the driver runs in
+   * order and fails the moment somebody runs that program on its own. Filed
+   * under "where the data comes from" it read as a fact about the study; it
+   * is a question about six programs.
+   */
   function viewSources(root) {
     var rows = [];
     EXTERNAL_INPUTS.forEach(function (f) {
@@ -1013,51 +1101,88 @@
     });
     if (!rows.length) return;
 
-    var host = section(
-      "Where the data comes from",
-      "Datasets nothing in this study builds. Every chain above ends at one of these, and what is in them is outside what Klew can see."
-    );
+    var outside = rows.filter(function (i) {
+      return !isWork(i.label);
+    });
+    var scratch = rows.filter(function (i) {
+      return isWork(i.label);
+    });
+
+    if (outside.length) {
+      var host = section(
+        "Where the data comes from",
+        plural(outside.length, "dataset") +
+          " this study reads and nothing in it builds. Every chain ends at one of these, and what is inside them is outside what Klew can see."
+      );
+      host.appendChild(sourceTable(outside, "First read at"));
+      root.appendChild(host);
+    }
+
+    if (scratch.length) {
+      var gap = section(
+        "Read from WORK, but nothing here writes it",
+        "A WORK dataset only exists while a session is running. These are read by a program that does not create them, so either a macro builds them under a name Klew could not resolve, or the program depends on whatever ran before it in the same session — which works from the driver and fails when somebody runs that one program."
+      );
+      gap.appendChild(sourceTable(scratch, "Read at"));
+      root.appendChild(gap);
+    }
+  }
+
+  function isWork(name) {
+    return String(name).toUpperCase().indexOf("WORK.") === 0;
+  }
+
+  function sourceTable(rows, whereHeader) {
     var body = el("tbody");
     rows
+      .slice()
       .sort(function (a, b) {
         return String(a.label).localeCompare(String(b.label));
       })
       .forEach(function (i) {
         body.appendChild(
           el("tr", {}, [
-            el("td", { class: "mono", text: i.label }),
-            el("td", {}, [whereLink(i.at)]),
+            el("td", { class: "mono tight", text: String(i.label).toLowerCase() }),
+            el("td", { class: "tight" }, [whereLink(i.at)]),
+            el("td", { class: "pad" }),
           ])
         );
       });
-    host.appendChild(
-      el("table", { class: "grid" }, [
-        el("thead", {}, [
-          el("tr", {}, [
-            el("th", { text: "Dataset" }),
-            el("th", { text: "First read at" }),
-          ]),
+
+    return el("table", { class: "grid grid-hug" }, [
+      el("thead", {}, [
+        el("tr", {}, [
+          el("th", { class: "tight", text: "Dataset" }),
+          el("th", { class: "tight", text: whereHeader }),
+          el("th", { class: "pad" }),
         ]),
-        body,
-      ])
-    );
-    root.appendChild(host);
+      ]),
+      body,
+    ]);
   }
 
   function chainCard(d) {
-    var host = el("div", { class: "chain" + (d.traceable ? "" : " chain-broken") });
+    var steps = d.steps || [];
+    var host = el("details", {
+      class: "chain" + (d.traceable ? "" : " chain-broken"),
+      // A broken chain opens itself. Everything else is one click, and a
+      // reader who wants them all has the browser's find.
+      open: d.traceable ? undefined : "",
+    });
+
     host.appendChild(
-      el("div", { class: "chain-head" }, [
-        entityLink(d.entity, dsName(d.entity)),
-        el("span", { class: "chain-type", text: d.type }),
+      el("summary", { class: "chain-head" }, [
+        el("span", { class: "chain-name", text: dsName(d.entity) }),
+        el("span", { class: "chain-type muted", text: d.type }),
         el("span", {
-          class: "pill " + (d.traceable ? "ok" : "bad"),
-          text: d.traceable ? "traced" : "chain breaks",
+          class: "chain-verdict " + (d.traceable ? "muted" : "badish"),
+          text: d.traceable
+            ? plural(steps.length, "step") + " back to raw data"
+            : "the chain breaks",
         }),
       ])
     );
 
-    var steps = d.steps || [];
     if (!steps.length) {
       host.appendChild(
         el("p", { class: "state", text: "No program in this study writes it." })
@@ -1066,21 +1191,27 @@
     }
 
     var table = el("div", { class: "steps" });
-    steps.forEach(function (step) {
-      var inputs = (step.inputs || [])
-        .map(function (id) {
-          return dsName(byId[id]);
-        })
-        .join(", ");
-
+    steps.forEach(function (step, index) {
       table.appendChild(
         el("div", { class: "step" }, [
-          el("div", { class: "step-in", text: inputs || "—" }),
-          el("div", { class: "step-prog" }, [
+          el("span", { class: "step-n muted", text: String(index + 1) }),
+          el(
+            "span",
+            { class: "step-in" },
+            (step.inputs || []).length
+              ? (step.inputs || []).map(function (id, at) {
+                  return el("span", {}, [
+                    at ? el("span", { class: "muted", text: "  " }) : null,
+                    el("span", { text: dsName(byId[id]) }),
+                  ]);
+                })
+              : [el("span", { class: "muted", text: "nothing in this study" })]
+          ),
+          el("span", { class: "step-prog" }, [
             entityLink(byId[step.program], progName(byId[step.program])),
           ]),
-          el("div", { class: "step-arrow", text: "→" }),
-          el("div", { class: "step-out" }, [
+          el("span", { class: "step-arrow muted", text: "→" }),
+          el("span", { class: "step-out" }, [
             entityLink(byId[step.output], dsName(byId[step.output])),
           ]),
         ])
@@ -1089,8 +1220,8 @@
       if (step.broken) {
         table.appendChild(
           el("div", { class: "step-break" }, [
-            el("span", { class: "step-break-name", text: step.broken.raw_text }),
-            el("span", { text: " — " + step.broken.why }),
+            el("span", { class: "step-break-name mono", text: step.broken.raw_text }),
+            el("span", { text: step.broken.why }),
             whereLink(step.broken.at),
           ])
         );
@@ -3206,7 +3337,7 @@
       id: "trace",
       title: "Traceability",
       lede: "Where every result came from, and what moves if something changes.",
-      sections: [viewDiagram, viewTrace, viewSources, viewImpact],
+      sections: [viewDiagram, viewTrace, viewSources, viewImpact, viewReach],
     },
     {
       id: "health",
