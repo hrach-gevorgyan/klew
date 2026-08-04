@@ -305,7 +305,14 @@
       var rows = block.querySelectorAll(FILTER_UNITS).length;
       var counter = block.querySelector(".block-count");
       if (counter && rows) counter.textContent = String(rows);
-      if (!alwaysOpen && rows > FOLD_OVER) block.removeAttribute("open");
+      /* Rows the reader would have to open something else to reach do not
+       * count towards folding. A three-line summary with sixty files behind a
+       * "list all of them" expander is a short section, and folding it because
+       * of what is hidden inside it hides the summary too. */
+      if (alwaysOpen) continue;
+      var nested = block.querySelectorAll(".tech " + FILTER_UNITS.split(", ").join(", .tech "))
+        .length;
+      if (rows - nested > FOLD_OVER) block.removeAttribute("open");
     }
   }
 
@@ -547,9 +554,16 @@
     }
 
     bands.forEach(function (band) {
-      var host = el("div", { class: "band" + (band.step ? " band-step" : "") });
+      /* A <details> like every other card on the page. These were plain divs
+       * with a heading that looked exactly like the collapsible ones above
+       * them and did nothing when clicked — which is the kind of difference
+       * nobody should have to learn by trying. */
+      var host = el("details", {
+        class: "band" + (band.step ? " band-step" : ""),
+        open: "",
+      });
       host.appendChild(
-        el("div", { class: "band-head" }, [
+        el("summary", { class: "band-head" }, [
           el("div", { class: "band-title", text: bandTitle(band) }),
           el("div", { class: "band-count", text: plural(band.programs.length, "program") }),
         ])
@@ -1328,13 +1342,16 @@
                 ? entityLink(program)
                 : el("span", { class: "muted", text: "no program of this name" }),
             ]),
-            el("td", { class: "mono", text: log.path }),
-            el("td", { class: "num" + (tally.error ? " badish" : ""), text: String(tally.error) }),
+            el("td", { class: "mono tight", text: log.path }),
             el("td", {
-              class: "num" + (tally.warning ? " warnish" : ""),
+              class: "num tight" + (tally.error ? " badish" : ""),
+              text: String(tally.error),
+            }),
+            el("td", {
+              class: "num tight" + (tally.warning ? " warnish" : ""),
               text: String(tally.warning),
             }),
-            el("td", { class: "num", text: String(tally.note) }),
+            el("td", { class: "num tight", text: String(tally.note) }),
             el("td", {}, [logLines(log)]),
           ])
         );
@@ -1345,10 +1362,10 @@
         el("thead", {}, [
           el("tr", {}, [
             el("th", { text: "Program" }),
-            el("th", { text: "Log" }),
-            el("th", { class: "num", text: "ERROR" }),
-            el("th", { class: "num", text: "WARNING" }),
-            el("th", { class: "num", text: "NOTE" }),
+            el("th", { class: "tight", text: "Log" }),
+            el("th", { class: "num tight", text: "ERROR" }),
+            el("th", { class: "num tight", text: "WARNING" }),
+            el("th", { class: "num tight", text: "NOTE" }),
             el("th", { text: "The lines" }),
           ]),
         ]),
@@ -1981,11 +1998,6 @@
 
   // ================================================================ THE RUN
 
-  /* QC coverage, with the options each comparison ran with.
-   *
-   * "Checked" and "checked exactly" are different claims and only one is worth
-   * much, so the options are the column that matters — a criterion can let a
-   * comparison pass while the two implementations genuinely disagree. */
   /* One row per analysis dataset: what checks it, how, and whether the check
    * left a listing behind.
    *
@@ -2133,14 +2145,19 @@
   }
 
   /* A QC program that ran and wrote nothing is a check with no evidence behind
-   * it. An empty one is worse: it looks like evidence in a folder listing. */
+   * it. An empty one is worse: it looks like evidence in a folder listing.
+   *
+   * The filename is set as a filename, not in a status pill. `.pill`
+   * uppercases — that is right for a one-word state and wrong for
+   * `output/31_qc_adae.lst`, which it rendered as OUTPUT/31_QC_ADAE.LST. A
+   * path a reader cannot copy is a path that does not help them. */
   function listingCell(checked, listing) {
     if (!checked) return el("span", { class: "muted", text: "—" });
-    if (!listing) return el("span", { class: "pill bad", text: "none found" });
+    if (!listing) return el("span", { class: "tag tag-bad", text: "none found" });
     if (!listing.bytes) {
-      return el("span", { class: "pill bad", text: listing.path + " — empty" });
+      return el("span", { class: "tag tag-bad mono", text: listing.path + " — empty" });
     }
-    return el("span", { class: "pill ok", text: listing.path });
+    return el("span", { class: "tag mono", text: listing.path });
   }
 
 
@@ -2205,7 +2222,47 @@
         body,
       ])
     );
+    host.appendChild(howMeasured());
     root.appendChild(host);
+  }
+
+  /* How the number was arrived at.
+   *
+   * A percentage with no method behind it is a number a reader can neither
+   * trust nor argue with, and this one will be argued with — it is the figure
+   * that says somebody's independent check was not independent. So the method
+   * is stated: what is compared, what is ignored, and what the number cannot
+   * see. */
+  function howMeasured() {
+    var host = el("details", { class: "tech" });
+    host.appendChild(el("summary", { text: "How this is measured" }));
+    var body = el("div", { class: "tech-body measure" });
+    body.appendChild(
+      el("p", {
+        text:
+          "Both programs are reduced to their tokens and cut into overlapping runs of eight. " +
+          "The number is the share of runs the two have in common — Jaccard overlap, the same " +
+          "measure used for copied code elsewhere in this report.",
+      })
+    );
+    body.appendChild(
+      el("p", {
+        text:
+          "Names are normalised first, so renaming a variable or changing a threshold does not " +
+          "disguise a copy. Comments and whitespace are not tokens and do not count either way.",
+      })
+    );
+    body.appendChild(
+      el("p", {
+        text:
+          "What it cannot see: two programmers who worked from the same specification will write " +
+          "similar code honestly, and one who reimplemented the logic from memory will score low " +
+          "while having copied the reasoning. A high score is evidence worth acting on. A low one " +
+          "is the absence of that evidence, not proof of independence.",
+      })
+    );
+    host.appendChild(body);
+    return host;
   }
 
   /* QC program → the program that builds what it checks.
@@ -2270,15 +2327,73 @@
     var artifacts = DATA.artifacts || [];
     if (!artifacts.length) return;
 
-    var counts = {};
+    /* A count per kind, not a row per file.
+     *
+     * The full table was every artifact in the study — sixty here and several
+     * thousand on a real Phase III, which is a month of scrolling past files
+     * that are exactly as expected. Nobody reads a list to confirm that 340
+     * logs exist; they read it to find the one that does not.
+     *
+     * So the summary is the section, the two things that need acting on get
+     * their own sections below, and the full list is one click away for the
+     * reader who genuinely wants to page through it. */
+    var kinds = {};
     artifacts.forEach(function (a) {
-      counts[a.kind] = (counts[a.kind] || 0) + 1;
+      var kind = (kinds[a.kind] = kinds[a.kind] || { count: 0, bytes: 0, empty: 0 });
+      kind.count += 1;
+      kind.bytes += Number(a.bytes || 0);
+      if (!a.bytes) kind.empty += 1;
     });
 
     var host = section(
       "What the run produced",
-      "Every file found in the output and log folders, and what it came from."
+      plural(artifacts.length, "file") + " in the output and log folders."
     );
+
+    var body = el("tbody");
+    Object.keys(kinds)
+      .sort()
+      .forEach(function (kind) {
+        var it = kinds[kind];
+        body.appendChild(
+          el("tr", {}, [
+            el("td", { text: KIND_WORDS[kind] || kind }),
+            el("td", { class: "num", text: count(it.count) }),
+            el("td", { class: "num", text: fileSize(it.bytes) }),
+            el("td", {}, [
+              it.empty
+                ? el("span", { class: "tag tag-bad", text: plural(it.empty, "empty file") })
+                : el("span", { class: "muted", text: "none empty" }),
+            ]),
+          ])
+        );
+      });
+    host.appendChild(
+      el("table", { class: "grid" }, [
+        el("thead", {}, [
+          el("tr", {}, [
+            el("th", { text: "What it is" }),
+            el("th", { class: "num", text: "Files" }),
+            el("th", { class: "num", text: "Total size" }),
+            el("th", { text: "" }),
+          ]),
+        ]),
+        body,
+      ])
+    );
+    host.appendChild(everyFile(artifacts));
+    root.appendChild(host);
+
+    emptyFiles(root, artifacts);
+    orphanFiles(root);
+  }
+
+  function everyFile(artifacts) {
+    var host = el("details", { class: "tech" });
+    host.appendChild(
+      el("summary", { text: "List all " + count(artifacts.length) + " of them" })
+    );
+
     var body = el("tbody");
     artifacts
       .slice()
@@ -2290,7 +2405,6 @@
         body.appendChild(
           el("tr", { class: a.bytes ? "" : "flagged" }, [
             el("td", { class: "mono", text: a.path }),
-            el("td", { text: KIND_WORDS[a.kind] || a.kind }),
             el("td", { class: "num" + (a.bytes ? "" : " badish"), text: fileSize(a.bytes) }),
             el("td", {}, [
               program
@@ -2300,12 +2414,12 @@
           ])
         );
       });
+
     host.appendChild(
       el("table", { class: "grid" }, [
         el("thead", {}, [
           el("tr", {}, [
             el("th", { text: "File" }),
-            el("th", { text: "What it is" }),
             el("th", { class: "num", text: "Size" }),
             el("th", { text: "Written by" }),
           ]),
@@ -2313,11 +2427,13 @@
         body,
       ])
     );
-    root.appendChild(host);
+    return host;
+  }
 
-    /* Its own section because it is its own problem. A zero-byte file is worse
-     * than a missing one: it is present in every folder listing and in every
-     * transfer manifest, so it passes an eyeball check that a gap would fail. */
+  /* Its own section because it is its own problem. A zero-byte file is worse
+   * than a missing one: it is present in every folder listing and in every
+   * transfer manifest, so it passes an eyeball check that a gap would fail. */
+  function emptyFiles(root, artifacts) {
     var empty = artifacts.filter(function (a) {
       return !a.bytes;
     });
@@ -2343,8 +2459,11 @@
       root.appendChild(host2);
     }
 
-    /* A hand-drawn figure and a table whose program was deleted look identical
-     * from here, so this asks rather than accuses. */
+  }
+
+  /* A hand-drawn figure and a table whose program was deleted look identical
+   * from here, so this asks rather than accuses. */
+  function orphanFiles(root) {
     var orphans = [];
     ORPHAN_FILES.forEach(function (f) {
       (f.instances || []).forEach(function (i) {
