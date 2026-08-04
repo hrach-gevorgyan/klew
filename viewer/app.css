@@ -272,6 +272,40 @@ p {
   padding: 16px var(--gutter);
   font-size: 12px;
   color: var(--ink-3);
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 20px;
+  flex-wrap: wrap;
+}
+
+/* The report's small print lives down here rather than on the menu bar. Muted,
+   because it is the tool talking about itself and the five menus above are the
+   study — but a real control with a real target, not a line of grey text that
+   happens to be clickable. */
+.foot-link {
+  display: inline-flex;
+  align-items: center;
+  gap: 7px;
+  min-height: 24px;
+  padding: 3px 0;
+  background: none;
+  border: 0;
+  font: inherit;
+  color: var(--ink-3);
+  text-decoration: underline;
+  text-decoration-color: var(--line);
+  text-underline-offset: 3px;
+  cursor: pointer;
+}
+
+.foot-link:hover {
+  color: var(--accent);
+  text-decoration-color: currentColor;
+}
+
+.foot-link .tab-count {
+  font-size: 10px;
 }
 
 /* ----------------------------------------------------------------- surface */
@@ -348,6 +382,35 @@ p {
 .big-fact {
   font-size: 16px;
   max-width: var(--measure);
+  color: var(--ink-2);
+}
+
+/* Held to a reading measure. A sentence eighty words wide is unreadable
+   however much room the window has. */
+.measure {
+  max-width: var(--measure);
+}
+
+/* The code identity, printed to be compared. Two of these are checked
+   character by character or not at all, so they are set large enough to do
+   that without leaning in. */
+.big-id {
+  font-size: 19px;
+  letter-spacing: 0.04em;
+  color: var(--ink);
+  margin: 2px 0 10px;
+  user-select: all;
+}
+
+.snippet {
+  background: var(--paper-2);
+  border: 1px solid var(--line);
+  border-radius: var(--radius-sm);
+  padding: 12px 14px;
+  margin: 10px 0;
+  overflow-x: auto;
+  font-size: 12.5px;
+  line-height: 1.6;
   color: var(--ink-2);
 }
 

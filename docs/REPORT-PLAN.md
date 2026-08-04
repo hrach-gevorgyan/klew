@@ -94,11 +94,31 @@ All 46 checks surface here. The other menus link into this list.
 Checks: the seven RUN checks · the three LOG checks · the three QC checks ·
 logging switched off.
 
-## 6 — About this run
+## 6 — Where Klew stopped, and the settings it ran with
 
-Coverage and what could not be followed · parse diagnostics · the configuration
-that produced it (thresholds, weights, disabled rules, detected layout) · code
-identity hash and the file list.
+**Not on the menu bar.** A muted link in the footer, carrying the number of
+places the analysis ended. The five menus above are the study; this one is the
+tool talking about itself, and a sixth tab of equal weight beside "Issues &
+fixes" claimed it was equally worth opening. It is one click away and its
+contents are still reachable by search.
+
+| Section | Shows |
+|---|---|
+| Where Klew stopped | every place the analysis ends, one row each, deduplicated by line |
+| This run | project, files read, Klew version, report format |
+| Code identity | the hash, and what a reader can do with it |
+| Numbers the checks compare against | each threshold in words, its value, the check that uses it, its name in `klew.toml`, and how to change or disable it |
+
+**What is not here.** The study's starting inputs — `RAW.DEMOG`,
+`REF.LAB_RANGES` — are in Traceability under *Where the data comes from*. They
+are literal names Klew read without difficulty that simply have no producer
+inside the codebase, which is where the study begins rather than where the tool
+gave up. Twenty-one of them filed under "what Klew could not follow" made
+ordinary facts look like failures.
+
+**Parse notes are rows, not a category count.** A table reading
+`unknown construct — 24` names a Rust enum. The messages underneath it say
+which reference could not be resolved, and those are what is listed.
 
 ---
 

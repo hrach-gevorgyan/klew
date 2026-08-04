@@ -68,6 +68,21 @@
     return f.kind === "Limitation";
   });
 
+  /* A limitation of the analysis and a boundary of the study are not the same
+   * thing, and the report used to show them in one list.
+   *
+   * TRACE004 is the second kind. `RAW.DEMOG` is a literal name Klew read
+   * without difficulty — it simply has no producer inside this codebase,
+   * because the data arrives from outside it. That is where the study begins,
+   * which is a traceability fact and belongs beside the chains. Everything
+   * else under Limitation is a genuine give-up. */
+  var EXTERNAL_INPUTS = LIMITS.filter(function (f) {
+    return f.rule === "TRACE004";
+  });
+  var STOPPED = LIMITS.filter(function (f) {
+    return f.rule !== "TRACE004";
+  });
+
   // ------------------------------------------------------------- vocabulary
 
   /* What a problem does to the study. This replaces severity on screen.
@@ -280,13 +295,6 @@
       if (counter && rows) counter.textContent = String(rows);
       if (!alwaysOpen && rows > FOLD_OVER) block.removeAttribute("open");
     }
-  }
-
-  function bigFact(strong, rest, tone) {
-    return el("p", { class: "big-fact" }, [
-      el("b", { class: tone || "", text: strong }),
-      el("span", { text: " " + rest }),
-    ]);
   }
 
   // ------------------------------------------------------------------ facts
@@ -688,92 +696,133 @@
     root.appendChild(widest);
   }
 
-  // ================================================== What Klew couldn't see
+  // ======================================================= Where Klew stopped
 
+  /* Two things belong here and only two: a file sitting in an output folder
+   * that nothing in this code builds, and a name assembled while the job runs
+   * that no amount of reading the source can resolve. Both are places the
+   * analysis genuinely ends.
+   *
+   * What used to be here and is not: the study's starting inputs. RAW.DEMOG
+   * and REF.LAB_RANGES are where the data comes from, not where Klew gave up
+   * — the lineage begins there for every reader, and filing twenty-one
+   * ordinary facts under "where it stopped" made the tool look blind to
+   * libraries it reads perfectly well. They are in Traceability now, which is
+   * the question they actually answer.
+   *
+   * Also gone: a table counting "unknown construct: 24". The category name is
+   * a Rust enum and means nothing to anybody reading a report; the messages
+   * underneath it say exactly which reference could not be resolved, and they
+   * are what is listed now. */
   function viewLimits(root) {
-    var m = DATA.metrics || {};
-    var head = section(
-      "What Klew could not follow",
-      "No tool reads everything. This is what Klew could not, so you know what it did not check."
+    var host = section(
+      "Where Klew stopped",
+      "Every place the analysis ends. Nothing below was checked, so nothing below is cleared."
     );
-    head.appendChild(
-      bigFact(
-        Math.round((m.resolution_coverage || 0) * 100) + "%",
-        "of dataset references could be followed to a name."
-      )
-    );
-    root.appendChild(head);
 
-    if (LIMITS.length) {
-      var host = section("Where it stopped");
-      var body = el("tbody");
-      LIMITS.forEach(function (f) {
-        var rows = f.instances && f.instances.length ? f.instances : [{ at: (f.locations || [])[0], label: f.title }];
-        rows.forEach(function (i) {
-          body.appendChild(
-            el("tr", {}, [
-              el("td", { text: i.label || f.title }),
-              el("td", {}, [whereLink(i.at)]),
-              el("td", { text: checkName(f.rule) }),
-            ])
-          );
-        });
-      });
-      host.appendChild(
-        el("table", { class: "grid" }, [
-          el("thead", {}, [
-            el("tr", {}, [
-              el("th", { text: "What" }),
-              el("th", { text: "Where" }),
-              el("th", { text: "Found by" }),
-            ]),
-          ]),
-          body,
-        ])
-      );
-      root.appendChild(host);
-    } else {
+    var rows = stoppedRows();
+    if (!rows.length) {
       root.appendChild(
         el("p", { class: "state ok-strong", text: "Klew followed everything in this study." })
       );
+      return;
     }
 
-    var notes = DATA.diagnostics || [];
-    if (notes.length) {
-      var summary = {};
-      notes.forEach(function (n) {
-        summary[n.kind] = (summary[n.kind] || 0) + 1;
-      });
-      var d = section(
-        "Notes from reading the files",
-        "Constructs Klew met and did not fully understand. Each is a small gap rather than a failure."
-      );
-      var dbody = el("tbody");
-      Object.keys(summary)
-        .sort()
-        .forEach(function (kind) {
-          dbody.appendChild(
-            el("tr", {}, [
-              el("td", { text: humanKind(kind) }),
-              el("td", { class: "num", text: String(summary[kind]) }),
-            ])
-          );
-        });
-      d.appendChild(
-        el("table", { class: "grid" }, [
-          el("thead", {}, [
-            el("tr", {}, [el("th", { text: "Construct" }), el("th", { class: "num", text: "Places" })]),
+    var body = el("tbody");
+    rows.forEach(function (r) {
+      body.appendChild(
+        el("tr", {}, [
+          el("td", {}, [
+            el("span", { text: r.what }),
+            r.times > 1 ? el("span", { class: "muted", text: "  ×" + r.times }) : null,
           ]),
-          dbody,
+          el("td", {}, [
+            r.at ? whereLink(r.at) : el("span", { class: "muted", text: r.where }),
+          ]),
+          el("td", { text: r.why }),
         ])
       );
-      root.appendChild(d);
-    }
+    });
+    host.appendChild(
+      el("table", { class: "grid" }, [
+        el("thead", {}, [
+          el("tr", {}, [
+            el("th", { text: "What" }),
+            el("th", { text: "Where" }),
+            el("th", { text: "Found by" }),
+          ]),
+        ]),
+        body,
+      ])
+    );
+    root.appendChild(host);
   }
-  function humanKind(kind) {
-    return String(kind)
-      .replace(/([a-z])([A-Z])/g, "$1 $2")
-      .toLowerCase();
+
+  /* The same sentence at the same line is one place, however many times the
+   * parser said it. `modify &ds` names four members and produced four
+   * identical notes; four identical rows read as four problems. */
+  function stoppedRows() {
+    var rows = [];
+    var seen = {};
+
+    function add(row) {
+      var key = row.what + "@" + (row.at ? row.at.file + ":" + row.at.line_start : row.where);
+      if (seen[key]) {
+        seen[key].times += 1;
+        return;
+      }
+      row.times = 1;
+      seen[key] = row;
+      rows.push(row);
+    }
+
+    STOPPED.forEach(function (f) {
+      var found = f.instances && f.instances.length
+        ? f.instances
+        : [{ at: (f.locations || [])[0], label: f.title }];
+      /* A file nobody builds has no line of code to point at. Every finding
+       * carries a span by contract, so this one is anchored to the first
+       * program in the study — which is true of the data structure and a lie
+       * on screen: it read as though a pdf were somehow produced at
+       * config/study_formats.sas:7. The absence is the finding. */
+      var placeless = f.rule === "RUN007";
+      found.forEach(function (i) {
+        add({
+          what: i.label || f.title,
+          at: placeless ? null : i.at,
+          where: placeless ? "nowhere in this code" : "",
+          why: checkName(f.rule),
+        });
+      });
+    });
+
+    /* A finding beats a parser note at the same line. `&evtsrc` produced
+     * both — "the dataset name is built while the job runs" and "dataset
+     * reference `&evtsrc` cannot be resolved statically" — which is one place
+     * described twice, by the two halves of Klew that noticed it. */
+    var claimed = {};
+    rows.forEach(function (r) {
+      if (r.at) claimed[r.at.file + ":" + r.at.line_start] = true;
+    });
+
+    (DATA.diagnostics || []).forEach(function (n) {
+      if (n.span && claimed[n.span.file + ":" + n.span.line_start]) return;
+      add({ what: plainNote(n.message), at: n.span, where: "", why: "reading the file" });
+    });
+
+    return rows;
+  }
+
+  /* The parser tags each note with the reason it could not resolve a name, and
+   * writes that tag into the message as `(RuntimeMacroVariable)`. It is a Rust
+   * variant name; the sentence in front of it already says the same thing in
+   * English. */
+  function plainNote(message) {
+    return String(message || "").replace(/\s*\([A-Z][A-Za-z]*\)\s*$/, "");
+  }
+
+  function stoppedCount() {
+    return stoppedRows().length;
   }
 
 
@@ -1116,6 +1165,50 @@
       .forEach(function (d) {
         root.appendChild(chainCard(d));
       });
+  }
+
+  /* Where the study begins. Moved out of "where Klew stopped", which is what
+   * these were filed under and is not what they are: a dataset with no
+   * producer in this codebase is data that arrived from outside it, and the
+   * chains above all terminate here. */
+  function viewSources(root) {
+    var rows = [];
+    EXTERNAL_INPUTS.forEach(function (f) {
+      (f.instances || []).forEach(function (i) {
+        rows.push(i);
+      });
+    });
+    if (!rows.length) return;
+
+    var host = section(
+      "Where the data comes from",
+      "Datasets nothing in this study builds. Every chain above ends at one of these, and what is in them is outside what Klew can see."
+    );
+    var body = el("tbody");
+    rows
+      .sort(function (a, b) {
+        return String(a.label).localeCompare(String(b.label));
+      })
+      .forEach(function (i) {
+        body.appendChild(
+          el("tr", {}, [
+            el("td", { class: "mono", text: i.label }),
+            el("td", {}, [whereLink(i.at)]),
+          ])
+        );
+      });
+    host.appendChild(
+      el("table", { class: "grid" }, [
+        el("thead", {}, [
+          el("tr", {}, [
+            el("th", { text: "Dataset" }),
+            el("th", { text: "First read at" }),
+          ]),
+        ]),
+        body,
+      ])
+    );
+    root.appendChild(host);
   }
 
   function chainCard(d) {
@@ -2118,6 +2211,78 @@
 
   // ============================================================ ABOUT THIS RUN
 
+  /* A threshold table listing `DOC003.comment_ratio_threshold  0.05` tells a
+   * reader what the setting is called, which is the one thing they could have
+   * guessed. What it decides is the part worth printing. */
+  var THRESHOLD_WORDS = {
+    "DOC001.header_lines":
+      "How far into a file to look for a header comment",
+    "DOC003.comment_ratio_threshold":
+      "Below this share of comment lines, a program counts as undocumented",
+    "DOC003.min_loc":
+      "Programs shorter than this are not asked for comments",
+    "DUP001.min_tokens":
+      "The shortest run of code that counts as a duplicate",
+    "MAINT001.max_params":
+      "Parameters a macro may take before it is called hard to use",
+    "MAINT002.max_nesting_depth":
+      "How deep do-blocks and conditions may nest",
+    "RISK001.fan_in_threshold":
+      "Programs depending on one macro before a change there is called risky",
+    "RISK002.comment_ratio_threshold":
+      "Comment share under which a complex program is also called under-documented",
+    "RISK002.complexity_threshold":
+      "The complexity score at which a program is called complex",
+    "risk.staleness_days":
+      "Days since a file changed at which staleness contributes its full weight",
+    "risk.unresolvable_refs":
+      "Unresolvable references in one program at which that part of the score maxes out",
+  };
+
+  /* How to change any of it. Written into the report rather than a manual,
+   * because the reader who disagrees with a number is looking at the number,
+   * not at the docs folder. */
+  function configHelp() {
+    var host = el("details", { class: "tech" });
+    host.appendChild(
+      el("summary", { text: "How to change these, and how to switch a check off" })
+    );
+    var body = el("div", { class: "tech-body" });
+    body.appendChild(
+      el("p", {
+        class: "measure",
+        text:
+          "Klew reads klew.toml from the study folder. Anything not named there keeps the value above. " +
+          "Every setting the run used is printed in this report, so a report always says which numbers produced it.",
+      })
+    );
+    body.appendChild(
+      el("pre", { class: "snippet" }, [
+        el("code", {
+          text:
+            "# klew.toml, beside the study\n" +
+            "\n" +
+            "[rules.RISK002]\n" +
+            "complexity_threshold = 30      # a number from the table above\n" +
+            "severity_override    = \"low\"    # info, low, medium, high, critical\n" +
+            "ignore_entities      = [\"%bign\"]  # this check, these names only\n" +
+            "\n" +
+            "[rules]\n" +
+            "disabled = [\"DOC003\"]          # switched off entirely\n",
+        }),
+      ])
+    );
+    body.appendChild(
+      el("p", {
+        class: "measure",
+        text:
+          "A switched-off check is reported as switched off rather than as passing — a report that stayed silent about it would read as a study with nothing to fix.",
+      })
+    );
+    host.appendChild(body);
+    return host;
+  }
+
   function viewAbout(root) {
     var config = DATA.config || {};
     var project = DATA.project || {};
@@ -2131,26 +2296,55 @@
       plainRows([
         ["Project", project.root || "—"],
         ["Files read", String(project.file_count || (DATA.files || []).length)],
-        ["Code identity", (project.code_identity || "—") + "  (" + (project.hash_algorithm || "?") + ")"],
         ["Klew version", DATA.klew_version || "—"],
         ["Report format", DATA.schema_version || "—"],
       ])
     );
     root.appendChild(host);
 
+    /* A number nobody could act on until it said what it was for. It is one
+     * hash over the text of every file Klew read, so it answers one question
+     * and answers it exactly: is this report describing the code I am holding? */
+    var id = section("Code identity");
+    id.appendChild(
+      el("p", { class: "big-id mono", text: project.code_identity || "not recorded" })
+    );
+    id.appendChild(
+      el("p", { class: "measure" }, [
+        el("span", {
+          text:
+            "A single fingerprint of the text of all " +
+            (project.file_count || (DATA.files || []).length) +
+            " files, by " +
+            (project.hash_algorithm || "hash") +
+            ". Two runs showing the same value read exactly the same code, byte for byte; " +
+            "one changed character anywhere gives a different value. ",
+        }),
+        el("b", {
+          text:
+            "Use it to prove a report belongs to a snapshot of the code — " +
+            "in a validation file, or when someone asks whether a finding was fixed before or after a report was produced.",
+        }),
+      ])
+    );
+    root.appendChild(id);
+
     var thresholds = config.thresholds || {};
     var keys = Object.keys(thresholds);
     if (keys.length) {
       var t = section(
-        "Thresholds used",
-        "Every one of these can be changed in klew.toml. They are Klew's published starting point, not a validated model."
+        "Numbers the checks compare against",
+        "None of these is a validated standard. They are where Klew draws the line by default, and a study is entitled to draw it somewhere else."
       );
       var body = el("tbody");
       keys.sort().forEach(function (k) {
+        var rule = k.split(".")[0];
         body.appendChild(
           el("tr", {}, [
-            el("td", { class: "mono", text: k }),
+            el("td", { text: THRESHOLD_WORDS[k] || k }),
             el("td", { class: "num", text: String(thresholds[k]) }),
+            el("td", { text: rule === "risk" ? "the risk score" : checkName(rule) }),
+            el("td", { class: "mono", text: k }),
           ])
         );
       });
@@ -2158,13 +2352,16 @@
         el("table", { class: "grid" }, [
           el("thead", {}, [
             el("tr", {}, [
-              el("th", { text: "Setting" }),
+              el("th", { text: "What it sets" }),
               el("th", { class: "num", text: "Value" }),
+              el("th", { text: "Used by" }),
+              el("th", { text: "Name in klew.toml" }),
             ]),
           ]),
           body,
         ])
       );
+      t.appendChild(configHelp());
       root.appendChild(t);
     }
 
@@ -2549,7 +2746,7 @@
       id: "trace",
       title: "Traceability",
       lede: "Where every result came from, and what moves if something changes.",
-      sections: [viewDiagram, viewTrace, viewImpact],
+      sections: [viewDiagram, viewTrace, viewSources, viewImpact],
       count: function () {
         var res = results();
         return (
@@ -2591,15 +2788,21 @@
     },
     {
       id: "about",
-      title: "About this run",
-      lede: "What Klew could not follow, and the settings it ran with.",
+      title: "Where Klew stopped, and the settings it ran with",
+      lede: "The report's own small print: what was not checked, and the numbers that decided the rest.",
+      /* Off the menu bar and linked from the footer instead. Five menus are
+       * the study; this one is the tool talking about itself, and a tab of
+       * equal weight beside "Issues & fixes" claimed it was equally worth
+       * opening. It is still one click away, and everything in it is still
+       * reachable by search. */
+      footerOnly: true,
+      footerLabel: "Where Klew stopped, and the settings it ran with",
       sections: [viewLimits, viewAbout],
-      // Every menu carries a counter, even where the resting number is dull.
-      // While a search is running the counter is the match count, and a menu
-      // without one is the one place a reader cannot tell whether their term
-      // is there.
+      // The number of places the analysis ended. Dull is the wrong word for
+      // it — on the footer link it is the one figure that says whether the
+      // small print is worth opening.
       count: function () {
-        return String(LIMITS.length);
+        return String(stoppedCount());
       },
     },
   ];
@@ -2842,7 +3045,7 @@
       });
       buttons[menu.id] = button;
       counters[menu.id] = counter;
-      tabs.appendChild(button);
+      if (!menu.footerOnly) tabs.appendChild(button);
 
       /* Built now, not on click. It costs a few hundred milliseconds once and
        * buys instant switching — and it is what lets a search say how many
@@ -2917,6 +3120,25 @@
 
     app.appendChild(top);
     app.appendChild(main);
+
+    /* The footer-only menus, as quiet links. The code identity is printed
+     * here too, and it is now a link to the place that explains it — a
+     * sixteen-character hash in a footer is furniture until a reader can find
+     * out in one click what it is for. */
+    var footLinks = el("span", { class: "foot-links" });
+    MENUS.filter(function (menu) {
+      return menu.footerOnly;
+    }).forEach(function (menu) {
+      var link = el("button", { type: "button", class: "foot-link" }, [
+        el("span", { text: menu.footerLabel || menu.title }),
+        counters[menu.id],
+      ]);
+      link.addEventListener("click", function () {
+        select(menu.id);
+      });
+      footLinks.appendChild(link);
+    });
+
     app.appendChild(
       el("footer", { class: "foot" }, [
         el("span", {
@@ -2934,6 +3156,7 @@
             ) +
             " ran",
         }),
+        footLinks,
       ])
     );
 

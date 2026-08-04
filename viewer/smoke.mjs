@@ -125,10 +125,11 @@ function run(path) {
   // The report is one scrolling document: every section is built at mount,
   // so there is nothing to click and every section is exercised on load.
   const classOf = (node) => String(node.attributes?.class ?? "");
-  const found = { sheets: [], tabs: [], main: null };
+  const found = { sheets: [], tabs: [], footLinks: [], main: null };
   const walk = (node) => {
     const cls = classOf(node);
     if (cls.split(" ").includes("tab")) found.tabs.push(node);
+    if (cls.split(" ").includes("foot-link")) found.footLinks.push(node);
     if (cls === "sheet") found.sheets.push(node);
     if (cls === "main") found.main = node;
     for (const child of node.children ?? []) walk(child);
@@ -136,8 +137,14 @@ function run(path) {
   walk(slots.get("app"));
 
   if (!found.main) failures.push("the document was never mounted");
-  if (found.tabs.length < 6) {
+  if (found.tabs.length < 5) {
     failures.push(`only ${found.tabs.length} menus were built`);
+  }
+  // The small print is off the menu bar and reached from the footer. It is
+  // still a menu and still has to render — a screen nothing opens is a screen
+  // nobody tests.
+  if (found.footLinks.length < 1) {
+    failures.push("the footer link to the small print is missing");
   }
 
   // Every menu, not only the one that opens. Without clicking through, this
@@ -145,7 +152,7 @@ function run(path) {
   // what an earlier version of this harness did, reporting "ok" against a
   // deliberately broken renderer.
   const rendered = [];
-  for (const tab of found.tabs) {
+  for (const tab of [...found.tabs, ...found.footLinks]) {
     const menu = tab.textContent;
     try {
       tab.click();
@@ -190,7 +197,7 @@ function run(path) {
   // screen, so the sentences can be read against a real project rather than
   // reasoned about.
   if (process.env.KLEW_SMOKE_TEXT) {
-    for (const tab of found.tabs) {
+    for (const tab of [...found.tabs, ...found.footLinks]) {
       tab.click();
       console.log("\n=== " + tab.textContent + " ===");
       const say = (node, depth) => {
@@ -203,7 +210,7 @@ function run(path) {
     }
   }
 
-  return { path, screens: found.tabs.length, failures };
+  return { path, screens: found.tabs.length + found.footLinks.length, failures };
 }
 
 const paths = process.argv.slice(2);
