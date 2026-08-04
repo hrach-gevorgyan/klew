@@ -1804,7 +1804,7 @@
       .forEach(function (format) {
         var places = defined[format.id] || [];
         body.appendChild(
-          el("tr", { class: places.length > 1 ? "flagged" : "" }, [
+          el("tr", {}, [
             el("td", {}, [entityLink(format, format.name.toLowerCase())]),
             el("td", {
               class: "mono",
@@ -1829,10 +1829,11 @@
             el("tr", { class: "flag-note" }, [
               el("td", { colspan: "3" }, [
                 el("span", {
+                  class: "muted",
                   text:
                     "Defined in " +
                     places.length +
-                    " places. Which one applies depends on which was loaded last.",
+                    " places — whichever loads last is the one a table uses.",
                 }),
               ]),
             ])
@@ -3201,57 +3202,30 @@
       title: "Issues & fixes",
       lede: "What to do, in the order it matters.",
       sections: [viewFix],
-      count: function () {
-        return String(
-          worklist().filter(function (i) {
-            return i.rank <= 2;
-          }).length
-        );
-      },
     },
     {
       id: "trace",
       title: "Traceability",
       lede: "Where every result came from, and what moves if something changes.",
       sections: [viewDiagram, viewTrace, viewSources, viewImpact],
-      count: function () {
-        var res = results();
-        return (
-          res.filter(function (d) {
-            return d.traceable;
-          }).length +
-          "/" +
-          res.length
-        );
-      },
     },
     {
       id: "health",
       title: "Codebase health",
       lede: "Whether this code is in a state somebody can keep working on.",
       sections: [viewMetrics, viewDuplication, viewCensus],
-      count: function () {
-        return String((DATA.metrics || {}).program_count || 0);
-      },
     },
     {
       id: "inventory",
       title: "Inventory",
       lede: "What is actually here.",
       sections: [viewPrograms, viewMacros, viewFormats, viewMacroVariables, viewLibraries],
-      count: function () {
-        var m = DATA.metrics || {};
-        return String((m.program_count || 0) + (m.macro_count || 0));
-      },
     },
     {
       id: "run",
       title: "Execution & evidence",
       lede: "The order things run in, and the proof that they did.",
       sections: [viewRunOrder, viewQcCoverage, viewIndependence, viewLogs, viewArtifacts],
-      count: function () {
-        return String((DATA.logs || []).length);
-      },
     },
     {
       id: "about",
@@ -3460,7 +3434,7 @@
     var search = el("input", {
       type: "search",
       class: "search",
-      placeholder: "Search  ⌘K",
+      placeholder: "Search",
       "aria-label": "Filter everything in this report",
       autocomplete: "off",
       spellcheck: "false",
@@ -3481,8 +3455,7 @@
               "  ·  " +
               plural(m.permanent_dataset_count || 0, "dataset") +
               "  ·  " +
-              plural((DATA.deliverables || []).length, "output") +
-              readOn(),
+              plural((DATA.deliverables || []).length, "output"),
           }),
         ]),
         el("div", { class: "top-tools" }, [search]),
@@ -3497,7 +3470,14 @@
     var main = el("main", { class: "main" });
 
     MENUS.forEach(function (menu) {
-      var counter = menu.count ? el("span", { class: "tab-count", text: menu.count() }) : null;
+      /* Empty at rest. The resting numbers were 51 programs on "Codebase
+       * health" and 98 on "Inventory" -- a count of whatever that menu happened
+       * to list, which is not a fact about the study and not something anybody
+       * would quote. What a count is genuinely for here is a search: typing
+       * "adlb" and seeing "Inventory 4" is the whole reason to filter every
+       * menu rather than only the visible one. So it appears then, and only
+       * then. */
+      var counter = el("span", { class: "tab-count" });
       var button = el("button", { type: "button", class: "tab" }, [
         el("span", { class: "tab-name", text: menu.title }),
         counter,
@@ -3556,7 +3536,7 @@
         var hits = filterMenu(panels[menu.id], query);
         panels[menu.id].classList.toggle("empty", !!query && hits === 0);
         if (!counters[menu.id]) return;
-        counters[menu.id].textContent = query ? String(hits) : menu.count ? menu.count() : "";
+        counters[menu.id].textContent = query ? String(hits) : "";
         counters[menu.id].classList.toggle("zero", !!query && hits === 0);
       });
     }
@@ -3616,7 +3596,12 @@
               }).length,
               "check"
             ) +
-            " ran",
+            " ran" +
+            // Down here rather than beside the study name. When a report was
+            // read is a fact about the report, not about the study, and it was
+            // sitting in the one line a reader looks at to learn what they are
+            // holding.
+            readOn(),
         }),
         footLinks,
       ])
