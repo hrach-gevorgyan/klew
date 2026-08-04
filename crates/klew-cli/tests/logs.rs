@@ -53,7 +53,10 @@ fn logs_produce_findings() {
         .iter()
         .find(|f| f.rule.as_str() == "LOG001")
         .expect("LOG001 fires on a log with errors");
-    assert_eq!(errors.severity, klew_model::Severity::Critical);
+    // High, not Critical: the split the domain expert set is two tiers, and
+    // a third invented here would rank one line above the rest for no reason
+    // anybody asked for.
+    assert_eq!(errors.severity, klew_model::Severity::High);
 
     // The point of reading logs at all: every line Klew ranks highest in
     // 13_adam_adlb.log is one SAS calls a NOTE. Not one of them is an ERROR:.
@@ -62,10 +65,12 @@ fn logs_produce_findings() {
         .iter()
         .find(|l| l.path.contains("13_adam_adlb"))
         .expect("the messy log");
-    assert_eq!(
-        adlb.errors, 5,
-        "merge repeats, two uninitialized, division by zero, invalid argument"
-    );
+    // Nine now, not five: the type conversion, the missing format, the
+    // generated missing values and the WARNING moved up into the band that
+    // needs fixing. The length-200 note and the zero-observation note stayed
+    // behind in the four worth a check.
+    assert_eq!(adlb.errors, 9, "{:?}", adlb.entries);
+    assert_eq!(adlb.notes, 2, "length 200 and a step with no rows");
 
     // The counts are per pattern, not one total. Eleven problems in a log is
     // a number nobody can act on; two of one kind and one of another is a

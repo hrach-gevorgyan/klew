@@ -304,40 +304,49 @@ total. "Eleven problems in this log" is a number nobody can act on; "2 × a
 variable was read before it was set, 1 × a many-to-many merge" is a morning's
 work with a place to start.
 
-Which finding a line lands in is decided by **what it means, not what SAS
-called it**. An uninitialized variable is a `NOTE:` and it means a number is
-wrong; a missing style sheet is a `WARNING:` and it means nothing. Banding by
-SAS's own word would file the first beneath the second.
+**Two bands, and the split is the domain expert's rather than SAS's.**
+Seventeen of the twenty-one mean something is wrong and need fixing. Four are
+worth a look and are rarely the whole story on their own. Which band a line
+lands in is decided by what it means, never by what SAS called it — an
+uninitialized variable is a `NOTE:` and it means a number is wrong; a missing
+style sheet is a `WARNING:` and means nothing.
 
 ### LOG001 — The run did not do what the code says
-**Severity:** Critical
-**Detects:** `ERROR`, `ATTN:`, and five `NOTE:` patterns SAS does not call
-errors — a variable read before it was set, a many-to-many merge, the same
-variable defined two ways, a division by zero, and invalid data or arguments.
-**Why it matters:** Those notes are how a program produces a wrong answer while
-the run finishes green, which is worse than a failure — a failure gets noticed.
-Every tool finds `ERROR`; these are the reason a log is worth reading.
+**Severity:** High
+**Detects:** `ERROR`, `WARNING`, `ATTN:`, and fourteen `NOTE:` patterns — a
+variable read before it was set, a many-to-many merge, the same variable
+defined two ways, a division by zero, invalid data or arguments, a type
+conversion in either direction, missing values generated, a format that could
+not be loaded, arithmetic that could not be performed, a value that did not fit
+its `w.d` format, values that did not match, and a point plotted off the axis.
+**Why it matters:** most of these are lines SAS calls notes. Each is how a
+program produces a wrong answer while the run finishes green, which is worse
+than a failure — a failure gets noticed. Every tool finds `ERROR`; these are
+the reason a log is worth reading.
+**Why High and not Critical:** the split asked for is two tiers. A third
+invented here would rank one line above the rest for a reason nobody gave.
 
-### LOG002 — The run finished and something is off
-**Severity:** Medium
-**Detects:** `WARNING`, plus the patterns that usually mean a value moved
-without anybody deciding it should: a type conversion in either direction,
-missing values generated, a value overwritten by a later one, a character
-variable defaulted to length 200, a format that could not be loaded, arithmetic
-that could not be performed, a value that did not fit its `w.d` format,
-duplicate keys dropped by a sort, and a step that produced no rows.
-**Why it matters:** A warning is SAS saying it did something other than what was
-asked. A study whose logs carry the same warnings every run has no way to notice
-a new one.
-
-### LOG003 — Worth a look
+### LOG003 — Worth a check
 **Severity:** Info
-**Detects:** An unequal comparison, and a point plotted outside its axis range.
-**Why it matters:** Neither is evidence of anything on its own. Info
-deliberately — ranking these higher would train a reader to skim the family,
-taking LOG001 with it.
+**Detects:** four patterns, and only these four:
 
-**Switching one off.**  in  takes a pattern named
+| Pattern | Why it is usually nothing |
+|---|---|
+| `will be overwritten by` | Usually a deliberate rebuild |
+| `defaulted to a length of 200` | Untidy; a defect only if the value is truncated later |
+| `has 0 observations` | A legitimately empty table is common, and the shell reporting it may be right |
+| `duplicate key values were deleted` | What `nodupkey` is for |
+
+**Why it is separate:** each is worth a look and none is evidence on its own.
+Ranking them with the seventeen would train a reader to skim the whole family,
+taking the ones that matter with it.
+
+**LOG002 was removed.** It held the middle band, and there is no middle band —
+a rule nothing can reach is dead weight, the same argument that removed the
+four rules in D036. A test asserts no pattern maps to the empty band, because a
+pattern quietly landing there would vanish from every report.
+
+**Switching one off.** `[logs] ignore` in `klew.toml` takes a pattern named
 either as the text appears in the log or as the phrase appears in the report.
 An entry matching neither stops the run: a typo there would leave a team
 believing they had switched a pattern off while it kept appearing, with nothing

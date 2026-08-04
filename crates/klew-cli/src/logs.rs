@@ -16,20 +16,35 @@ use klew_model::{LogEntry, LogLevel, LogSummary};
 /// What a log line has to contain to be worth reporting.
 ///
 /// The list is the one a working clinical programmer keeps: the patterns their
-/// own log-checking macro scans for, in the order of how much trouble each one
-/// means. `ERROR` and `WARNING` are the easy half and every tool finds them.
-/// The rest are how a SAS program produces a wrong answer while the run
-/// finishes green, and they are the reason a log is worth reading at all.
+/// own log-checking macro scans for. `ERROR` and `WARNING` are the easy half
+/// and every tool finds them. The rest are how a SAS program produces a wrong
+/// answer while the run finishes green, and they are the reason a log is worth
+/// reading at all.
+///
+/// **Two bands, and the split is the domain expert's, not SAS's.** Seventeen
+/// of these mean something is wrong and need fixing. Four are worth a look and
+/// are rarely the whole story on their own:
+///
+/// * `will be overwritten by` — usually a deliberate rebuild.
+/// * `defaulted to a length of 200` — untidy, and only a defect if the value
+///   is then truncated somewhere else.
+/// * `has 0 observations` — a legitimate empty table is common, and the shell
+///   that reports it may well be correct.
+/// * `duplicate key values were deleted` — what `nodupkey` is for.
+///
+/// Everything else is in the first band, including `unequal` (a comparison
+/// that did not match is a QC failure) and `outside the axis range` (a subject
+/// missing from a figure that otherwise looks finished).
 ///
 /// The band decides which finding a line lands in, not what SAS called it. An
-/// uninitialized variable is a `NOTE:` and it means a number is wrong, so it
-/// outranks a `WARNING:` about a style sheet. Sorting by SAS's own word would
-/// put the dangerous ones underneath the harmless ones.
+/// uninitialized variable is a `NOTE:` and it means a number is wrong; a
+/// missing style sheet is a `WARNING:` and means nothing. Sorting by SAS's own
+/// word would put the dangerous ones underneath the harmless ones.
 ///
 /// A pattern's phrase is its identity for counting — same phrase, same row in
 /// the per-pattern table. Do not reuse a phrase between two patterns.
 const PATTERNS: &[(LogLevel, &str, &str)] = &[
-    // ---- the run is wrong ------------------------------------------------
+    // ---- fix these -------------------------------------------------
     (LogLevel::Error, "ERROR", "error"),
     (LogLevel::Error, "ATTN:", "an attention line"),
     (
@@ -53,78 +68,92 @@ const PATTERNS: &[(LogLevel, &str, &str)] = &[
         "division by zero",
     ),
     (LogLevel::Error, "NOTE: Invalid", "invalid data or argument"),
-    // ---- the run finished and something is off ---------------------------
-    (LogLevel::Warning, "WARNING", "warning"),
+    (LogLevel::Error, "WARNING", "warning"),
     (
-        LogLevel::Warning,
+        LogLevel::Error,
         "Character values have been converted to numeric",
         "text read as a number",
     ),
     (
-        LogLevel::Warning,
+        LogLevel::Error,
         "Numeric values have been converted to character",
         "a number read as text",
     ),
     (
-        LogLevel::Warning,
+        LogLevel::Error,
         "Missing values were generated",
         "missing values were generated",
     ),
     (
-        LogLevel::Warning,
-        "will be overwritten by",
-        "a value overwritten by a later one",
-    ),
-    (
-        LogLevel::Warning,
-        "Character variables have defaulted to a length of 200",
-        "a character variable defaulted to length 200",
-    ),
-    (
-        LogLevel::Warning,
+        LogLevel::Error,
         "was not found or could not be loaded",
         "a format or catalogue entry was missing",
     ),
     (
-        LogLevel::Warning,
+        LogLevel::Error,
         "Mathematical operations could not",
         "arithmetic that could not be done",
     ),
     (
-        LogLevel::Warning,
+        LogLevel::Error,
         "operations could not be performed",
         "operations that could not be performed",
     ),
     (
-        LogLevel::Warning,
+        LogLevel::Error,
         "W.D format",
         "a value did not fit its format",
     ),
+    (LogLevel::Error, "unequal", "values that did not match"),
     (
-        LogLevel::Warning,
-        "duplicate key values were deleted",
-        "duplicate keys dropped by a sort",
-    ),
-    (
-        LogLevel::Warning,
-        "has 0 observations",
-        "a step produced no rows",
-    ),
-    // ---- worth a look ----------------------------------------------------
-    (LogLevel::Note, "unequal", "an unequal comparison"),
-    (
-        LogLevel::Note,
+        LogLevel::Error,
         "outside the axis range",
         "a point plotted off the axis",
     ),
+    // ---- worth a check, and rarely the whole story -------------------
+    (
+        LogLevel::Note,
+        "will be overwritten by",
+        "a value overwritten by a later one",
+    ),
+    (
+        LogLevel::Note,
+        "Character variables have defaulted to a length of 200",
+        "a character variable defaulted to length 200",
+    ),
+    (
+        LogLevel::Note,
+        "has 0 observations",
+        "a step produced no rows",
+    ),
+    (
+        LogLevel::Note,
+        "duplicate key values were deleted",
+        "duplicate keys dropped by a sort",
+    ),
 ];
 
-/// Lines that match a pattern and mean nothing.
+/// Lines that match a pattern and mean nothing — or the opposite of it.
 ///
 /// `WARNING: Could not locate style reference` is written by ODS on every run
 /// in some setups. One line that always appears is one line a reader learns to
 /// scroll past, and the habit does not stop at that line.
-const IGNORED: &[&str] = &["Could not locate style reference"];
+///
+/// `No unequal values were found` is the more dangerous kind. It contains the
+/// word `unequal` and it is what `PROC COMPARE` writes when everything
+/// matched, so the `unequal` pattern reported four passing comparisons in
+/// `abc001` as failures — a check that turns a pass into a finding is worse
+/// than one that misses a failure, because it teaches a reader that the whole
+/// family is noise.
+///
+/// This is the cost of matching on a substring. The alternative is a full
+/// grammar for SAS log lines, which is a larger project than Klew, so the
+/// answer is a short list of the phrases where the substring lies and a test
+/// for each one.
+const IGNORED: &[&str] = &[
+    "Could not locate style reference",
+    "No unequal values were found",
+];
 
 /// Every pattern, as `(the text in the log, the phrase in the report)`.
 ///
@@ -206,10 +235,10 @@ pub fn read_logs(root: &Path, programs: &[String], ignore: &[String]) -> Vec<Log
                 .iter()
                 .filter(|e| e.level == LogLevel::Error)
                 .count() as u32,
-            warnings: entries
-                .iter()
-                .filter(|e| e.level == LogLevel::Warning)
-                .count() as u32,
+            // Always zero since the bands went from three to two. The field
+            // stays because audit.json is a contract and a consumer reading
+            // it should get 0 rather than a missing key.
+            warnings: 0,
             notes: entries.iter().filter(|e| e.level == LogLevel::Note).count() as u32,
             entries,
             unreadable: false,
@@ -324,58 +353,81 @@ mod tests {
     }
 
     #[test]
-    fn the_dangerous_notes_outrank_an_ordinary_warning() {
-        // The whole reason to read a log. Each of these is a `NOTE:` — SAS's
-        // mildest word — and each means a number came out wrong while the run
-        // finished green. Banding by SAS's own word would file them beneath a
-        // WARNING about a style sheet.
+    fn the_seventeen_that_need_fixing_all_land_in_one_band() {
+        // The split is the domain expert's, not SAS's. Every line below is a
+        // NOTE: or a WARNING: — SAS's two mildest words — and each means
+        // something is wrong. Banding by SAS's own word would file them
+        // alongside the four that are usually nothing.
         let log = "NOTE: Variable AGEGR1 is uninitialized.\n\
                    NOTE: MERGE statement has more than one data set with repeats of BY values.\n\
                    NOTE: Division by zero detected at line 88.\n\
                    NOTE: Invalid argument to function INPUT at line 12.\n\
-                   ATTN: check the derivation below.\n\
-                   WARNING: Variable AGE already exists on file WORK.X.\n";
+                   NOTE: Numeric values have been converted to character values.\n\
+                   NOTE: Missing values were generated as a result of an operation.\n\
+                   NOTE: Format LBSTRESU was not found or could not be loaded.\n\
+                   NOTE: Values are unequal in 3 records.\n\
+                   WARNING: Data point 412 outside the axis range.\n\
+                   ATTN: check the derivation below.\n";
         let entries = scan_for_test(log);
 
-        assert_eq!(entries.len(), 6, "{entries:?}");
-        assert_eq!(
-            entries
+        assert_eq!(entries.len(), 10, "{entries:?}");
+        assert!(
+            entries.iter().all(|e| e.level == LogLevel::Error),
+            "all seventeen patterns share one band: {entries:?}"
+        );
+    }
+
+    #[test]
+    fn the_four_worth_a_check_are_kept_apart() {
+        // Each of these is usually nothing: a deliberate rebuild, an untidy
+        // length, a legitimately empty table, and what nodupkey is for.
+        // Ranking them with the seventeen would train a reader to skim the
+        // whole family.
+        let log = "NOTE: Variable AGE will be overwritten by a later value.\n\
+                   NOTE: Character variables have defaulted to a length of 200.\n\
+                   NOTE: The data set WORK.EMPTY has 0 observations and 4 variables.\n\
+                   NOTE: 12 duplicate key values were deleted.\n";
+        let entries = scan_for_test(log);
+
+        assert_eq!(entries.len(), 4);
+        assert!(
+            entries.iter().all(|e| e.level == LogLevel::Note),
+            "the four stay in their own band: {entries:?}"
+        );
+    }
+
+    #[test]
+    fn a_comparison_that_passed_is_not_reported_as_a_failure() {
+        // "No unequal values were found" is what PROC COMPARE writes when
+        // everything matched, and it contains the word the pattern looks for.
+        // Four passing comparisons in abc001 were reported as failures.
+        //
+        // A check that turns a pass into a finding is worse than one that
+        // misses a failure: it teaches a reader that the whole family is
+        // noise, and they stop reading the ones that are real.
+        let clean = scan_for_test(
+            "NOTE: No unequal values were found. All values compared are exactly equal.
+",
+        );
+        assert!(clean.is_empty(), "{clean:?}");
+
+        let real = scan_for_test(
+            "NOTE: Values of 2 variables compared are unequal.
+",
+        );
+        assert_eq!(real.len(), 1);
+        assert_eq!(real[0].what, "values that did not match");
+    }
+
+    #[test]
+    fn there_is_no_middle_band() {
+        // Two tiers, so nothing may map to the third. A pattern quietly
+        // landing in a band no rule reads would vanish from every report.
+        assert!(
+            PATTERNS
                 .iter()
-                .filter(|e| e.level == LogLevel::Error)
-                .count(),
-            5,
-            "the five that mean the data is wrong: {entries:?}"
-        );
-        assert_eq!(entries[5].level, LogLevel::Warning);
-    }
-
-    #[test]
-    fn a_type_conversion_is_reported_but_does_not_outrank_an_error() {
-        // Common, usually deliberate, occasionally the reason a numeric field
-        // sorts as text. Worth reporting, not worth ranking with the ones that
-        // mean a number is wrong.
-        let entries = scan_for_test(
-            "NOTE: Numeric values have been converted to character values at line 42.\n\
-             NOTE: Character values have been converted to numeric values at line 51.\n",
-        );
-        assert_eq!(entries.len(), 2);
-        assert!(entries.iter().all(|e| e.level == LogLevel::Warning));
-        assert_eq!(entries[0].what, "a number read as text");
-        assert_eq!(entries[1].what, "text read as a number");
-    }
-
-    #[test]
-    fn the_quieter_half_is_reported_as_notes() {
-        let entries = scan_for_test(
-            "NOTE: The data set WORK.EMPTY has 0 observations and 4 variables.\n\
-             WARNING: Data point 412 outside the axis range.\n\
-             NOTE: Values are unequal in 3 records.\n",
-        );
-        let levels: Vec<LogLevel> = entries.iter().map(|e| e.level).collect();
-        assert_eq!(
-            levels,
-            vec![LogLevel::Warning, LogLevel::Warning, LogLevel::Note],
-            "{entries:?}"
+                .all(|(level, _, _)| *level != LogLevel::Warning),
+            "the Warning band was removed and must stay empty"
         );
     }
 

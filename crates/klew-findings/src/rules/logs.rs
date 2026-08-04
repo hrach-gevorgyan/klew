@@ -89,7 +89,10 @@ impl Rule for LogErrors {
         FindingCategory::Risk
     }
     fn default_severity(&self) -> Severity {
-        Severity::Critical
+        // High, not Critical. The domain expert's split is two tiers, and a
+        // third invented here would put a line nobody asked to rank above
+        // the rest of them.
+        Severity::High
     }
 
     fn evaluate(&self, context: &AnalysisContext) -> Vec<Draft> {
@@ -129,72 +132,13 @@ impl Rule for LogErrors {
     }
 }
 
-/// LOG002 — warnings in the log.
-pub struct LogWarnings;
-
-impl Rule for LogWarnings {
-    fn id(&self) -> RuleId {
-        RuleId::new("LOG002")
-    }
-    fn name(&self) -> &'static str {
-        "Runs that finished with something off"
-    }
-    fn looks_for(&self) -> &'static str {
-        "Warnings in the run logs, and notes where a value changed without anybody deciding it should"
-    }
-    fn aggregation(&self) -> crate::rule::Aggregation {
-        crate::rule::Aggregation::PerRule
-    }
-    fn thing(&self) -> &'static str {
-        "logs with warnings in them"
-    }
-    fn category(&self) -> FindingCategory {
-        FindingCategory::Risk
-    }
-    fn default_severity(&self) -> Severity {
-        Severity::Medium
-    }
-
-    fn evaluate(&self, context: &AnalysisContext) -> Vec<Draft> {
-        log_rule(context, LogLevel::Warning, "LOG002")
-            .into_iter()
-            .filter_map(|(path, program, entries)| {
-                let at = span_for(context, program.as_ref())?;
-                Some(
-                    DraftBuilder::at(
-                        at,
-                        Evidence::LogFindings {
-                            log: path.clone(),
-                            level: "warning".to_string(),
-                            count: entries.len() as u32,
-                        },
-                    )
-                    .title(format!(
-                        "{path} records {}",
-                        plural_thing(entries.len(), "warning", "warnings")
-                    ))
-                    .labelled(format!("{path} — {}", tally(&entries)))
-                    .detail(
-                        "A warning is SAS saying it did something other than what was asked. \
-                         An unresolved macro variable is the common one, and it usually means a \
-                         step ran against a name that was empty.",
-                    )
-                    .remedy(
-                        "Read each one. A study whose logs carry warnings every run has no way \
-                         to notice a new one.",
-                    )
-                    .build(),
-                )
-            })
-            .collect()
-    }
-}
-
-/// LOG003 — notes worth reading.
+/// LOG003 — the four worth a check.
 ///
-/// Info, and deliberately so. These are worth a look and are not evidence of
-/// anything on their own; ranking them higher would train a reader to skim
-/// the whole family, including LOG001.
+/// `will be overwritten by` is usually a deliberate rebuild, a length of 200 is
+/// untidy rather than wrong, an empty table is often the correct answer, and
+/// dropping duplicate keys is what `nodupkey` is for. Each is worth a look and
+/// none is evidence on its own — ranking them with the rest would train a
+/// reader to skim the whole family, including the seventeen that matter.
 pub struct LogNotes;
 
 impl Rule for LogNotes {
@@ -202,16 +146,16 @@ impl Rule for LogNotes {
         RuleId::new("LOG003")
     }
     fn name(&self) -> &'static str {
-        "Lines in the logs worth a look"
+        "Lines in the logs worth a check"
     }
     fn looks_for(&self) -> &'static str {
-        "Log messages that are ordinary on their own and occasionally the first sign of something else"
+        "A value overwritten, a length defaulted to 200, an empty table, duplicate keys dropped by a sort — each ordinary on its own"
     }
     fn aggregation(&self) -> crate::rule::Aggregation {
         crate::rule::Aggregation::PerRule
     }
     fn thing(&self) -> &'static str {
-        "logs with lines worth a look"
+        "logs with lines worth a check"
     }
     fn category(&self) -> FindingCategory {
         FindingCategory::Risk
