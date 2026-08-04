@@ -123,6 +123,6 @@ Each is "already computed, not exported" rather than new analysis.
    Traceability menu: four columns by stage, barycentre ordering to keep the
    lines readable, hover to light one path. Not a diagram library — the report
    has to open with the network off, and every mermaid-style renderer wants a
-   CDN.  still emits mermaid for anyone who wants it elsewhere.
+   CDN. `klew graph` still emits mermaid for anyone who wants it elsewhere.
 
 All six are closed and the six menus are built.
