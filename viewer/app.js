@@ -1290,22 +1290,28 @@
    * The shape a log check is read in: not "eleven problems" but two of one
    * kind and one of another, which is a morning's work with a place to start.
    */
-  /* One row per log: which program wrote it, what the log is called, the
-   * ERROR / WARNING / NOTE tally, and the lines themselves.
+  /* =========================================================== Run logs
    *
-   * **The lines are shown as SAS wrote them.** Klew's own wording — "a
-   * variable was read before it was set" — is what the worklist is for, where
-   * a reader is deciding what to do. Here they are checking a log, and the
-   * thing they will search for, paste into a ticket and recognise at a glance
-   * is the line SAS printed. Translating it makes the reader find the original
-   * before they can act on it.
+   * Rewritten as a list of logs rather than a table, because the thing a
+   * reader came for is the log line and a table made the log line the one
+   * thing that would not fit.
    *
-   * The E/W/N tally counts what SAS wrote at the start of each line, not how
-   * Klew banded it. The two disagree on purpose and both are true: an
-   * uninitialised variable is a `NOTE:` that means a number is wrong, so it
-   * counts as a note here and is High on the worklist. A tally that quietly
-   * reported Klew's banding under SAS's headings would be a third thing that
-   * matches neither. */
+   * **The lines are on the page, not behind an expander.** Eleven logs and
+   * thirty lines between them: that is a screen, and the whole section folds
+   * if somebody does not want it. An expander per row meant eleven clicks to
+   * read what a `grep` would have printed at once.
+   *
+   * **The counts are words, not three numeric columns.** ERROR / WARNING /
+   * NOTE across eleven rows was thirty-three cells of which twenty-six held a
+   * zero, and the zeros were the loudest thing in the table. "2 errors" and
+   * "1 warning, 10 notes" say the same and only where there is something to
+   * say.
+   *
+   * The lines themselves stay exactly as SAS printed them, prefixed with the
+   * line number in the log. That is what a reader will search for, paste into
+   * a ticket, and recognise. Klew's own wording for the same fact belongs in
+   * the worklist, where somebody is deciding what to do rather than checking
+   * what happened. */
   function viewLogs(root) {
     var logs = DATA.logs || [];
     if (!logs.length) {
@@ -1318,74 +1324,101 @@
       return;
     }
 
-    var dirty = logs.filter(function (l) {
-      return (l.entries || []).length > 0;
-    });
+    var dirty = logs
+      .filter(function (l) {
+        return (l.entries || []).length > 0;
+      })
+      .map(function (l) {
+        return { log: l, tally: sasTally(l) };
+      })
+      .sort(function (a, b) {
+        return (
+          b.tally.error - a.tally.error ||
+          b.tally.warning - a.tally.warning ||
+          b.tally.note - a.tally.note
+        );
+      });
 
     var host = section(
       "Run logs",
       plural(logs.length, "log") +
-        " read.  " +
+        " read, " +
         (logs.length - dirty.length) +
-        " have nothing in them worth reading; the rest are below, worst first."
+        " of them clean. The rest are below with their lines, worst first."
     );
 
-    var body = el("tbody");
-    dirty
-      .sort(function (a, b) {
-        var x = sasTally(a);
-        var y = sasTally(b);
-        return y.error - x.error || y.warning - x.warning || y.note - x.note;
-      })
-      .forEach(function (log) {
-        var tally = sasTally(log);
-        var program = programByPath(log.program);
+    if (!dirty.length) {
+      host.appendChild(
+        el("p", { class: "state ok-strong", text: "Nothing worth reading in any of them." })
+      );
+      root.appendChild(host);
+      return;
+    }
 
-        body.appendChild(
-          el("tr", { class: tally.error ? "flagged" : "" }, [
-            el("td", { class: "tight" }, [
-              program
-                ? entityLink(program)
-                : el("span", { class: "muted", text: "no program of this name" }),
-            ]),
-            el("td", { class: "mono tight", text: log.path }),
-            el("td", {
-              class: "num tight" + (tally.error ? " badish" : ""),
-              text: String(tally.error),
-            }),
-            el("td", {
-              class: "num tight" + (tally.warning ? " warnish" : ""),
-              text: String(tally.warning),
-            }),
-            el("td", { class: "num tight", text: String(tally.note) }),
-            el("td", { class: "tight" }, [logLines(log)]),
-            el("td", { class: "pad" }),
-          ])
-        );
-      });
-
-    host.appendChild(
-      el("table", { class: "grid grid-hug" }, [
-        el("thead", {}, [
-          el("tr", {}, [
-            el("th", { class: "tight", text: "Program" }),
-            el("th", { class: "tight", text: "Log" }),
-            el("th", { class: "num tight", text: "ERROR" }),
-            el("th", { class: "num tight", text: "WARNING" }),
-            el("th", { class: "num tight", text: "NOTE" }),
-            el("th", { class: "tight", text: "The lines" }),
-            el("th", { class: "pad" }),
-          ]),
-        ]),
-        body,
-      ])
-    );
+    dirty.forEach(function (item) {
+      host.appendChild(logCard(item.log, item.tally));
+    });
     root.appendChild(host);
   }
 
-  /* What SAS wrote at the start of the line. Anything else — a bare `ATTN:`,
-   * a continuation — counts as a note, because it is one line in a log and
-   * dropping it would make the tally smaller than the list underneath it. */
+  function logCard(log, tally) {
+    var program = programByPath(log.program);
+    var card = el("div", { class: "logcard" + (tally.error ? " logcard-bad" : "") });
+
+    card.appendChild(
+      el("div", { class: "logcard-head" }, [
+        el("div", { class: "logcard-who" }, [
+          program
+            ? entityLink(program)
+            : el("span", { class: "muted", text: "no program of this name" }),
+          el("span", { class: "logcard-file mono", text: log.path }),
+        ]),
+        el("div", { class: "logcard-tally" }, tallyWords(tally)),
+      ])
+    );
+
+    var code = el("code");
+    (log.entries || []).forEach(function (entry) {
+      code.appendChild(
+        el("span", { class: "log-line " + lineTone(entry), text: String(entry.line) }),
+      );
+      code.appendChild(
+        el("span", {
+          class: "log-text " + lineTone(entry),
+          text: "  " + String(entry.text || "").trim() + "\n",
+        })
+      );
+    });
+    card.appendChild(el("pre", { class: "logcard-lines" }, [code]));
+    return card;
+  }
+
+  /* Only the counts that are not zero. A row of zeros is noise standing where
+   * a fact would go. */
+  function tallyWords(tally) {
+    var out = [];
+    [
+      { n: tally.error, word: "error", tone: "badish" },
+      { n: tally.warning, word: "warning", tone: "warnish" },
+      { n: tally.note, word: "note", tone: "muted" },
+    ].forEach(function (part) {
+      if (!part.n) return;
+      out.push(el("span", { class: "tally " + part.tone, text: plural(part.n, part.word) }));
+    });
+    return out;
+  }
+
+  function lineTone(entry) {
+    var text = String(entry.text || "");
+    if (/^\s*ERROR/i.test(text)) return "log-bad";
+    if (/^\s*WARNING/i.test(text)) return "log-warn";
+    return "";
+  }
+
+  /* What SAS wrote at the start of the line, not how Klew banded it. The two
+   * disagree on purpose and both are true: an uninitialised variable is a
+   * `NOTE:` that means a number is wrong, so it counts as a note here and is
+   * High on the worklist. */
   function sasTally(log) {
     var tally = { error: 0, warning: 0, note: 0 };
     (log.entries || []).forEach(function (entry) {
@@ -1395,27 +1428,6 @@
       else tally.note += 1;
     });
     return tally;
-  }
-
-  function logLines(log) {
-    var entries = log.entries || [];
-    var host = el("details", { class: "tech" });
-    host.appendChild(
-      // The three columns to the left have just given the count three times
-      // over. "2 lines — as SAS wrote them" repeats it and fills a column.
-      el("summary", { text: "as SAS wrote them" })
-    );
-    var code = el("code");
-    entries.forEach(function (entry) {
-      code.appendChild(
-        el("span", {
-          class: "log-line" + (entry.level === "Error" ? " log-line-bad" : ""),
-          text: String(entry.line) + "  " + String(entry.text || "").trim() + "\n",
-        })
-      );
-    });
-    host.appendChild(el("pre", { class: "snippet snippet-log" }, [code]));
-    return host;
   }
 
   function programByPath(path) {
@@ -2008,25 +2020,25 @@
 
   // ================================================================ THE RUN
 
-  /* One row per analysis dataset: what checks it, how, and whether the check
-   * left a listing behind.
+  /* ================================================= Independent checking
    *
-   * What this table does **not** say is whether the QC passed. Klew reads the
-   * code and the folder, not the .lst — so the honest claim is "a check ran
-   * and left output", and anything stronger would be a guess dressed as a
-   * result. Reading the listings is on the roadmap; until then the column is
-   * titled for what it means.
+   * Rewritten from what the reader is trying to find out, which is three
+   * things in this order: is this dataset checked at all, was the check strict
+   * enough to mean something, and did it leave any evidence behind.
    *
-   * Three things narrow a comparison and each is called out, because "checked"
-   * and "checked exactly" are different claims:
+   * Two decisions carry the layout.
    *
-   *   criterion=  loosens what counts as equal
-   *   id          pairs observations by key, so order differences pass
-   *   keep=/drop= removes variables from the comparison entirely
+   * **The unchecked datasets are not rows.** Four of nine rows here were
+   * `not checked · — · —` — three columns of nothing, taking up half the table
+   * and making the five rows that have something to say look sparse. They are
+   * one line underneath, which is also the line somebody would want to read
+   * out in a meeting.
    *
-   * None of the three is wrong. Every one of them is routine and often
-   * correct. But a coverage table that says "checked" without saying which
-   * were in play is telling the reader something true and useless. */
+   * **The comparison is a sentence per line, not a bag of options.** A reader
+   * asking "can I trust this check" needs them in a fixed order — how strict,
+   * then what was excluded, then what was printed — because the first two
+   * change what the check proves and the third does not. Bagged together they
+   * had to be read and sorted every time. */
   function viewQcCoverage(root) {
     var qc = {};
     (DATA.qc_coverage || []).forEach(function (q) {
@@ -2040,138 +2052,191 @@
       (byProgram[c.program] = byProgram[c.program] || []).push(c);
     });
 
-    // Listings by the program that wrote them, so a QC program can be asked
-    // whether it left one.
     var listings = {};
     (DATA.artifacts || []).forEach(function (a) {
       if (a.kind === "listing" && a.program) listings[a.program] = a;
     });
 
-    var done = keys.filter(function (k) {
-      return qc[k].length > 0;
+    var rows = keys
+      .map(function (key) {
+        return qcRow(key, qc[key], byProgram, listings);
+      })
+      .sort(function (a, b) {
+        return a.name.localeCompare(b.name);
+      });
+
+    var checked = rows.filter(function (r) {
+      return r.checkers.length;
+    });
+    var unchecked = rows.filter(function (r) {
+      return !r.checkers.length;
     });
 
     var host = section(
       "Independent checking",
-      done.length +
-        " of " +
-        keys.length +
-        " analysis datasets are programmed a second time and compared. Whether each comparison passed is not something Klew can tell you — it reads the code, not the listing."
+      "Important datasets are programmed twice by two people and the results compared. Whether a comparison passed is not something Klew can tell you — it reads the code and the folder, not the listing."
     );
 
-    var body = el("tbody");
-    keys
-      .sort(function (a, b) {
-        return (byId[a] ? byId[a].name : a).localeCompare(byId[b] ? byId[b].name : b);
-      })
-      .forEach(function (key) {
-        var checkers = qc[key];
-        var options = [];
-        var ids = [];
-        var narrowed = [];
-        var inexact = false;
-        var listing = null;
+    host.appendChild(
+      countStrip([
+        { n: checked.length + " of " + rows.length, label: "programmed twice" },
+        {
+          n: checked.filter(function (r) {
+            return r.tolerance;
+          }).length,
+          label: "allow a tolerance",
+          tone: "warnish",
+        },
+        {
+          n: checked.filter(function (r) {
+            return r.narrowing.length;
+          }).length,
+          label: "compare less than everything",
+          tone: "warnish",
+        },
+        {
+          n: checked.filter(function (r) {
+            return !r.listing || !r.listing.bytes;
+          }).length,
+          label: "left no usable listing",
+          tone: "badish",
+        },
+      ])
+    );
 
-        checkers.forEach(function (id) {
-          var entity = byId[id];
-          var path = entity && entity.raw_name;
-          if (path && listings[path]) listing = listings[path];
-          (byProgram[id] || []).forEach(function (c) {
-            options = options.concat(c.options || []);
-            ids = ids.concat(c.id_variables || []);
-            narrowed = narrowed.concat(c.narrowed || []);
-            if (!c.exact) inexact = true;
-          });
-        });
-
-        var narrowing = inexact || ids.length || narrowed.length;
-
+    if (checked.length) {
+      var body = el("tbody");
+      checked.forEach(function (r) {
         body.appendChild(
-          el("tr", { class: narrowing ? "flagged" : "" }, [
-            el("td", { class: "tight" }, [entityLink(byId[key], dsName(byId[key]))]),
+          el("tr", {}, [
+            el("td", { class: "tight" }, [entityLink(byId[r.key], r.name)]),
             el(
               "td",
               { class: "tight" },
-              checkers.length
-                ? checkers.map(function (id) {
-                    return entityLink(byId[id], progName(byId[id]));
-                  })
-                : [el("span", { class: "muted", text: "not checked" })]
+              r.checkers.map(function (id) {
+                return entityLink(byId[id], progName(byId[id]));
+              })
             ),
-            el("td", { class: "tight" }, compareCell(checkers.length, options, ids, narrowed)),
-            el("td", { class: "tight" }, [listingCell(checkers.length, listing)]),
+            el("td", { class: "tight" }, comparisonLines(r)),
+            el("td", { class: "tight" }, [evidence(r.listing)]),
             el("td", { class: "pad" }),
           ])
         );
       });
-
-    host.appendChild(
-      el("table", { class: "grid grid-hug" }, [
-        el("thead", {}, [
-          el("tr", {}, [
-            el("th", { class: "tight", text: "Dataset" }),
-            el("th", { class: "tight", text: "Checked by" }),
-            el("th", { class: "tight", text: "How it was compared" }),
-            el("th", { class: "tight", text: "Left a listing" }),
-            el("th", { class: "pad" }),
+      host.appendChild(
+        el("table", { class: "grid grid-hug" }, [
+          el("thead", {}, [
+            el("tr", {}, [
+              el("th", { class: "tight", text: "Dataset" }),
+              el("th", { class: "tight", text: "Second programmer's version" }),
+              el("th", { class: "tight", text: "How strictly they were compared" }),
+              el("th", { class: "tight", text: "Evidence it ran" }),
+              el("th", { class: "pad" }),
+            ]),
           ]),
-        ]),
-        body,
-      ])
-    );
+          body,
+        ])
+      );
+    }
+
+    if (unchecked.length) {
+      var note = el("p", { class: "qc-rest" }, [
+        el("b", { text: plural(unchecked.length, "dataset") + " with no second version: " }),
+      ]);
+      unchecked.forEach(function (r, index) {
+        note.appendChild(entityLink(byId[r.key], r.name));
+        if (index < unchecked.length - 1) note.appendChild(el("span", { text: "  ·  " }));
+      });
+      host.appendChild(note);
+    }
+
     root.appendChild(host);
   }
 
-  function compareCell(checked, options, ids, narrowed) {
-    if (!checked) return [el("span", { class: "muted", text: "—" })];
+  function qcRow(key, checkers, byProgram, listings) {
+    var row = {
+      key: key,
+      name: dsName(byId[key]),
+      checkers: checkers,
+      tolerance: "",
+      method: "",
+      printing: [],
+      narrowing: [],
+      listing: null,
+    };
 
+    checkers.forEach(function (id) {
+      var entity = byId[id];
+      if (entity && entity.raw_name && listings[entity.raw_name]) {
+        row.listing = listings[entity.raw_name];
+      }
+      (byProgram[id] || []).forEach(function (c) {
+        (c.options || []).forEach(function (option) {
+          if (option.indexOf("criterion=") === 0) row.tolerance = option.slice(10);
+          else if (option.indexOf("method=") === 0) row.method = option.slice(7);
+          else row.printing.push(option);
+        });
+        if ((c.id_variables || []).length) {
+          row.narrowing.push("matched on " + c.id_variables.join(" ") + " rather than row order");
+        }
+        (c.narrowed || []).forEach(function (n) {
+          row.narrowing.push(n.replace(/^(base|compare) /, "$1 side: "));
+        });
+      });
+    });
+    return row;
+  }
+
+  /* Strictest fact first. What a comparison proves is decided by the tolerance
+   * and by what was left out of it; what it printed is a detail, and it goes
+   * last in the muted ink so it never competes with the two that matter. */
+  function comparisonLines(row) {
     var out = [];
-    (options.length ? options : ["base= compare="]).forEach(function (option) {
-      var loosens = /^criterion=|^method=/.test(option);
-      out.push(
-        el("span", {
-          class: "tag mono" + (loosens ? " tag-warn" : ""),
-          text: option,
-        })
-      );
-    });
-    if (ids.length) {
-      out.push(
-        el("span", {
-          class: "tag tag-warn mono",
-          title: "Observations pair by these rather than by position",
-          text: "id " + ids.join(" "),
-        })
-      );
+    out.push(
+      el("div", {
+        class: row.tolerance ? "qc-line warnish" : "qc-line",
+        text: row.tolerance
+          ? "differences up to " + row.tolerance + " count as equal"
+          : "every value had to match exactly",
+      })
+    );
+    if (row.method) {
+      out.push(el("div", { class: "qc-line warnish", text: "method " + row.method }));
     }
-    narrowed.forEach(function (n) {
-      out.push(
-        el("span", {
-          class: "tag tag-warn mono",
-          title: "These variables were left out of the comparison",
-          text: n,
-        })
-      );
+    row.narrowing.forEach(function (n) {
+      out.push(el("div", { class: "qc-line warnish", text: n }));
     });
+    if (row.printing.length) {
+      out.push(el("div", { class: "qc-line muted mono", text: row.printing.join("  ") }));
+    }
     return out;
   }
 
-  /* A QC program that ran and wrote nothing is a check with no evidence behind
-   * it. An empty one is worse: it looks like evidence in a folder listing.
-   *
-   * The filename is set as a filename, not in a status pill. `.pill`
-   * uppercases — that is right for a one-word state and wrong for
-   * `output/31_qc_adae.lst`, which it rendered as OUTPUT/31_QC_ADAE.LST. A
-   * path a reader cannot copy is a path that does not help them. */
-  function listingCell(checked, listing) {
-    if (!checked) return el("span", { class: "muted", text: "—" });
-    if (!listing) return el("span", { class: "badish", text: "none found" });
+  function evidence(listing) {
+    if (!listing) return el("span", { class: "badish", text: "no listing found" });
     if (!listing.bytes) {
-      return el("span", { class: "mono badish", text: listing.path + " — empty" });
+      return el("span", {}, [
+        el("span", { class: "mono", text: listing.path }),
+        el("span", { class: "badish", text: "  — empty" }),
+      ]);
     }
     return el("span", { class: "mono", text: listing.path });
   }
 
+  /* A row of counts above a table. The table answers "which ones"; this
+   * answers "how many, and is any of it bad" without reading a row. */
+  function countStrip(items) {
+    return el(
+      "div",
+      { class: "strip" },
+      items.map(function (item) {
+        return el("div", { class: "strip-item" }, [
+          el("div", { class: "strip-n " + (item.tone && item.n ? item.tone : ""), text: String(item.n) }),
+          el("div", { class: "strip-label", text: item.label }),
+        ]);
+      })
+    );
+  }
 
   /* How much each QC program resembles the program it checks.
    *

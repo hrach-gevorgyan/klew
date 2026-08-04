@@ -893,21 +893,120 @@ p {
   color: var(--bad);
 }
 
-/* Log lines, as SAS wrote them. Wrapped rather than scrolled: these are
-   sentences, sometimes long ones, and a reader should not have to drag a
-   horizontal scrollbar to find out what failed. */
-.snippet-log {
+/* ------------------------------------------- independent checking, run logs */
+
+/* A row of counts above a table. The table answers "which ones"; this answers
+   "how many, and is any of it bad" without reading a row. */
+.strip {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px 40px;
+  margin: 4px 0 18px;
+}
+
+.strip-n {
+  font-size: 22px;
+  font-weight: 640;
+  letter-spacing: -0.02em;
+  font-variant-numeric: tabular-nums;
+  line-height: 1.2;
+}
+
+.strip-label {
+  font-size: 12.5px;
+  color: var(--ink-3);
+}
+
+/* One fact per line, strictest first. Stacked rather than run together,
+   because "differences up to 1e-8 count as equal" and "matched on USUBJID"
+   are two separate reasons to distrust a check and reading them as one
+   sentence loses that. */
+.qc-line {
+  line-height: 1.5;
+  padding: 1px 0;
+}
+
+.qc-rest {
+  margin: 14px 0 0;
+  padding-top: 12px;
+  border-top: 1px solid var(--line);
+  color: var(--ink-2);
+  font-size: 14px;
+}
+
+/* One log, not one row. The lines are the content and a table cell was the
+   one place on the page they could not fit. */
+.logcard {
+  border-top: 1px solid var(--line);
+  padding: 14px 0 4px;
+}
+
+.logcard:first-of-type {
+  border-top: 0;
+}
+
+.logcard-head {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 16px;
+  flex-wrap: wrap;
+  margin-bottom: 8px;
+}
+
+.logcard-who {
+  display: flex;
+  align-items: baseline;
+  gap: 12px;
+  flex-wrap: wrap;
+}
+
+.logcard-file {
+  color: var(--ink-3);
+}
+
+.logcard-tally {
+  display: flex;
+  gap: 14px;
+  flex: 0 0 auto;
+  font-size: 13px;
+  font-variant-numeric: tabular-nums;
+}
+
+/* Wrapped rather than scrolled: these are sentences, sometimes long ones, and
+   a reader should not have to drag a scrollbar sideways to find out what
+   failed. */
+.logcard-lines {
+  margin: 0;
+  padding: 10px 14px;
+  background: var(--paper-2);
+  border-radius: var(--radius-sm);
+  font-size: 12.5px;
+  line-height: 1.65;
   white-space: pre-wrap;
-  max-height: 320px;
-  overflow-y: auto;
+  overflow-x: auto;
 }
 
+/* The log's own line number, dimmed. It is how a reader finds the line in the
+   file, and it is not what they are reading. */
 .log-line {
-  display: block;
+  display: inline-block;
+  min-width: 2.5em;
+  text-align: right;
+  color: var(--ink-3);
+  user-select: none;
 }
 
-.log-line-bad {
+.log-text {
+  color: var(--ink-2);
+}
+
+.log-text.log-bad {
   color: var(--bad);
+}
+
+.log-text.log-warn {
+  color: var(--warn);
 }
 
 .steps {
