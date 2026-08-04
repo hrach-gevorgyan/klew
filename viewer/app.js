@@ -1292,26 +1292,20 @@
    */
   /* =========================================================== Run logs
    *
-   * Rewritten as a list of logs rather than a table, because the thing a
-   * reader came for is the log line and a table made the log line the one
-   * thing that would not fit.
+   * The same drawing: the program on the left, the log it wrote in the middle,
+   * what SAS said about it on the right, and the lines themselves underneath.
+   * One visual idea across the section rather than one per card.
    *
-   * **The lines are on the page, not behind an expander.** Eleven logs and
-   * thirty lines between them: that is a screen, and the whole section folds
-   * if somebody does not want it. An expander per row meant eleven clicks to
-   * read what a `grep` would have printed at once.
+   * The lines are on the page. The thing a reader came here for is the log
+   * line, and every previous version of this card made the log line the one
+   * thing that would not fit — eleven expanders to read what a grep prints at
+   * once. The section folds if somebody does not want it.
    *
-   * **The counts are words, not three numeric columns.** ERROR / WARNING /
-   * NOTE across eleven rows was thirty-three cells of which twenty-six held a
-   * zero, and the zeros were the loudest thing in the table. "2 errors" and
-   * "1 warning, 10 notes" say the same and only where there is something to
-   * say.
-   *
-   * The lines themselves stay exactly as SAS printed them, prefixed with the
-   * line number in the log. That is what a reader will search for, paste into
-   * a ticket, and recognise. Klew's own wording for the same fact belongs in
-   * the worklist, where somebody is deciding what to do rather than checking
-   * what happened. */
+   * They stay exactly as SAS printed them. Klew's own wording for the same
+   * fact belongs in the worklist, where somebody is deciding what to do;
+   * here they are checking what happened, and what they will search for and
+   * paste into a ticket is the line itself.
+   */
   function viewLogs(root) {
     var logs = DATA.logs || [];
     if (!logs.length) {
@@ -1347,6 +1341,27 @@
         " of them clean. The rest are below with their lines, worst first."
     );
 
+    host.appendChild(
+      countStrip([
+        { n: logs.length, label: "logs read" },
+        {
+          n: dirty.filter(function (d) {
+            return d.tally.error;
+          }).length,
+          label: "with an ERROR",
+          tone: "badish",
+        },
+        {
+          n: dirty.filter(function (d) {
+            return d.tally.warning;
+          }).length,
+          label: "with a WARNING",
+          tone: "warnish",
+        },
+        { n: logs.length - dirty.length, label: "with nothing to read" },
+      ])
+    );
+
     if (!dirty.length) {
       host.appendChild(
         el("p", { class: "state ok-strong", text: "Nothing worth reading in any of them." })
@@ -1356,45 +1371,49 @@
     }
 
     dirty.forEach(function (item) {
-      host.appendChild(logCard(item.log, item.tally));
+      host.appendChild(logFlow(item.log, item.tally));
     });
     root.appendChild(host);
   }
 
-  function logCard(log, tally) {
+  function logFlow(log, tally) {
     var program = programByPath(log.program);
-    var card = el("div", { class: "logcard" + (tally.error ? " logcard-bad" : "") });
+    var host = el("div", { class: "flow" });
 
-    card.appendChild(
-      el("div", { class: "logcard-head" }, [
-        el("div", { class: "logcard-who" }, [
-          program
-            ? entityLink(program)
-            : el("span", { class: "muted", text: "no program of this name" }),
-          el("span", { class: "logcard-file mono", text: log.path }),
-        ]),
-        el("div", { class: "logcard-tally" }, tallyWords(tally)),
+    host.appendChild(
+      el("div", { class: "flow-from" }, [
+        program
+          ? entityLink(program)
+          : el("span", { class: "muted", text: "no program of this name" }),
       ])
     );
+    host.appendChild(el("div", { class: "flow-arm flow-arm-in" }));
+    host.appendChild(
+      el("div", { class: "flow-hub" }, [el("span", { class: "mono", text: log.path })])
+    );
+    host.appendChild(el("div", { class: "flow-arm flow-arm-out" }));
+    host.appendChild(el("div", { class: "flow-to" }, tallyWords(tally)));
 
     var code = el("code");
     (log.entries || []).forEach(function (entry) {
-      code.appendChild(
-        el("span", { class: "log-line " + lineTone(entry), text: String(entry.line) }),
-      );
+      var tone = lineTone(entry);
+      code.appendChild(el("span", { class: "log-line", text: String(entry.line) }));
       code.appendChild(
         el("span", {
-          class: "log-text " + lineTone(entry),
+          class: "log-text " + tone,
           text: "  " + String(entry.text || "").trim() + "\n",
         })
       );
     });
-    card.appendChild(el("pre", { class: "logcard-lines" }, [code]));
-    return card;
+    host.appendChild(
+      el("div", { class: "flow-under" }, [el("pre", { class: "log-lines" }, [code])])
+    );
+    return host;
   }
 
-  /* Only the counts that are not zero. A row of zeros is noise standing where
-   * a fact would go. */
+  /* Only the counts that are not zero. Across eleven logs the three columns
+   * this replaces were thirty-three cells of which twenty-six held a zero, and
+   * the zeros were the loudest thing in the card. */
   function tallyWords(tally) {
     var out = [];
     [
@@ -1403,7 +1422,7 @@
       { n: tally.note, word: "note", tone: "muted" },
     ].forEach(function (part) {
       if (!part.n) return;
-      out.push(el("span", { class: "tally " + part.tone, text: plural(part.n, part.word) }));
+      out.push(el("span", { class: "fact " + part.tone, text: plural(part.n, part.word) }));
     });
     return out;
   }
@@ -2022,23 +2041,17 @@
 
   /* ================================================= Independent checking
    *
-   * Rewritten from what the reader is trying to find out, which is three
-   * things in this order: is this dataset checked at all, was the check strict
-   * enough to mean something, and did it leave any evidence behind.
+   * Drawn rather than tabulated, in the same left-to-right language as the
+   * pipeline diagram: what built the dataset on one side, what checked it on
+   * the other, the dataset itself in the middle, and underneath it the two
+   * questions a reader actually has — how strictly were they compared, and did
+   * the check leave anything behind.
    *
-   * Two decisions carry the layout.
-   *
-   * **The unchecked datasets are not rows.** Four of nine rows here were
-   * `not checked · — · —` — three columns of nothing, taking up half the table
-   * and making the five rows that have something to say look sparse. They are
-   * one line underneath, which is also the line somebody would want to read
-   * out in a meeting.
-   *
-   * **The comparison is a sentence per line, not a bag of options.** A reader
-   * asking "can I trust this check" needs them in a fixed order — how strict,
-   * then what was excluded, then what was printed — because the first two
-   * change what the check proves and the third does not. Bagged together they
-   * had to be read and sorted every time. */
+   * A check *is* this shape. Two programs converging on one dataset is the
+   * whole idea of independent QC, and a table of four columns spent its width
+   * hiding it. Drawing it means the row with nothing on its right-hand side
+   * reads as an unchecked dataset without a word being spent saying so.
+   */
   function viewQcCoverage(root) {
     var qc = {};
     (DATA.qc_coverage || []).forEach(function (q) {
@@ -2051,7 +2064,6 @@
     (DATA.comparisons || []).forEach(function (c) {
       (byProgram[c.program] = byProgram[c.program] || []).push(c);
     });
-
     var listings = {};
     (DATA.artifacts || []).forEach(function (a) {
       if (a.kind === "listing" && a.program) listings[a.program] = a;
@@ -2062,19 +2074,19 @@
         return qcRow(key, qc[key], byProgram, listings);
       })
       .sort(function (a, b) {
-        return a.name.localeCompare(b.name);
+        return (
+          (b.checkers.length ? 1 : 0) - (a.checkers.length ? 1 : 0) ||
+          a.name.localeCompare(b.name)
+        );
       });
 
     var checked = rows.filter(function (r) {
       return r.checkers.length;
     });
-    var unchecked = rows.filter(function (r) {
-      return !r.checkers.length;
-    });
 
     var host = section(
       "Independent checking",
-      "Important datasets are programmed twice by two people and the results compared. Whether a comparison passed is not something Klew can tell you — it reads the code and the folder, not the listing."
+      "Two people program the same dataset from the specification and the results are compared. Whether a comparison passed is not something Klew can tell you — it reads the code and the folder, not the listing."
     );
 
     host.appendChild(
@@ -2104,53 +2116,77 @@
       ])
     );
 
-    if (checked.length) {
-      var body = el("tbody");
-      checked.forEach(function (r) {
-        body.appendChild(
-          el("tr", {}, [
-            el("td", { class: "tight" }, [entityLink(byId[r.key], r.name)]),
-            el(
-              "td",
-              { class: "tight" },
-              r.checkers.map(function (id) {
-                return entityLink(byId[id], progName(byId[id]));
-              })
-            ),
-            el("td", { class: "tight" }, comparisonLines(r)),
-            el("td", { class: "tight" }, [evidence(r.listing)]),
-            el("td", { class: "pad" }),
-          ])
-        );
-      });
-      host.appendChild(
-        el("table", { class: "grid grid-hug" }, [
-          el("thead", {}, [
-            el("tr", {}, [
-              el("th", { class: "tight", text: "Dataset" }),
-              el("th", { class: "tight", text: "Second programmer's version" }),
-              el("th", { class: "tight", text: "How strictly they were compared" }),
-              el("th", { class: "tight", text: "Evidence it ran" }),
-              el("th", { class: "pad" }),
-            ]),
-          ]),
-          body,
-        ])
-      );
-    }
-
-    if (unchecked.length) {
-      var note = el("p", { class: "qc-rest" }, [
-        el("b", { text: plural(unchecked.length, "dataset") + " with no second version: " }),
-      ]);
-      unchecked.forEach(function (r, index) {
-        note.appendChild(entityLink(byId[r.key], r.name));
-        if (index < unchecked.length - 1) note.appendChild(el("span", { text: "  ·  " }));
-      });
-      host.appendChild(note);
-    }
-
+    rows.forEach(function (row) {
+      host.appendChild(checkFlow(row));
+    });
     root.appendChild(host);
+  }
+
+  function checkFlow(row) {
+    var unchecked = !row.checkers.length;
+    var host = el("div", { class: "flow" + (unchecked ? " flow-open" : "") });
+
+    host.appendChild(
+      el("div", { class: "flow-from" }, [
+        row.producer
+          ? entityLink(byId[row.producer])
+          : el("span", { class: "muted", text: "built outside this study" }),
+      ])
+    );
+    host.appendChild(el("div", { class: "flow-arm flow-arm-in" }));
+    host.appendChild(
+      el("div", { class: "flow-hub" }, [entityLink(byId[row.key], row.name)])
+    );
+    host.appendChild(
+      el("div", { class: "flow-arm flow-arm-out" + (unchecked ? " flow-arm-none" : "") })
+    );
+    host.appendChild(
+      el(
+        "div",
+        { class: "flow-to" },
+        unchecked
+          ? [el("span", { class: "muted", text: "nobody checked it" })]
+          : row.checkers.map(function (id) {
+              return entityLink(byId[id]);
+            })
+      )
+    );
+
+    if (!unchecked) host.appendChild(el("div", { class: "flow-under" }, checkFacts(row)));
+    return host;
+  }
+
+  /* Strictest fact first: what counted as equal, then what was left out of the
+   * comparison, then the evidence. The print options come last in muted ink —
+   * they change what the listing shows and never what the check proves, and
+   * mixed in with the others they had to be sorted out every time. */
+  function checkFacts(row) {
+    var out = [];
+    out.push(
+      el("span", {
+        class: "fact" + (row.tolerance ? " warnish" : ""),
+        text: row.tolerance
+          ? "differences up to " + row.tolerance + " count as equal"
+          : "every value had to match exactly",
+      })
+    );
+    if (row.method) {
+      out.push(el("span", { class: "fact warnish", text: "method " + row.method }));
+    }
+    row.narrowing.forEach(function (n) {
+      out.push(el("span", { class: "fact warnish", text: n }));
+    });
+    if (!row.listing) {
+      out.push(el("span", { class: "fact badish", text: "no listing found" }));
+    } else if (!row.listing.bytes) {
+      out.push(el("span", { class: "fact badish", text: row.listing.path + " is empty" }));
+    } else {
+      out.push(el("span", { class: "fact mono muted", text: row.listing.path }));
+    }
+    if (row.printing.length) {
+      out.push(el("span", { class: "fact mono muted", text: row.printing.join(" ") }));
+    }
+    return out;
   }
 
   function qcRow(key, checkers, byProgram, listings) {
@@ -2158,12 +2194,17 @@
       key: key,
       name: dsName(byId[key]),
       checkers: checkers,
+      producer: null,
       tolerance: "",
       method: "",
       printing: [],
       narrowing: [],
       listing: null,
     };
+
+    (edgesTo[key] || []).forEach(function (edge) {
+      if (edge.kind === "Writes" && !row.producer) row.producer = edge.from;
+    });
 
     checkers.forEach(function (id) {
       var entity = byId[id];
@@ -2177,7 +2218,7 @@
           else row.printing.push(option);
         });
         if ((c.id_variables || []).length) {
-          row.narrowing.push("matched on " + c.id_variables.join(" ") + " rather than row order");
+          row.narrowing.push("matched on " + c.id_variables.join(" ") + ", not row order");
         }
         (c.narrowed || []).forEach(function (n) {
           row.narrowing.push(n.replace(/^(base|compare) /, "$1 side: "));
@@ -2187,51 +2228,18 @@
     return row;
   }
 
-  /* Strictest fact first. What a comparison proves is decided by the tolerance
-   * and by what was left out of it; what it printed is a detail, and it goes
-   * last in the muted ink so it never competes with the two that matter. */
-  function comparisonLines(row) {
-    var out = [];
-    out.push(
-      el("div", {
-        class: row.tolerance ? "qc-line warnish" : "qc-line",
-        text: row.tolerance
-          ? "differences up to " + row.tolerance + " count as equal"
-          : "every value had to match exactly",
-      })
-    );
-    if (row.method) {
-      out.push(el("div", { class: "qc-line warnish", text: "method " + row.method }));
-    }
-    row.narrowing.forEach(function (n) {
-      out.push(el("div", { class: "qc-line warnish", text: n }));
-    });
-    if (row.printing.length) {
-      out.push(el("div", { class: "qc-line muted mono", text: row.printing.join("  ") }));
-    }
-    return out;
-  }
-
-  function evidence(listing) {
-    if (!listing) return el("span", { class: "badish", text: "no listing found" });
-    if (!listing.bytes) {
-      return el("span", {}, [
-        el("span", { class: "mono", text: listing.path }),
-        el("span", { class: "badish", text: "  — empty" }),
-      ]);
-    }
-    return el("span", { class: "mono", text: listing.path });
-  }
-
-  /* A row of counts above a table. The table answers "which ones"; this
-   * answers "how many, and is any of it bad" without reading a row. */
+  /* A row of counts above the drawing. The drawing answers "which ones"; this
+   * answers "how many, and is any of it bad" without reading one. */
   function countStrip(items) {
     return el(
       "div",
       { class: "strip" },
       items.map(function (item) {
         return el("div", { class: "strip-item" }, [
-          el("div", { class: "strip-n " + (item.tone && item.n ? item.tone : ""), text: String(item.n) }),
+          el("div", {
+            class: "strip-n " + (item.tone && item.n ? item.tone : ""),
+            text: String(item.n),
+          }),
           el("div", { class: "strip-label", text: item.label }),
         ]);
       })

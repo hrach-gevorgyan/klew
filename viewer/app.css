@@ -895,13 +895,13 @@ p {
 
 /* ------------------------------------------- independent checking, run logs */
 
-/* A row of counts above a table. The table answers "which ones"; this answers
-   "how many, and is any of it bad" without reading a row. */
+/* A row of counts above the drawings. The drawings answer "which ones"; this
+   answers "how many, and is any of it bad" without reading one. */
 .strip {
   display: flex;
   flex-wrap: wrap;
   gap: 8px 40px;
-  margin: 4px 0 18px;
+  margin: 4px 0 22px;
 }
 
 .strip-n {
@@ -917,78 +917,149 @@ p {
   color: var(--ink-3);
 }
 
-/* One fact per line, strictest first. Stacked rather than run together,
-   because "differences up to 1e-8 count as equal" and "matched on USUBJID"
-   are two separate reasons to distrust a check and reading them as one
-   sentence loses that. */
-.qc-line {
-  line-height: 1.5;
-  padding: 1px 0;
-}
+/* One check, drawn.
 
-.qc-rest {
-  margin: 14px 0 0;
-  padding-top: 12px;
+   Two programs converging on one dataset is the whole idea of independent QC,
+   and four table columns spent their width hiding it. Drawn, the row with
+   nothing on its right-hand side reads as an unchecked dataset before a word
+   is spent saying so.
+
+   Five columns: what built it, an arm, the thing itself, an arm, what checked
+   it. The facts hang under the middle column so they line up down the page
+   whatever the names on either side are doing. */
+.flow {
+  display: grid;
+  /* Fixed columns, not 1fr on the outside. With flexible outer columns the
+     drawing floated to the centre of the card and every row started at a
+     different x, so five checks in a column could not be compared by eye —
+     which is the one thing a column of them is for. */
+  grid-template-columns: minmax(0, 230px) 46px minmax(0, 190px) 46px minmax(0, 1fr);
+  align-items: center;
+  column-gap: 0;
+  row-gap: 4px;
+  padding: 13px 0;
   border-top: 1px solid var(--line);
-  color: var(--ink-2);
-  font-size: 14px;
 }
 
-/* One log, not one row. The lines are the content and a table cell was the
-   one place on the page they could not fit. */
-.logcard {
-  border-top: 1px solid var(--line);
-  padding: 14px 0 4px;
-}
-
-.logcard:first-of-type {
+.flow:first-of-type {
   border-top: 0;
 }
 
-.logcard-head {
+.flow-from {
+  justify-self: end;
+  text-align: right;
+  min-width: 0;
+}
+
+.flow-to {
+  justify-self: start;
   display: flex;
-  align-items: baseline;
-  justify-content: space-between;
-  gap: 16px;
   flex-wrap: wrap;
-  margin-bottom: 8px;
+  gap: 4px 12px;
+  min-width: 0;
 }
 
-.logcard-who {
+/* The dataset or the log — the thing both sides are about. Filled, so the eye
+   lands on the middle of the row and reads outwards, which is the direction
+   the question is asked in. */
+.flow-hub {
+  justify-self: center;
+  background: var(--paper-2);
+  border-radius: var(--radius-sm);
+  padding: 5px 14px;
+  font-weight: 590;
+  white-space: nowrap;
+}
+
+/* The arms. A line with a head, drawn in CSS rather than as a character: an
+   arrow glyph sits on the text baseline and these have to sit on the middle
+   of a box. */
+.flow-arm {
+  position: relative;
+  height: 1px;
+  background: var(--line);
+  align-self: center;
+}
+
+.flow-arm::after {
+  content: "";
+  position: absolute;
+  top: -3px;
+  width: 0;
+  height: 0;
+  border-top: 3.5px solid transparent;
+  border-bottom: 3.5px solid transparent;
+}
+
+.flow-arm-in::after {
+  right: 0;
+  border-left: 5px solid var(--line);
+}
+
+.flow-arm-out::after {
+  left: 0;
+  border-right: 5px solid var(--line);
+}
+
+/* Nothing on the far side. Dashed and headless: an arm pointing at an absence
+   would be drawing a relationship that does not exist. */
+.flow-arm-none {
+  background: none;
+  border-top: 1px dashed var(--line);
+}
+
+.flow-arm-none::after {
+  display: none;
+}
+
+.flow-open .flow-hub {
+  background: none;
+  border: 1px dashed var(--line);
+}
+
+/* The facts, under the hub. Column three of five, so every row's facts start
+   at the same x however long the program names are. */
+/* One fact per line, in a fixed order: what counted as equal, what was left
+   out, what evidence there is. Side by side they wrapped into a paragraph and
+   the reader had to find the boundaries; stacked, each is a separate reason to
+   trust the check or not, which is what they are. */
+.flow-under {
+  grid-column: 3 / 6;
   display: flex;
-  align-items: baseline;
-  gap: 12px;
-  flex-wrap: wrap;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 1px;
+  padding-top: 4px;
 }
 
-.logcard-file {
-  color: var(--ink-3);
-}
-
-.logcard-tally {
-  display: flex;
-  gap: 14px;
-  flex: 0 0 auto;
+.fact {
   font-size: 13px;
-  font-variant-numeric: tabular-nums;
+  line-height: 1.5;
+  color: var(--ink-2);
+}
+
+/* The tally beside a log is a row, not a column — three short words that
+   belong on one line. */
+.flow-to .fact {
+  white-space: nowrap;
 }
 
 /* Wrapped rather than scrolled: these are sentences, sometimes long ones, and
    a reader should not have to drag a scrollbar sideways to find out what
    failed. */
-.logcard-lines {
-  margin: 0;
+.log-lines {
+  margin: 6px 0 0;
   padding: 10px 14px;
+  width: 100%;
   background: var(--paper-2);
   border-radius: var(--radius-sm);
   font-size: 12.5px;
   line-height: 1.65;
   white-space: pre-wrap;
-  overflow-x: auto;
 }
 
 /* The log's own line number, dimmed. It is how a reader finds the line in the
-   file, and it is not what they are reading. */
+   file; it is not what they are reading. */
 .log-line {
   display: inline-block;
   min-width: 2.5em;
@@ -1007,6 +1078,29 @@ p {
 
 .log-text.log-warn {
   color: var(--warn);
+}
+
+/* Under about 900px the five columns stop being a drawing and start being a
+   squeeze. Stacked, the same facts in the same order. */
+@media (max-width: 900px) {
+  .flow {
+    grid-template-columns: 1fr;
+  }
+
+  .flow-from,
+  .flow-to,
+  .flow-hub {
+    justify-self: start;
+    text-align: left;
+  }
+
+  .flow-arm {
+    display: none;
+  }
+
+  .flow-under {
+    grid-column: 1;
+  }
 }
 
 .steps {
