@@ -917,27 +917,25 @@ p {
   color: var(--ink-3);
 }
 
-/* One check, drawn.
+/* One check, one line.
 
-   Two programs converging on one dataset is the whole idea of independent QC,
-   and four table columns spent their width hiding it. Drawn, the row with
-   nothing on its right-hand side reads as an unchecked dataset before a word
-   is spent saying so.
+   Four columns, flush left, fixed so every row starts at the same x — a
+   column of checks exists to be compared down the page, and flexible columns
+   made each row start somewhere else. The fourth takes the rest of the width,
+   which is what keeps a check to one line instead of five.
 
-   Five columns: what built it, an arm, the thing itself, an arm, what checked
-   it. The facts hang under the middle column so they line up down the page
-   whatever the names on either side are doing. */
+   There is no line drawn between the boxes. Two left-aligned names of
+   different lengths end at different places, so a connector starts somewhere
+   new on every row and joins nothing — it was a 14px stub floating in a 60px
+   gap. The direction markers sit against the hub instead, where they read as
+   an arrival. */
 .flow {
   display: grid;
-  /* Fixed columns, not 1fr on the outside. With flexible outer columns the
-     drawing floated to the centre of the card and every row started at a
-     different x, so five checks in a column could not be compared by eye —
-     which is the one thing a column of them is for. */
-  grid-template-columns: minmax(0, 230px) 46px minmax(0, 190px) 46px minmax(0, 1fr);
-  align-items: center;
-  column-gap: 0;
-  row-gap: 4px;
-  padding: 13px 0;
+  grid-template-columns: 172px 158px 188px minmax(0, 1fr);
+  align-items: baseline;
+  column-gap: 14px;
+  row-gap: 3px;
+  padding: 6px 0;
   border-top: 1px solid var(--line);
 }
 
@@ -945,101 +943,84 @@ p {
   border-top: 0;
 }
 
-.flow-from {
-  justify-self: end;
-  text-align: right;
+/* A log filename runs half again as long as a dataset name. */
+.flow-log {
+  grid-template-columns: 172px 224px 150px minmax(0, 1fr);
+}
+
+.flow-from,
+.flow-to {
+  justify-self: start;
   min-width: 0;
 }
 
 .flow-to {
-  justify-self: start;
   display: flex;
   flex-wrap: wrap;
-  gap: 4px 12px;
-  min-width: 0;
+  gap: 0 12px;
 }
 
-/* The dataset or the log — the thing both sides are about. Filled, so the eye
-   lands on the middle of the row and reads outwards, which is the direction
-   the question is asked in. */
+/* The thing both sides are about. Filled, so the eye lands on it and reads
+   outwards — the direction the question is asked in. */
 .flow-hub {
-  justify-self: center;
+  justify-self: start;
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
   background: var(--paper-2);
-  border-radius: var(--radius-sm);
-  padding: 5px 14px;
+  border-radius: 5px;
+  padding: 2px 8px;
   font-weight: 590;
   white-space: nowrap;
+  max-width: 100%;
 }
 
-/* The arms. A line with a head, drawn in CSS rather than as a character: an
-   arrow glyph sits on the text baseline and these have to sit on the middle
-   of a box. */
-.flow-arm {
-  position: relative;
-  height: 1px;
-  background: var(--line);
-  align-self: center;
-}
-
-.flow-arm::after {
-  content: "";
-  position: absolute;
-  top: -3px;
+/* Two small triangles, both pointing into the box. Drawn in CSS rather than
+   set as a glyph: an arrow character sits on the text baseline and these have
+   to sit on the middle of a box. */
+.flow-in,
+.flow-out {
+  flex: 0 0 auto;
   width: 0;
   height: 0;
   border-top: 3.5px solid transparent;
   border-bottom: 3.5px solid transparent;
 }
 
-.flow-arm-in::after {
-  right: 0;
-  border-left: 5px solid var(--line);
+.flow-in {
+  border-left: 5px solid var(--ink-3);
 }
 
-.flow-arm-out::after {
-  left: 0;
-  border-right: 5px solid var(--line);
+.flow-out {
+  border-right: 5px solid var(--ink-3);
 }
 
-/* Nothing on the far side. Dashed and headless: an arm pointing at an absence
-   would be drawing a relationship that does not exist. */
-.flow-arm-none {
-  background: none;
-  border-top: 1px dashed var(--line);
-}
-
-.flow-arm-none::after {
-  display: none;
-}
-
+/* Nothing checked it: the hub is outlined rather than filled and carries no
+   arrival from the right. The absence is the finding and it should be visible
+   before a word is read. */
 .flow-open .flow-hub {
   background: none;
-  border: 1px dashed var(--line);
+  box-shadow: inset 0 0 0 1px var(--line);
+  font-weight: 400;
 }
 
-/* The facts, under the hub. Column three of five, so every row's facts start
-   at the same x however long the program names are. */
-/* One fact per line, in a fixed order: what counted as equal, what was left
-   out, what evidence there is. Side by side they wrapped into a paragraph and
-   the reader had to find the boundaries; stacked, each is a separate reason to
-   trust the check or not, which is what they are. */
+/* The facts take the rest of the line. Stacked under the hub they cost four
+   lines a check and pushed nine checks off the screen. */
 .flow-under {
-  grid-column: 3 / 6;
+  grid-column: 4;
   display: flex;
-  flex-direction: column;
-  align-items: flex-start;
-  gap: 1px;
-  padding-top: 4px;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: 0 14px;
+  min-width: 0;
 }
 
 .fact {
   font-size: 13px;
-  line-height: 1.5;
+  line-height: 1.45;
   color: var(--ink-2);
 }
 
-/* The tally beside a log is a row, not a column — three short words that
-   belong on one line. */
 .flow-to .fact {
   white-space: nowrap;
 }
@@ -1048,7 +1029,8 @@ p {
    a reader should not have to drag a scrollbar sideways to find out what
    failed. */
 .log-lines {
-  margin: 6px 0 0;
+  grid-column: 1 / -1;
+  margin: 5px 0 2px;
   padding: 10px 14px;
   width: 100%;
   background: var(--paper-2);
@@ -1083,8 +1065,9 @@ p {
 /* Under about 900px the five columns stop being a drawing and start being a
    squeeze. Stacked, the same facts in the same order. */
 @media (max-width: 900px) {
-  .flow {
-    grid-template-columns: 1fr;
+  .flow,
+  .flow-log {
+    grid-template-columns: minmax(0, 1fr);
   }
 
   .flow-from,
@@ -1092,10 +1075,6 @@ p {
   .flow-hub {
     justify-self: start;
     text-align: left;
-  }
-
-  .flow-arm {
-    display: none;
   }
 
   .flow-under {

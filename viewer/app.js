@@ -1378,7 +1378,7 @@
 
   function logFlow(log, tally) {
     var program = programByPath(log.program);
-    var host = el("div", { class: "flow" });
+    var host = el("div", { class: "flow flow-log" });
 
     host.appendChild(
       el("div", { class: "flow-from" }, [
@@ -1387,11 +1387,13 @@
           : el("span", { class: "muted", text: "no program of this name" }),
       ])
     );
-    host.appendChild(el("div", { class: "flow-arm flow-arm-in" }));
     host.appendChild(
-      el("div", { class: "flow-hub" }, [el("span", { class: "mono", text: log.path })])
+      el("div", { class: "flow-hub" }, [
+        el("span", { class: "flow-in" }),
+        el("span", { class: "mono", text: log.path }),
+        el("span", { class: "flow-out" }),
+      ])
     );
-    host.appendChild(el("div", { class: "flow-arm flow-arm-out" }));
     host.appendChild(el("div", { class: "flow-to" }, tallyWords(tally)));
 
     var code = el("code");
@@ -1405,9 +1407,7 @@
         })
       );
     });
-    host.appendChild(
-      el("div", { class: "flow-under" }, [el("pre", { class: "log-lines" }, [code])])
-    );
+    host.appendChild(el("pre", { class: "log-lines" }, [code]));
     return host;
   }
 
@@ -2133,12 +2133,16 @@
           : el("span", { class: "muted", text: "built outside this study" }),
       ])
     );
-    host.appendChild(el("div", { class: "flow-arm flow-arm-in" }));
+    /* The markers sit against the box rather than spanning the gap. A line
+     * drawn between two left-aligned names of different lengths starts at a
+     * different x on every row and connects nothing — it was a 14px stub
+     * floating in a 60px space. Touching the hub, it reads as an arrival. */
     host.appendChild(
-      el("div", { class: "flow-hub" }, [entityLink(byId[row.key], row.name)])
-    );
-    host.appendChild(
-      el("div", { class: "flow-arm flow-arm-out" + (unchecked ? " flow-arm-none" : "") })
+      el("div", { class: "flow-hub" }, [
+        el("span", { class: "flow-in" }),
+        entityLink(byId[row.key], row.name),
+        unchecked ? null : el("span", { class: "flow-out" }),
+      ])
     );
     host.appendChild(
       el(
