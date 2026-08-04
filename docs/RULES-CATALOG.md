@@ -443,6 +443,24 @@ is quiet because it gave up is worse than one that reports with its limits
 attached, because only the second tells the reader which of the two it is
 doing.
 
+**Both rules assume the output's name can be read out of the code**, whether
+directly or through a wrapper named in `klew.toml`. That assumption is common
+and not universal: some organisations drive naming from a table of contents
+held outside the code — a spreadsheet of shell number, title and target file
+name, read by a wrapper at run time. There the program's name and its output's
+name have no relationship, and the file name exists in no `.sas` file at all.
+
+A study of that shape should switch both off until the mapping can be declared
+(D039):
+
+```toml
+[rules]
+disabled = ["RUN006", "RUN007"]
+```
+
+A rule whose assumption fails silently is worse than one switched off on
+purpose.
+
 ## Design rules for all findings
 
 1. **Deterministic text.** `detail` is generated from a template over structured `evidence`. Never free prose, never AI-generated. The same input always produces the same string.

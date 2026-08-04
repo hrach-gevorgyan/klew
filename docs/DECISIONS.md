@@ -1523,6 +1523,72 @@ it is the natural next rule in this family.
 
 ---
 
+## D039 — The output name is not always in the code
+**Status:** proposed
+**Date:** 2026-08-04
+
+**Context:** RUN006 and RUN007 assume a deliverable's file name can be read out
+of the program that writes it, whether directly (`ods rtf file="t_14_3_1.rtf"`)
+or through a wrapper named in `klew.toml`. That assumption is common and it is
+not universal.
+
+Reported from practice: some organisations drive output naming from a **table
+of contents held outside the code** — typically a spreadsheet listing shell
+number, title, and target file name — which a wrapper macro reads at run time.
+In those studies:
+
+* the program's name and its output's name have no relationship at all;
+* the file name exists in no `.sas` file, so no amount of parsing finds it;
+* the mapping is a document, and often a controlled one.
+
+Klew resolves the wrapper's `file=` argument to a macro variable, reports it
+under TRACE001 as unresolvable, and that is correct as far as it goes. But
+RUN006 would then be unable to look for anything, and RUN007 would report a
+folder full of correctly-produced deliverables as unexplained.
+
+**Decision (design, not yet built):** a study can declare the mapping, and the
+place for it is the `[layout]` block, which already holds the other facts about
+a study that are true of the directory rather than the code.
+
+```toml
+[layout]
+# ... folders as today ...
+
+# The mapping from program to deliverable, where the code does not carry it.
+# Each row: the program, and the file(s) it produces.
+[[layout.produces]]
+program = "programs/21_tlf_ae_summary.sas"
+files   = ["t_14_3_1_ae.rtf"]
+```
+
+Two things this must get right, and both are decided now so a later session
+does not re-argue them:
+
+1. **A declared mapping is evidence, not a guess.** Where one exists for a
+   program, it overrides what Klew read from the code — a team that wrote the
+   mapping down knows what their wrapper does and Klew does not.
+2. **A partial mapping must not turn into a full one.** Declaring three
+   programs' outputs says nothing about the fourth. RUN007 counts a file as
+   explained if *either* the code or the mapping accounts for it, and it keeps
+   reporting how many deliverable names it could not read.
+
+**Rejected:** reading the spreadsheet. It would mean a spreadsheet parser, a
+dependency, and a guess at which column is which — for a file whose format
+differs per organisation. The team can export the two columns Klew needs, and a
+`klew.toml` block is reviewable in a way a binary is not.
+
+**Until it is built,** a study of this shape should disable RUN006 and RUN007:
+
+```toml
+[rules]
+disabled = ["RUN006", "RUN007"]
+```
+
+That is stated in `RULES-CATALOG.md` under both rules, because a rule whose
+assumption fails silently is worse than one that is switched off on purpose.
+
+---
+
 ## Template for new entries
 
 ```
