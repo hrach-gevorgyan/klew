@@ -254,14 +254,32 @@ pub enum Evidence {
 
 ## What a run left behind
 
-\
+```rust
+pub enum ArtifactKind { Log, Listing, Output }
+
+pub struct RunArtifact {
+    pub path: String,              // project-relative, forward slashes
+    pub kind: ArtifactKind,
+    pub program: Option<String>,   // matched on file stem
+    pub bytes: u64,
+    pub modified: Option<i64>,
+}
+```
+
 Names and sizes only — nothing here is opened except logs, which have their own
 scan. A name and a size are enough to answer "does this program have a log",
 which is the question a validation lead asks first (D038).
 
- is  where no program has that name. For a log that is the
+`program` is `None` where no program has that name. For a log that *is* the
 finding; for an output it is the normal state, because an output is named for
-the table it holds and never for the program that built it.
+the table it holds and never for the program that built it. That asymmetry is
+why RUN003 reads logs only.
+
+`bytes` exists for one reason: zero. A file that is present and holds nothing
+passes every check that the file exists, which is the shape a step leaves when
+it dies before writing.
+
+---
 
 ## Diagnostics
 
