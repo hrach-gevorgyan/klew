@@ -142,7 +142,33 @@ The interesting ones:
 - `29_figure_km_pfs.log` has a point outside the axis range, which is the
   quiet kind: the figure is produced, looks fine, and is missing a subject.
 
-Run with `--logs fixtures/projects/abc001_study/logs`.
+Run with .
+
+## The evidence a run leaves
+
+`output/` and `logs/` together carry one case for each of the RUN rules, and
+one only — a fixture where every program is missing its log proves nothing
+about a rule that fires on absence.
+
+- **RUN001, a program with no log.** `42_transfer_adam.sas` and
+  `91_adhoc_review.sas`. Neither is in the driver, so neither ran in the
+  production session, and the finding agrees with DEAD004 rather than
+  repeating it: one says nothing runs this, the other says nothing shows it
+  ran. Setup and the ten macro files have no log either and are not reported.
+- **RUN002, a comparison with no listing.** Four of the five QC programs kept
+  their `.lst`; `34_qc_disposition.sas` did not. Its comparison ran and the
+  only record of what it found is a return code nobody kept.
+- **RUN003, an orphaned log.** `logs/12_adam_vs.log`. The program was renamed
+  to `12_adam_advs.sas` at the amendment and the old evidence stayed behind,
+  so the folder holds two logs for one program and the one a reviewer opens is
+  whichever sorts first.
+- **RUN004, an empty file.** `output/t_14_3_5_lbshift.lst`, zero bytes. This
+  one ties to the logs: `13_adam_adlb.log` shows ADLB came out with zero
+  observations, `22_tlf_lb_shift.log` shows the shift table read zero rows,
+  and the listing was created anyway. Three files, one failure, and only the
+  third is visible to somebody checking that the outputs are all there.
+- **RUN005, a program with no code**, is not exercised here. `broken_study`
+  holds two, which is where an emptied-out file belongs.
 
 ## What it is not
 

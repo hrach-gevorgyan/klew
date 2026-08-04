@@ -331,6 +331,84 @@ excluded by name — ODS writes it on every run in some setups, and one line tha
 always appears is one line a reader learns to scroll past. The habit does not
 stop at that line.
 
+## Run evidence
+
+Everything else in Klew reads code. These read the files *around* the code —
+the logs a run wrote and the listings it produced — and answer a question the
+source cannot: can this study show that each of its programs actually ran, and
+is anything here left over from one that no longer exists?
+
+Only names and sizes are read. Nothing here opens a file except the log
+scanner, which has its own section above.
+
+**All of them stay silent where Klew was shown no log or output folder.** An
+absent folder means the question was not asked. Reporting every program as
+unrun on that basis would be the loudest possible way to say nothing, and it
+is the failure mode this family has to avoid: these rules fire on *absence*,
+and a rule that fires on absence is one bad guard away from firing on
+everything.
+
+### RUN001 — A program with no log
+**Severity:** High
+**Detects:** A program with no `.log` of its own, matched on file stem.
+**Not reported for:** programs in the setup folder (included by everything and
+submitted by nothing, so their output appears inside somebody else's log),
+macro libraries (every step inside a `%macro`, so submitting the file runs
+nothing), and files with no steps at all.
+**Why it matters:** Either it was never run, or it was run somewhere the logs
+were not kept. From the outside those look the same, and both mean the study
+cannot show what this program did.
+
+Macro-library detection reads block structure rather than the entity's role,
+because roles are attached when the report is assembled and a rule reading
+`entity.role` always sees `None` — the mistake that made QC010 unable to fire
+for two phases.
+
+### RUN002 — A comparison with no listing
+**Severity:** High
+**Detects:** A program running `PROC COMPARE` with no `.lst` of its own.
+**Why it matters:** `PROC COMPARE` prints what differed to the listing. Without
+one, the only record of what the comparison found is a return code nobody
+kept, and the claim that QC passed rests on somebody remembering.
+**Keyed on `PROC COMPARE`, not on a folder called `qc`,** because the procedure
+means the same thing in every organisation and the folder name does not. A
+rule keyed on convention fires on the studies that happen to share Klew's
+guess and stays silent on the rest.
+
+### RUN003 — A log belonging to no program
+**Severity:** Medium
+**Detects:** A `.log` whose stem matches no program in the study.
+**Why it matters:** Usually the program was renamed and its old evidence stayed
+behind. That leaves a folder which looks complete and holds a log of code
+nobody can read — and with `10_adam_adsl.log` and `10_adam_adsl_old.log` side
+by side, the one a reviewer opens is whichever sorts first.
+**Listings and outputs are excluded.** A log is named for the program that
+wrote it, always — the one naming convention SAS itself enforces. Nothing else
+is: a QC listing is named for its program, a table listing is named for the
+table, and the two cannot be told apart from the file name. The rule's first
+draft included `.lst` and fired on every table listing in the study;
+`RUN003_nearmiss/output/t_14_3_1_ae.lst` is there so it cannot come back.
+
+### RUN004 — A file that exists and holds nothing
+**Severity:** High
+**Detects:** Any log, listing or output of zero bytes.
+**Why it matters:** That is the shape a step leaves when it dies before
+writing: the file is present, so every check that the file exists passes, and
+there is nothing in it to be right or wrong. An empty deliverable in an output
+folder has almost certainly been sent to somebody.
+**Zero bytes, deliberately, and nothing softer.** A one-line log is a real log.
+A size threshold would report every short log on every study, and an empty file
+cannot carry a comment explaining that it is meant to be empty.
+
+### RUN005 — A program with no code in it
+**Severity:** Low
+**Detects:** A `.sas` that parses to no blocks — comments and blank lines only.
+**Why it matters:** The shape left when a program is emptied rather than
+deleted. The folder lists it as a program and it does nothing.
+**Near-miss:** a setup file. No data step and no proc is correct there, and
+every statement in it does something, so it parses to blocks and is not
+reported.
+
 ## Design rules for all findings
 
 1. **Deterministic text.** `detail` is generated from a template over structured `evidence`. Never free prose, never AI-generated. The same input always produces the same string.

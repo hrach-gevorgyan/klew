@@ -21,6 +21,10 @@ pub struct AuditOptions {
     /// Where the run logs are, if Klew was given them. Optional: everything
     /// degrades to "no logs were provided", never to "no errors found".
     pub logs: Option<std::path::PathBuf>,
+    /// Every non-SAS file found under the project, project-relative. Names
+    /// and sizes only — nothing here is opened. Empty is a legitimate answer
+    /// and means the study directory holds nothing but code.
+    pub other_paths: Vec<String>,
 }
 
 /// Runs every phase over the discovered files and returns the report.
@@ -161,6 +165,12 @@ pub fn run(
         .map(|dir| crate::logs::read_logs(dir, &program_paths, &config.log_ignores))
         .unwrap_or_default();
 
+    // What the run left behind: logs, listings, deliverables. Names and
+    // sizes, so a rule can ask whether a program has evidence it ran without
+    // anything being opened.
+    let artifacts =
+        crate::artifacts::collect(root, &options.other_paths, &config.layout, &program_paths);
+
     let context = AnalysisContext {
         graph: &graph,
         programs: program_views,
@@ -171,6 +181,7 @@ pub fn run(
         severity_overrides: config.severity_overrides.clone(),
         ignores: config.rule_ignores.clone(),
         logs: logs.clone(),
+        artifacts: artifacts.clone(),
         layout: config.layout.clone(),
         now: options.now,
     };
@@ -249,6 +260,7 @@ pub fn run(
         qc_scope: config.qc_scope.clone(),
         checks,
         logs,
+        artifacts,
         extra_diagnostics: stale
             .iter()
             .map(|key| klew_model::ParseDiagnostic {

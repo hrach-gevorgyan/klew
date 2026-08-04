@@ -473,6 +473,7 @@ fn audit_command(args: &[String]) -> Result<(), String> {
             now,
             baseline,
             logs,
+            other_paths: other.clone(),
         },
     );
 

@@ -1469,6 +1469,60 @@ driver, not on the parameters of whatever it happens to invoke.
 
 ---
 
+## D038 — Klew reads the files around the code, not only the code
+**Status:** accepted
+**Date:** 2026-08-04
+
+**Context:** Klew analysed source and, where it was given them, log contents.
+It had no way to answer three questions a validation lead asks first: does
+every program have a log, did the QC comparisons keep their listings, and is
+anything in these folders left over from a program that no longer exists.
+
+**Decision:** A run's artifacts — logs, listings and deliverables — are read by
+name and size and carried in the model as `RunArtifact`. Five rules read them:
+RUN001 (a program with no log), RUN002 (a comparison with no listing), RUN003
+(a log belonging to no program), RUN004 (a file of zero bytes), RUN005 (a
+program with no code in it).
+
+**Consequences:** Klew now makes claims about files it never opens. That is a
+smaller claim than it sounds — a name and a size are facts, and "this program
+has no log" needs nothing more — but it is a new kind of claim and the guards
+matter more than usual, because **every rule here fires on absence**:
+
+* Each stays silent unless the study supplied at least one artifact of that
+  kind. A study with no `logs/` folder is not a study whose every program
+  failed to run, and a rule that cannot tell those apart reports the whole
+  study on the first run.
+* RUN001 excludes setup files, macro libraries and files with no steps. Each
+  has a different reason to leave no log and none of them is a defect.
+* Macro-library detection reads block structure, not `entity.role`. Roles are
+  attached at report assembly, so a rule reading the role always sees `None`
+  — the defect that left QC010 unable to fire for two phases (D031).
+
+**RUN003's first draft was wrong and the fixture now says so.** It reported any
+`.log` *or* `.lst` whose stem matched no program. On `abc001_study` that fired
+on `t_14_3_1_ae.lst`, `t_14_3_4_death.lst` and `l_16_2_7_1_sae.lst` — every
+table listing in the study, all correctly named and exactly where they belong.
+
+The distinction that fixes it is worth stating, because it is the whole basis
+for this family: **a log is named for the program that wrote it, always. That
+is the one naming convention SAS itself enforces.** Nothing else is. A QC
+listing is named for its program and a table listing is named for its table,
+and no rule can tell those apart from a file name. So RUN003 reads logs only,
+and `RUN003_nearmiss/output/t_14_3_1_ae.lst` exists so the draft cannot come
+back.
+
+Rejected: inferring the convention from the study — "most listings here match a
+program, so the ones that do not are orphans". It would work on some studies,
+fail silently on others, and give no signal about which kind it was looking at.
+
+**Left open:** an output is matched to no program at all, so nothing checks
+that a deliverable named in a program was actually produced. That needs the
+deliverable's file name from the parse joined to the output folder listing, and
+it is the natural next rule in this family.
+
+---
+
 ## Template for new entries
 
 ```

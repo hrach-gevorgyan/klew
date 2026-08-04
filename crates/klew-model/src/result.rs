@@ -52,6 +52,11 @@ pub struct AuditResult {
     /// which.
     #[serde(default)]
     pub logs: Vec<LogSummary>,
+    /// Files the run left behind: logs, listings and deliverables. Names and
+    /// sizes only. Empty where Klew was pointed at no such folder, which is
+    /// not the same as a study that produced nothing.
+    #[serde(default)]
+    pub artifacts: Vec<crate::RunArtifact>,
     pub diagnostics: Vec<ParseDiagnostic>,
     /// Embedded deliberately: a report must be reproducible six months later,
     /// including which weights produced its scores.

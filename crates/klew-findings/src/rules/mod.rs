@@ -10,6 +10,7 @@ pub mod logs;
 pub mod maintainability;
 pub mod practice;
 pub mod risk;
+pub mod run_evidence;
 pub mod safeguards;
 pub mod statements;
 pub mod traceability;
@@ -55,6 +56,11 @@ pub fn all() -> Vec<Box<dyn Rule>> {
         Box::new(logs::LogErrors),
         Box::new(logs::LogWarnings),
         Box::new(logs::LogNotes),
+        Box::new(run_evidence::MissingLog),
+        Box::new(run_evidence::MissingListing),
+        Box::new(run_evidence::OrphanedArtifact),
+        Box::new(run_evidence::EmptyArtifact),
+        Box::new(run_evidence::EmptyProgram),
         Box::new(formats::DuplicateFormat),
         Box::new(formats::UndefinedFormat),
     ]

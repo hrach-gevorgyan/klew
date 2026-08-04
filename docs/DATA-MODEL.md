@@ -252,6 +252,17 @@ pub enum Evidence {
 
 ---
 
+## What a run left behind
+
+\
+Names and sizes only — nothing here is opened except logs, which have their own
+scan. A name and a size are enough to answer "does this program have a log",
+which is the question a validation lead asks first (D038).
+
+ is  where no program has that name. For a log that is the
+finding; for an output it is the normal state, because an output is named for
+the table it holds and never for the program that built it.
+
 ## Diagnostics
 
 ```rust

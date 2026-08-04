@@ -164,6 +164,7 @@ pub fn context_for<'a>(
         // Unknown by default, which is how a project with no klew.toml and an
         // unrecognised structure is analysed. Tests about a specific layout
         // set it explicitly.
+        artifacts: Vec::new(),
         layout: Default::default(),
         now: project.now,
     }

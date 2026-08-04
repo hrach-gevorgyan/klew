@@ -37,6 +37,7 @@ pub struct ReportInput<'a> {
     pub checks: Vec<klew_model::CheckSummary>,
     /// Empty unless Klew was pointed at a log directory.
     pub logs: Vec<klew_model::LogSummary>,
+    pub artifacts: Vec<klew_model::RunArtifact>,
     pub config: ConfigSnapshot,
     /// Decoded source per file, for snippets.
     pub sources: HashMap<FileId, String>,
@@ -107,6 +108,7 @@ pub fn build(input: ReportInput) -> AuditResult {
     AuditResult {
         checks: input.checks,
         logs: input.logs,
+        artifacts: input.artifacts,
         schema_version: SCHEMA_VERSION.to_string(),
         klew_version: env!("CARGO_PKG_VERSION").to_string(),
         generated_at: input.generated_at,

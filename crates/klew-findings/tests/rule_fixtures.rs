@@ -12,6 +12,8 @@ mod common;
 
 use std::path::PathBuf;
 
+use klew_model::{Area, ArtifactKind, Layout, RunArtifact};
+
 use common::{context_for, fixtures_root, load_files};
 use klew_findings::Thresholds;
 use klew_model::Finding;
@@ -189,6 +191,31 @@ const CASES: &[Case] = &[
         age_seconds: 0,
     },
     Case {
+        rule: "RUN001",
+        thresholds: &[],
+        age_seconds: 0,
+    },
+    Case {
+        rule: "RUN002",
+        thresholds: &[],
+        age_seconds: 0,
+    },
+    Case {
+        rule: "RUN003",
+        thresholds: &[],
+        age_seconds: 0,
+    },
+    Case {
+        rule: "RUN004",
+        thresholds: &[],
+        age_seconds: 0,
+    },
+    Case {
+        rule: "RUN005",
+        thresholds: &[],
+        age_seconds: 0,
+    },
+    Case {
         rule: "DOC001",
         thresholds: &[],
         age_seconds: 0,
@@ -243,11 +270,111 @@ fn run(case: &Case, kind: &str) -> Vec<Finding> {
         thresholds.0.insert((*key).to_string(), *value);
     }
 
-    let context = context_for(&project, thresholds, Vec::new());
+    let mut context = context_for(&project, thresholds, Vec::new());
+    if path.is_dir() {
+        let programs: Vec<String> = project.paths.clone();
+        let (artifacts, layout) = artifacts_in(&path, &programs);
+        context.artifacts = artifacts;
+        context.layout = layout;
+    }
+
     klew_findings::evaluate(&context)
         .into_iter()
         .filter(|f| f.rule.as_str() == case.rule)
         .collect()
+}
+
+/// The non-SAS files in a directory fixture, as run artifacts.
+///
+/// The RUN rules read what a run left behind rather than what the code says,
+/// so a fixture for one is a folder holding a program and the log next to it.
+/// Sizes come from disk, which is what makes a zero-byte fixture testable at
+/// all — an empty file cannot carry a comment saying it is meant to be empty.
+///
+/// Layout is assigned by folder name here rather than by the detector in
+/// klew-cli, because klew-findings must not depend on it. The fixtures use
+/// `logs/`, `output/` and `setup/`, which is the whole vocabulary needed.
+fn artifacts_in(dir: &PathBuf, programs: &[String]) -> (Vec<RunArtifact>, Layout) {
+    let mut files: Vec<(String, u64)> = Vec::new();
+    collect_other(dir, dir, &mut files);
+    files.sort();
+
+    let mut entries: Vec<(Area, String)> = Vec::new();
+    let mut artifacts = Vec::new();
+
+    for (path, bytes) in files {
+        let Some(folder) = path.split('/').next().filter(|f| *f != path) else {
+            continue;
+        };
+        let area = match folder {
+            "logs" => Area::Logs,
+            "output" => Area::Output,
+            _ => continue,
+        };
+        entries.push((area, folder.to_string()));
+
+        let Some(extension) = path.rsplit_once('.').map(|(_, e)| e.to_string()) else {
+            continue;
+        };
+        let Some(kind) = ArtifactKind::from_extension(&extension) else {
+            continue;
+        };
+
+        let stem = stem_of(&path);
+        artifacts.push(RunArtifact {
+            program: programs
+                .iter()
+                .find(|p| stem_of(p).eq_ignore_ascii_case(&stem))
+                .cloned(),
+            path,
+            kind,
+            bytes,
+            modified: None,
+        });
+    }
+
+    // Programs and setup, so the RUN rules can tell one from the other.
+    for program in programs {
+        if let Some(folder) = program.split('/').next().filter(|f| *f != program) {
+            let area = if folder == "setup" {
+                Area::Setup
+            } else {
+                Area::Programs
+            };
+            entries.push((area, folder.to_string()));
+        }
+    }
+
+    (artifacts, Layout::new(entries))
+}
+
+fn stem_of(path: &str) -> String {
+    let name = path.rsplit('/').next().unwrap_or(path);
+    match name.rsplit_once('.') {
+        Some((base, _)) => base.to_ascii_lowercase(),
+        None => name.to_ascii_lowercase(),
+    }
+}
+
+fn collect_other(dir: &PathBuf, root: &PathBuf, out: &mut Vec<(String, u64)>) {
+    let Ok(entries) = std::fs::read_dir(dir) else {
+        return;
+    };
+    let mut paths: Vec<PathBuf> = entries.flatten().map(|e| e.path()).collect();
+    paths.sort();
+    for path in paths {
+        if path.is_dir() {
+            collect_other(&path, root, out);
+        } else if !path.extension().is_some_and(|e| e == "sas") {
+            let relative = path
+                .strip_prefix(root)
+                .unwrap_or(&path)
+                .to_string_lossy()
+                .replace(char::from(92), "/");
+            let bytes = std::fs::metadata(&path).map(|m| m.len()).unwrap_or(0);
+            out.push((relative, bytes));
+        }
+    }
 }
 
 fn collect_dir(dir: &PathBuf, root: &PathBuf, out: &mut Vec<(String, Vec<u8>)>) {

@@ -2,7 +2,7 @@
 source: crates/klew-findings/tests/snapshots.rs
 expression: "render(\"broken_study\")"
 ---
-12 findings
+13 findings
 
 [Problem/Medium] HARD001 This path only exists on one machine: /data/shared/global_macros/setup.sas @ 7:10
   On another machine, on the validation server, or after a folder move, these fail — or worse, silently point at the wrong data.
@@ -30,6 +30,12 @@ expression: "render(\"broken_study\")"
 [Problem/Low] DOC001 programs/not_really_sas.sas does not say what it is for @ 1:1
   There is no comment in the first 20 lines. Anyone opening this file — including you in a year — has to read the whole thing to work out what it produces and what it needs to run.
   do: Four lines at the top is enough: what it produces, what it reads, which spec or SAP section it implements, and anything surprising about how it does it.
+
+[Problem/Low] RUN005 2 programs with no code in them @ 1:1
+  Comments and blank lines only — no step, no macro, no statement. The folder lists it as a program and it does nothing.
+  do: Delete it, or say in the header what it is a placeholder for. A file that looks like a program and is not costs somebody a read every time they go looking.
+  - programs/empty_program.sas @ programs/empty_program.sas:1
+  - programs/not_really_sas.sas @ programs/not_really_sas.sas:1
 
 [Problem/Info] DEAD002 8 datasets created but nothing uses @ 15:9
   Created here and read by nothing else. Normally a final deliverable, a QC or debug dataset, or something the next study area picks up — all fine.

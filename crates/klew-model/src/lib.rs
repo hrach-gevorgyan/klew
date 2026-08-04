@@ -1,6 +1,7 @@
 //! Type definitions only — no logic. This is the vocabulary every other Klew
 //! crate speaks and the shape of `audit.json`. See `docs/DATA-MODEL.md`.
 
+mod artifact;
 mod diagnostic;
 mod edge;
 mod entity;
@@ -13,6 +14,7 @@ mod resolution;
 mod result;
 mod span;
 
+pub use artifact::{ArtifactKind, RunArtifact};
 pub use diagnostic::{DiagnosticKind, ParseDiagnostic};
 pub use edge::{Edge, EdgeKind, StepContext, StepKind};
 pub use entity::{Entity, EntityKind, OutputKind, ProgramRole};

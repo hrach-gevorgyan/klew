@@ -295,6 +295,26 @@ pub enum Evidence {
         depth: u32,
         threshold: u32,
     },
+    /// RUN001, RUN002. `what` is "log" or "listing" — spelled out rather
+    /// than named `kind`, which serde reserves for the enum tag.
+    MissingArtifact {
+        program: String,
+        what: String,
+    },
+    /// RUN003
+    OrphanedArtifact {
+        path: String,
+        what: String,
+    },
+    /// RUN004
+    EmptyArtifact {
+        path: String,
+        what: String,
+    },
+    /// RUN005
+    EmptyProgram {
+        program: String,
+    },
     /// DOC001
     MissingHeader {
         searched_lines: u32,

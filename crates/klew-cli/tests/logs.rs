@@ -15,8 +15,14 @@ fn fixture(name: &str) -> PathBuf {
 
 fn audit(logs: Option<PathBuf>) -> klew_model::AuditResult {
     let root = fixture("fixtures/projects/abc001_study");
-    let (files, _) = klew_cli::discover::discover(&root);
-    let config = klew_cli::config::Config::load_from_project(&root).expect("config");
+    let (files, other, _) = klew_cli::discover::discover_all(&root);
+    let mut config = klew_cli::config::Config::load_from_project(&root).expect("config");
+
+    // The same resolution the CLI does, so the test sees the layout a real run
+    // would: without it the log and output folders are unclassified and no
+    // artifact is collected.
+    let sas_paths: Vec<String> = files.iter().map(|f| f.path.clone()).collect();
+    config.layout = klew_cli::layout::resolve(&config.layout, &sas_paths, &other);
 
     klew_cli::audit::run(
         &root,
@@ -27,6 +33,7 @@ fn audit(logs: Option<PathBuf>) -> klew_model::AuditResult {
             now: 0,
             baseline: Default::default(),
             logs,
+            other_paths: other,
         },
     )
 }
