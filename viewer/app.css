@@ -860,16 +860,20 @@ p {
    them two different shapes made the table look like it had been assembled
    from two tables. The difference that matters is that one is clickable, and
    the cursor and the hover say so. */
+/* The one thing in a table that is still boxed, and the only thing that earns
+   it: a PROC COMPARE step carries several flags at once and they have to read
+   as several rather than as one long string. A fill separates them; a border
+   would add a fourth rectangle to a row that now has none. */
 .tag {
   display: inline-block;
   font-size: 12.5px;
   line-height: 1.35;
-  padding: 3px 9px;
+  padding: 2px 8px;
   margin: 1px 4px 1px 0;
-  border-radius: 6px;
-  background: none;
+  border-radius: 5px;
+  background: var(--paper-2);
   color: var(--ink-2);
-  border: 1px solid var(--line);
+  border: 0;
 }
 
 /* The three that narrow what was compared. Marked, never hidden: each is
@@ -877,13 +881,11 @@ p {
    were in play. */
 .tag.tag-warn {
   background: var(--warn-soft);
-  border-color: var(--warn);
   color: var(--warn);
 }
 
 .tag.tag-bad {
   background: var(--bad-soft);
-  border-color: var(--bad);
   color: var(--bad);
 }
 
@@ -1240,6 +1242,35 @@ p {
   border-color: var(--accent);
   color: var(--accent);
   background: var(--accent-soft);
+}
+
+/* Inside a table, an identifier is a value in a column — not a button.
+
+   The bordered chip is right in a `linklist`, where a loose run of names
+   needs something to separate one from the next. In a table the columns do
+   that job already, and putting a box round every value gave each row four
+   boxes and every table the look of a form. The column stopped being the
+   thing the eye follows.
+
+   So in a grid they are text: the same weight as everything else, underlined
+   on hover to say they can be clicked. Vertical padding keeps the 24px target
+   (WCAG 2.2 AA, 2.5.8) that the border used to provide. */
+.grid .elink {
+  border: 0;
+  background: none;
+  border-radius: 0;
+  padding: 3px 0;
+  font-size: inherit;
+  text-decoration: underline;
+  text-decoration-color: transparent;
+  text-underline-offset: 3px;
+  transition: color 110ms ease, text-decoration-color 110ms ease;
+}
+
+.grid .elink:hover {
+  background: none;
+  color: var(--accent);
+  text-decoration-color: currentColor;
 }
 
 /* The file:line under a finding. It looks like text and reads like text, but

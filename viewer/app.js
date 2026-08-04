@@ -1348,9 +1348,7 @@
                 ? entityLink(program)
                 : el("span", { class: "muted", text: "no program of this name" }),
             ]),
-            el("td", { class: "tight" }, [
-              el("span", { class: "tag mono", text: log.path }),
-            ]),
+            el("td", { class: "mono tight", text: log.path }),
             el("td", {
               class: "num tight" + (tally.error ? " badish" : ""),
               text: String(tally.error),
@@ -2167,11 +2165,11 @@
    * path a reader cannot copy is a path that does not help them. */
   function listingCell(checked, listing) {
     if (!checked) return el("span", { class: "muted", text: "—" });
-    if (!listing) return el("span", { class: "tag tag-bad", text: "none found" });
+    if (!listing) return el("span", { class: "badish", text: "none found" });
     if (!listing.bytes) {
-      return el("span", { class: "tag tag-bad mono", text: listing.path + " — empty" });
+      return el("span", { class: "mono badish", text: listing.path + " — empty" });
     }
-    return el("span", { class: "tag mono", text: listing.path });
+    return el("span", { class: "mono", text: listing.path });
   }
 
 
@@ -2219,9 +2217,10 @@
             ]),
             el("td", { class: "mono tight", text: dsName(byId[p.dataset]) }),
             el("td", { class: "num tight " + band.ink, text: pct + "%" }),
-            el("td", { class: "tight" }, [
-              el("span", { class: "pill " + band.pill, text: band.word }),
-            ]),
+            // A word in its own colour rather than a pill. With every other
+            // value in the table now set as text, an uppercase capsule was
+            // the only box left and read as the loudest thing on the row.
+            el("td", { class: "tight " + band.ink, text: band.word }),
             el("td", { class: "pad" }),
           ])
         );
@@ -2326,15 +2325,15 @@
    * and the colour repeats it, so the table survives being printed. */
   function shareBand(pct) {
     if (pct >= 75) {
-      return { row: "flagged", ink: "badish", pill: "bad", word: "not an independent check" };
+      return { row: "flagged", ink: "badish", word: "not an independent check" };
     }
     if (pct >= 50) {
-      return { row: "flagged", ink: "warnish", pill: "warn", word: "mostly the same code" };
+      return { row: "flagged", ink: "warnish", word: "mostly the same code" };
     }
     if (pct >= 25) {
-      return { row: "", ink: "warnish", pill: "warn-soft", word: "worth a look" };
+      return { row: "", ink: "warnish", word: "worth a look" };
     }
-    return { row: "", ink: "muted", pill: "ok", word: "written separately" };
+    return { row: "", ink: "muted", word: "written separately" };
   }
 
   /* What the run left behind, in three sections rather than one paragraph.
