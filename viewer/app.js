@@ -2353,7 +2353,7 @@
   function howMeasured() {
     var host = el("details", { class: "tech" });
     host.appendChild(el("summary", { text: "How this is measured" }));
-    var body = el("div", { class: "tech-body measure" });
+    var body = el("div", { class: "tech-body" });
     body.appendChild(
       el("p", {
         text:
@@ -2667,8 +2667,7 @@
     var body = el("div", { class: "tech-body" });
     body.appendChild(
       el("p", {
-        class: "measure",
-        text:
+                text:
           "Klew reads klew.toml from the study folder. Anything not named there keeps the value above. " +
           "Every setting the run used is printed in this report, so a report always says which numbers produced it.",
       })
@@ -2691,8 +2690,7 @@
     );
     body.appendChild(
       el("p", {
-        class: "measure",
-        text:
+                text:
           "A switched-off check is reported as switched off rather than as passing — a report that stayed silent about it would read as a study with nothing to fix.",
       })
     );
@@ -2779,7 +2777,7 @@
       el("p", { class: "big-id mono", text: project.code_identity || "not recorded" })
     );
     id.appendChild(
-      el("p", { class: "measure" }, [
+      el("p", {}, [
         el("span", {
           text:
             "A single fingerprint of the text of all " +

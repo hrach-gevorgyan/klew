@@ -13,11 +13,16 @@
  * it. So: no gradients behind text, no boxes inside boxes, no colour that is
  * not carrying a fact.
  *
- * The page uses the whole window. A report about a fifty-program study on a
- * twenty-seven-inch screen should not be a column down the middle with two
- * feet of grey either side; tables and the pipeline take the width they are
- * given. Only running prose is held to a reading measure, because a sentence
- * eighty words wide is unreadable however much room there is.
+ * The page uses the whole window — all of it, everywhere. A report about a
+ * fifty-program study on a twenty-seven-inch screen should not be a column
+ * down the middle with two feet of grey either side.
+ *
+ * Prose used to be held to a 72-character measure, which is the right rule for
+ * a page of paragraphs and the wrong one here: nothing in this report is a
+ * page of paragraphs. Every blurb is a sentence or two, and a sentence capped
+ * at 72 characters in a 1600px card wraps to three lines with a thousand
+ * pixels of nothing beside it. The four-line column legend under the metrics
+ * table was the worst of it. Twelve caps came out.
  *
  * TWO READERS, ONE PAGE
  *
@@ -75,7 +80,6 @@
 
   --radius: 14px;
   --radius-sm: 8px;
-  --measure: 72ch;
   --gutter: 40px;
 }
 
@@ -267,7 +271,6 @@ p {
 .menu-lede {
   color: var(--ink-3);
   font-size: 14px;
-  max-width: var(--measure);
   margin: 0 0 26px;
 }
 
@@ -339,7 +342,6 @@ p {
 .blurb,
 .note {
   color: var(--ink-2);
-  max-width: var(--measure);
   margin-bottom: 16px;
 }
 
@@ -352,7 +354,6 @@ p {
   border-radius: var(--radius-sm);
   background: var(--paper-2);
   color: var(--ink-2);
-  max-width: var(--measure);
 }
 
 .state.ok-strong {
@@ -385,14 +386,7 @@ p {
 
 .big-fact {
   font-size: 16px;
-  max-width: var(--measure);
   color: var(--ink-2);
-}
-
-/* Held to a reading measure. A sentence eighty words wide is unreadable
-   however much room the window has. */
-.measure {
-  max-width: var(--measure);
 }
 
 /* The code identity, printed to be compared. Two of these are checked
@@ -657,7 +651,6 @@ p {
 
 .work-what {
   color: var(--ink-2);
-  max-width: var(--measure);
   margin-bottom: 9px;
 }
 
@@ -669,7 +662,6 @@ p {
 }
 
 .work-do {
-  max-width: var(--measure);
   font-size: 14.5px;
   padding: 11px 16px;
   border-radius: var(--radius-sm);
@@ -938,7 +930,6 @@ p {
   grid-template-columns: max-content minmax(0, 1fr);
   gap: 1px 12px;
   margin: 0 0 14px;
-  max-width: var(--measure);
   font-size: 12px;
   line-height: 1.45;
   color: var(--ink-3);
@@ -960,7 +951,6 @@ p {
 .mix {
   display: grid;
   gap: 3px;
-  max-width: 720px;
 }
 
 .mix-row {
@@ -1290,7 +1280,6 @@ p {
   border-radius: 0 var(--radius-sm) var(--radius-sm) 0;
   padding: 13px 17px;
   margin-bottom: 10px;
-  max-width: 900px;
 }
 
 .broken-name {
@@ -1394,7 +1383,6 @@ p {
   margin-top: 11px;
   color: var(--ink-3);
   font-size: 13px;
-  max-width: var(--measure);
 }
 
 /* ---------------------------------------------------------------- tiles */
@@ -1502,7 +1490,6 @@ p {
   display: grid;
   grid-template-columns: auto minmax(0, 1fr);
   gap: 6px 20px;
-  max-width: 720px;
 }
 
 .rows dt {
