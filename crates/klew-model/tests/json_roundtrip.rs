@@ -138,6 +138,7 @@ fn entity_roundtrips_with_and_without_optionals() {
         role: Some(ProgramRole::MacroLibrary),
         params: vec!["data=".to_string(), "out=".to_string()],
         value_count: None,
+        stage: None,
         metrics: Some(entity_metrics()),
     };
     roundtrip(with);
@@ -155,6 +156,7 @@ fn entity_roundtrips_with_and_without_optionals() {
         role: None,
         params: Vec::new(),
         value_count: None,
+        stage: None,
         metrics: None,
     });
 }
@@ -484,6 +486,7 @@ fn audit_result() -> AuditResult {
             role: Some(ProgramRole::Production),
             params: Vec::new(),
             value_count: None,
+            stage: None,
             metrics: Some(entity_metrics()),
         }],
         edges: vec![Edge {

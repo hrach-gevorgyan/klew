@@ -71,6 +71,13 @@ impl EntityRegistry {
             role: None,
             params: Vec::new(),
             value_count: None,
+            // Only a dataset has a stage, and it follows from the library
+            // name, so it is set once here rather than by every caller.
+            stage: if kind == EntityKind::Dataset {
+                klew_model::DataStage::from_library(name)
+            } else {
+                None
+            },
             id,
             kind,
             name: name.to_string(),

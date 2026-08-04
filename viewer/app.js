@@ -2125,6 +2125,344 @@
     }
   }
 
+  // ================================================== THE PIPELINE DIAGRAM
+
+  /* Collected → SDTM → ADaM → results, drawn.
+   *
+   * Four columns, because that is how a study is built and how everybody in it
+   * already talks. Left to right is the direction data moves, so no legend is
+   * needed to say which way to read it, and the column *is* the stage — no
+   * colour is spent saying what position already says.
+   *
+   * Drawn as inline SVG rather than through a diagram library: the report has
+   * to open from a file:// path with the network off (CONSTRAINTS.md C7), and
+   * every mermaid-style renderer wants a CDN.
+   *
+   * The one thing colour is spent on: a link Klew could not verify is dashed
+   * and in the warn ink. That is the single distinction a reader has to act
+   * on, and it survives being printed in black and white as a dash.
+   */
+  var SVG_NS = "http://www.w3.org/2000/svg";
+
+  function svg(tag, attrs) {
+    var node = document.createElementNS(SVG_NS, tag);
+    Object.keys(attrs || {}).forEach(function (key) {
+      node.setAttribute(key, attrs[key]);
+    });
+    return node;
+  }
+
+  var STAGE_COLUMNS = [
+    { stage: "collected", title: "Collected" },
+    { stage: "standardised", title: "SDTM" },
+    { stage: "analysis", title: "ADaM" },
+    { stage: "result", title: "Results" },
+  ];
+
+  function viewDiagram(root) {
+    var nodes = diagramNodes();
+    if (nodes.total < 2) return;
+
+    var host = section(
+      "The pipeline",
+      "Every dataset that is kept, and every output, in the four stages a study is built in. A dashed line is a link Klew could not verify."
+    );
+    host.appendChild(drawPipeline(nodes));
+    root.appendChild(host);
+  }
+
+  /* Which datasets and outputs belong in which column.
+   *
+   * Permanent datasets only, plus the outputs. WORK is scratch space: putting
+   * it in makes the picture a hairball and says nothing about the study's
+   * design. */
+  function diagramNodes() {
+    var columns = [[], [], [], []];
+    var index = {};
+
+    (DATA.entities || []).forEach(function (e) {
+      if (e.is_synthetic) return;
+      var column = -1;
+      if (e.kind === "Output") column = 3;
+      else if (e.kind === "Dataset") {
+        column = STAGE_COLUMNS.findIndex(function (c) {
+          return c.stage === e.stage;
+        });
+      }
+      if (column < 0 || column > 3) return;
+      index[e.id] = { entity: e, column: column, row: 0 };
+      columns[column].push(index[e.id]);
+    });
+
+    var total = columns.reduce(function (n, c) {
+      return n + c.length;
+    }, 0);
+    return { columns: columns, index: index, total: total, links: diagramLinks(index) };
+  }
+
+  /* Dataset-to-dataset links, through the programs that make them.
+   *
+   * A program is not drawn: it is how the study gets from one dataset to the
+   * next, and drawing fifty of them turns four readable columns into a mesh.
+   * The program is on the link instead, so hovering says which one. */
+  function diagramLinks(index) {
+    var reads = {};
+    var writes = {};
+    (DATA.edges || []).forEach(function (e) {
+      if (e.kind === "Reads") (reads[e.from] = reads[e.from] || []).push(e);
+      else if (e.kind === "Writes") (writes[e.from] = writes[e.from] || []).push(e);
+    });
+
+    var seen = {};
+    var links = [];
+    Object.keys(writes).forEach(function (program) {
+      writes[program].forEach(function (out) {
+        if (!index[out.to]) return;
+        (reads[program] || []).forEach(function (input) {
+          if (!index[input.to] || input.to === out.to) return;
+          if (index[input.to].column >= index[out.to].column) return;
+
+          var key = input.to + ">" + out.to;
+          if (seen[key]) return;
+          seen[key] = true;
+
+          links.push({
+            from: input.to,
+            to: out.to,
+            program: Number(program),
+            // Either end being a name Klew could not work out makes the link
+            // unverified, and that is what the dash says.
+            verified:
+              isVerified(input.resolution) && isVerified(out.resolution),
+          });
+        });
+      });
+    });
+    return links;
+  }
+
+  function isVerified(resolution) {
+    var kind = resolution && resolution.kind;
+    return kind === "Literal" || kind === "ResolvedMacroVar";
+  }
+
+  /* Orders each column so lines cross as little as possible.
+   *
+   * One barycentre sweep per pass: a node moves to the average height of what
+   * it connects to. Four passes settles it — this is the cheap half of
+   * Sugiyama and it is enough for a picture of this size. Without it the
+   * columns come out in whatever order the graph was built in, and the result
+   * is unreadable however carefully it is drawn.
+   */
+  function order(columns, links) {
+    columns.forEach(function (column) {
+      column.forEach(function (node, i) {
+        node.row = i;
+      });
+    });
+
+    for (var pass = 0; pass < 4; pass += 1) {
+      var forward = pass % 2 === 0;
+      for (var c = 1; c < columns.length; c += 1) {
+        var index = forward ? c : columns.length - 1 - c;
+        var column = columns[index];
+        if (!column.length) continue;
+
+        column.forEach(function (node) {
+          var neighbours = links
+            .filter(function (l) {
+              return forward ? l.to === node.entity.id : l.from === node.entity.id;
+            })
+            .map(function (l) {
+              return forward ? l.from : l.to;
+            });
+          if (!neighbours.length) return;
+
+          var sum = 0;
+          var count = 0;
+          neighbours.forEach(function (id) {
+            var other = nodeById(columns, id);
+            if (other) {
+              sum += other.row;
+              count += 1;
+            }
+          });
+          if (count) node.row = sum / count;
+        });
+
+        column.sort(function (a, b) {
+          return a.row - b.row;
+        });
+        column.forEach(function (node, i) {
+          node.row = i;
+        });
+      }
+    }
+  }
+
+  function nodeById(columns, id) {
+    for (var c = 0; c < columns.length; c += 1) {
+      for (var i = 0; i < columns[c].length; i += 1) {
+        if (columns[c][i].entity.id === id) return columns[c][i];
+      }
+    }
+    return null;
+  }
+
+  function drawPipeline(model) {
+    order(model.columns, model.links);
+
+    var COL_W = 250;
+    var ROW_H = 30;
+    var BOX_W = 178;
+    var BOX_H = 21;
+    var TOP = 44;
+
+    var rows = Math.max.apply(
+      null,
+      model.columns.map(function (c) {
+        return c.length;
+      })
+    );
+    var width = COL_W * 4;
+    var height = TOP + rows * ROW_H + 20;
+
+    var root = svg("svg", {
+      viewBox: "0 0 " + width + " " + height,
+      class: "pipeline",
+      role: "img",
+      "aria-label": "Data flowing from collected data through SDTM and ADaM to results",
+    });
+
+    var x = function (column) {
+      return column * COL_W + 20;
+    };
+    var y = function (node) {
+      return TOP + node.row * ROW_H;
+    };
+
+    STAGE_COLUMNS.forEach(function (col, i) {
+      var label = svg("text", { x: x(i), y: 22, class: "pipe-head" });
+      label.textContent = col.title + "  (" + model.columns[i].length + ")";
+      root.appendChild(label);
+    });
+
+    // Links first, so a box always sits on top of the lines that reach it.
+    model.links.forEach(function (link) {
+      var from = model.index[link.from];
+      var to = model.index[link.to];
+      if (!from || !to) return;
+
+      var x1 = x(from.column) + BOX_W;
+      var y1 = y(from) + BOX_H / 2;
+      var x2 = x(to.column);
+      var y2 = y(to) + BOX_H / 2;
+      var mid = (x1 + x2) / 2;
+
+      var path = svg("path", {
+        d: "M" + x1 + "," + y1 + " C" + mid + "," + y1 + " " + mid + "," + y2 + " " + x2 + "," + y2,
+        class: "pipe-link" + (link.verified ? "" : " unverified"),
+        "data-from": String(link.from),
+        "data-to": String(link.to),
+      });
+      var title = svg("title", {});
+      title.textContent =
+        (byId[link.program] ? progName(byId[link.program]) : "?") +
+        (link.verified ? "" : "  —  Klew could not verify this link");
+      path.appendChild(title);
+      root.appendChild(path);
+    });
+
+    model.columns.forEach(function (column) {
+      column.forEach(function (node) {
+        var group = svg("g", {
+          class: "pipe-node",
+          tabindex: "0",
+          "data-id": String(node.entity.id),
+        });
+
+        group.appendChild(
+          svg("rect", {
+            x: x(node.column),
+            y: y(node),
+            width: BOX_W,
+            height: BOX_H,
+            rx: 5,
+            class: "pipe-box",
+          })
+        );
+
+        var text = svg("text", {
+          x: x(node.column) + 9,
+          y: y(node) + 15,
+          class: "pipe-label",
+        });
+        text.textContent = clip(dsName(node.entity), 26);
+        group.appendChild(text);
+
+        var title = svg("title", {});
+        title.textContent = dsName(node.entity);
+        group.appendChild(title);
+
+        /* Hovering a name lights its own lines and dims the rest. Without it
+         * the picture answers "how tangled is this study" rather than "where
+         * does this one thing go", which is the question people arrive with. */
+        var light = function () {
+          highlight(root, node.entity.id);
+        };
+        var clear = function () {
+          highlight(root, null);
+        };
+        group.addEventListener("mouseenter", light);
+        group.addEventListener("focus", light);
+        group.addEventListener("mouseleave", clear);
+        group.addEventListener("blur", clear);
+        group.addEventListener("click", function () {
+          openDetail(node.entity.id);
+        });
+
+        root.appendChild(group);
+      });
+    });
+
+    var frame = el("div", { class: "pipe-frame" });
+    frame.appendChild(root);
+    return frame;
+  }
+
+  function clip(text, max) {
+    return text.length > max ? text.slice(0, max - 1) + "…" : text;
+  }
+
+  /* Dims everything not touching `id`. Passing null clears it. */
+  function highlight(root, id) {
+    var links = root.querySelectorAll(".pipe-link");
+    var nodes = root.querySelectorAll(".pipe-node");
+    var lit = {};
+
+    for (var i = 0; i < links.length; i += 1) {
+      var link = links[i];
+      var from = link.getAttribute("data-from");
+      var to = link.getAttribute("data-to");
+      var touches = id !== null && (from === String(id) || to === String(id));
+      var base = (link.getAttribute("class") || "").replace(/ (lit|dim)/g, "");
+      link.setAttribute("class", base + (id === null ? "" : touches ? " lit" : " dim"));
+      if (touches) {
+        lit[from] = true;
+        lit[to] = true;
+      }
+    }
+
+    for (var j = 0; j < nodes.length; j += 1) {
+      var node = nodes[j];
+      var own = node.getAttribute("data-id");
+      node.setAttribute(
+        "class",
+        "pipe-node" + (id === null ? "" : lit[own] || own === String(id) ? " lit" : " dim")
+      );
+    }
+  }
+
   // ------------------------------------------------------------------ mount
 
   /* Six menus, from docs/REPORT-PLAN.md.
@@ -2150,7 +2488,7 @@
       id: "trace",
       title: "Traceability",
       lede: "Where every result came from, and what moves if something changes.",
-      sections: [viewTrace, viewImpact],
+      sections: [viewDiagram, viewTrace, viewImpact],
     },
     {
       id: "health",

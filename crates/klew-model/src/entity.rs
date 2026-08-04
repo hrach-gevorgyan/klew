@@ -173,5 +173,15 @@ pub struct Entity {
     /// format, and for a format Klew saw applied but never defined.
     #[serde(default)]
     pub value_count: Option<u32>,
+    /// Which of the four stages a dataset sits in, from its library. `None`
+    /// for anything that is not a dataset, and for a library Klew has no
+    /// basis for an opinion about.
+    ///
+    /// On the entity as well as on the chain because the pipeline diagram
+    /// needs it for every dataset at once, not only those on a chain — and
+    /// deriving it twice, once here and once in the viewer, is how the two
+    /// come to disagree.
+    #[serde(default)]
+    pub stage: Option<crate::DataStage>,
     pub metrics: Option<EntityMetrics>,
 }

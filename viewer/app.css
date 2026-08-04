@@ -1481,3 +1481,89 @@ p {
 .later .work {
   margin-top: 10px;
 }
+
+/* ---------------------------------------------------------- the pipeline */
+
+/* Four columns, left to right in the direction data moves. Position is the
+   encoding — the column IS the stage — so no colour is spent saying what
+   the layout already says. */
+.pipe-frame {
+  overflow-x: auto;
+  border: 1px solid var(--line);
+  border-radius: var(--radius);
+  padding: 6px 4px;
+  background: var(--paper);
+}
+
+.pipeline {
+  width: 100%;
+  min-width: 1000px;
+  height: auto;
+  display: block;
+}
+
+.pipe-head {
+  font-size: 11px;
+  font-weight: 700;
+  letter-spacing: 0.1em;
+  text-transform: uppercase;
+  fill: var(--ink-3);
+}
+
+.pipe-box {
+  fill: var(--paper-2);
+  stroke: var(--line);
+  stroke-width: 1;
+}
+
+.pipe-label {
+  font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+  font-size: 11px;
+  fill: var(--ink);
+  pointer-events: none;
+}
+
+.pipe-node {
+  cursor: pointer;
+}
+
+.pipe-node:hover .pipe-box,
+.pipe-node:focus .pipe-box {
+  stroke: var(--accent);
+  stroke-width: 2;
+}
+
+.pipe-node:focus {
+  outline: none;
+}
+
+.pipe-link {
+  fill: none;
+  stroke: var(--line);
+  stroke-width: 1.4;
+}
+
+/* The one thing colour is spent on. A dash survives being printed in black
+   and white, which a colour alone does not. */
+.pipe-link.unverified {
+  stroke: var(--warn);
+  stroke-dasharray: 4 3;
+}
+
+.pipe-link.lit {
+  stroke: var(--accent);
+  stroke-width: 2.2;
+}
+
+.pipe-link.dim {
+  opacity: 0.16;
+}
+
+.pipe-node.lit .pipe-box {
+  stroke: var(--accent);
+  stroke-width: 2;
+}
+
+.pipe-node.dim {
+  opacity: 0.28;
+}

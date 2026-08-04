@@ -22,7 +22,7 @@ round.
 | Where the chain breaks | raw text, reason, `14_adam_adtte.sas:35`, shown *in* the step | `steps[].broken` |
 | Study inputs | datasets read here and built elsewhere; raw datasets nothing reads | TRACE004, graph |
 | Impact | pick a dataset → programs to rerun, outputs that move | `impact[]` |
-| Dependency diagram | INPUTS → SDTM → ADaM → TLF | `klew graph` (not yet inlined) |
+| Dependency diagram | collected → SDTM → ADaM → results, hover to light one path | inline SVG from `entities[].stage` |
 
 Checks: dataset names built at run time · programs that write the code they run
 · code brought in from outside · shared code used but not found · study inputs ·
@@ -119,7 +119,10 @@ Each is "already computed, not exported" rather than new analysis.
    beside one program and nothing beside the others reads as though the others
    were never measured.
 5. ~~**Clone pairs.**~~ Closed. `clones[]`, every span with the line count.
-6. **The dependency diagram.** Exists as `klew graph`, not inlined in the HTML.
+6. ~~**The dependency diagram.**~~ Closed. Drawn as inline SVG in the
+   Traceability menu: four columns by stage, barycentre ordering to keep the
+   lines readable, hover to light one path. Not a diagram library — the report
+   has to open with the network off, and every mermaid-style renderer wants a
+   CDN.  still emits mermaid for anyone who wants it elsewhere.
 
-Order: 1–5 are done. Build the menus next, then 6 — the diagram is the only
-genuinely new piece and the rest is already written.
+All six are closed and the six menus are built.
