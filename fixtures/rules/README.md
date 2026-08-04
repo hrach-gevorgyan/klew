@@ -27,14 +27,10 @@ construct as its trigger, in a form that is fine:
 | DUP001 | Same 60-token block in two files | A shared header and a two-line idiom |
 | DEAD001 | Defined, never called | Called indirectly as `%&which` after being passed by name |
 | DEAD002 | Written, never read | Written and then read |
-| DEAD003 | `%let` never referenced | Used in a dataset name, inside a double-quoted string, and in an expression |
 | HARD001 | `C:\`, UNC and `/data/...` paths | Paths built from an environment root; a relative include; `"mg/dL"` |
-| HARD002 | `if aval > 120` | `> &alt_limit`; flags `0` and `1`; arithmetic outside a condition |
 | MAINT001 | Eleven parameters | Five |
 | MAINT002 | Six levels of nesting | Three levels, twice — depth is the maximum, not the total |
 | EFF001 | Sorted twice by the same keys | Sorted twice by *different* keys, and once with `out=` |
-| EFF002 | Four reads in one program | Two reads: a summary pass and a detail pass |
-| EFF003 | `set X; if cond;` | `set X(where=…)`, and `if cond then …` which is not a subset |
 | DOC001 | No comment in the first 20 lines | A header |
 | DOC002 | Undocumented 19-line macro | The same macro documented, plus a six-line inline one that needs no header |
 | DOC003 | 60 lines, no comments | The same length, explained as it goes |

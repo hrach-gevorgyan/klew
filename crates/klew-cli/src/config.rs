@@ -46,9 +46,10 @@ const DEFAULT_THRESHOLDS: &[(&str, f32)] = &[
     ("risk.unresolvable_refs", 5.0),
 ];
 
-/// HARD002 has high false-positive risk and ships disabled per
-/// `RULES-CATALOG.md`.
-const DEFAULT_DISABLED_RULES: &[&str] = &["HARD002"];
+/// Nothing ships disabled. A rule that has to be switched off by default is a
+/// rule that was not worth writing — HARD002 shipped that way and was removed
+/// rather than left as permanent dead weight (D036).
+const DEFAULT_DISABLED_RULES: &[&str] = &[];
 
 #[derive(Debug, thiserror::Error)]
 pub enum ConfigError {
@@ -252,7 +253,7 @@ struct RawRisk {
 #[derive(Debug, Default, Deserialize)]
 struct RawRules {
     /// An explicit list replaces the default rather than adding to it — the
-    /// user's list is their full intent, including re-enabling HARD002.
+    /// user's list is their full intent.
     #[serde(default)]
     disabled: Option<Vec<String>>,
     /// Remaining keys are `[rules.<RULEID>]` tables. Rule IDs are not validated

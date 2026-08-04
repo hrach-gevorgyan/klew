@@ -4,7 +4,7 @@ use std::collections::{BTreeMap, BTreeSet};
 
 use klew_lexer::TokenKind;
 use klew_model::{EdgeKind, EntityKind, Evidence, FindingCategory, Resolution, RuleId, Severity};
-use klew_sas::{BlockKind, Fact};
+use klew_sas::BlockKind;
 
 use crate::{
     context::AnalysisContext,
@@ -309,71 +309,6 @@ impl Rule for OrphanedOutput {
     }
 }
 
-/// DEAD003 — a macro variable assigned and never referenced.
-pub struct UnusedMacroVariable;
-
-impl Rule for UnusedMacroVariable {
-    fn id(&self) -> RuleId {
-        RuleId::new("DEAD003")
-    }
-    fn aggregation(&self) -> crate::rule::Aggregation {
-        crate::rule::Aggregation::PerRule
-    }
-    fn thing(&self) -> &'static str {
-        "macro variables set and never used"
-    }
-    fn category(&self) -> FindingCategory {
-        FindingCategory::Maintainability
-    }
-    fn default_severity(&self) -> Severity {
-        Severity::Info
-    }
-
-    fn evaluate(&self, context: &AnalysisContext) -> Vec<Draft> {
-        // Assignments and uses are separate facts, so this is answered from
-        // the facts rather than the graph, where both are one edge kind.
-        let mut assigned: BTreeMap<String, klew_model::SourceSpan> = BTreeMap::new();
-        let mut used: BTreeSet<String> = BTreeSet::new();
-
-        for program in &context.programs {
-            for fact in &program.parsed.facts {
-                match fact {
-                    Fact::AssignsMacroVar { name, at, .. } => {
-                        assigned.entry(name.to_ascii_uppercase()).or_insert(*at);
-                    }
-                    Fact::UsesMacroVar { name, .. } => {
-                        used.insert(name.to_ascii_uppercase());
-                    }
-                    _ => {}
-                }
-            }
-        }
-
-        assigned
-            .into_iter()
-            .filter(|(name, _)| !used.contains(name))
-            .filter(|(name, _)| !context.is_ignored("DEAD003", name))
-            .map(|(name, at)| {
-                DraftBuilder::at(at, Evidence::UnusedMacroVariable { name: name.clone() })
-                    .title(format!("&{name} is set but never used"))
-                    .labelled(format!("&{name}"))
-                    .detail(format!(
-                        "Set with a %let and never read back. Often a leftover; occasionally \
-                         the place that should use it has a typo in the name.{}",
-                        "",
-                    ))
-                    // Named generically: the card covers every unused macro
-                    // variable, and each row already names its own (D035).
-                    .remedy(
-                        "Check whether something nearby was meant to use each one. If not, \
-                         delete the %let.",
-                    )
-                    .build()
-            })
-            .collect()
-    }
-}
-
 /// HARD001 — the most common reason a study will not run elsewhere.
 pub struct HardcodedPath;
 
@@ -426,94 +361,6 @@ impl Rule for HardcodedPath {
         drafts
     }
 }
-
-/// HARD002 — a numeric literal in a condition where a macro variable would be
-/// expected. Ships disabled: the catalog is explicit that this has a high
-/// false-positive rate, and a rule nobody trusts costs more than it finds.
-pub struct HardcodedThreshold;
-
-impl Rule for HardcodedThreshold {
-    fn id(&self) -> RuleId {
-        RuleId::new("HARD002")
-    }
-    fn aggregation(&self) -> crate::rule::Aggregation {
-        crate::rule::Aggregation::PerFile
-    }
-    fn thing(&self) -> &'static str {
-        "hardcoded thresholds"
-    }
-    fn category(&self) -> FindingCategory {
-        FindingCategory::Maintainability
-    }
-    fn default_severity(&self) -> Severity {
-        Severity::Low
-    }
-    fn enabled_by_default(&self) -> bool {
-        false
-    }
-
-    fn evaluate(&self, context: &AnalysisContext) -> Vec<Draft> {
-        let mut drafts = Vec::new();
-
-        for program in &context.programs {
-            let tokens = &program.lexed.tokens;
-            let source = &program.lexed.source;
-
-            for (index, token) in tokens.iter().enumerate() {
-                if token.kind != TokenKind::Number {
-                    continue;
-                }
-                // Narrow on purpose: a number immediately after a comparison
-                // operator, inside a statement that began with `if`. 0 and 1
-                // are excluded — they are flags, not thresholds.
-                let text = token.text(source);
-                if matches!(text, "0" | "1" | "0.0" | "1.0") {
-                    continue;
-                }
-                let Some(previous) = tokens[..index].iter().rev().find(|t| !t.is_trivia()) else {
-                    continue;
-                };
-                if !matches!(previous.text(source), ">" | "<" | ">=" | "<=" | "=") {
-                    continue;
-                }
-                if !in_condition(tokens, source, index) {
-                    continue;
-                }
-
-                drafts.push(
-                    DraftBuilder::at(
-                        token.span,
-                        Evidence::HardcodedThreshold {
-                            literal: text.to_string(),
-                            context: "conditional expression".to_string(),
-                        },
-                    )
-                    .title(format!(
-                        "The number {text} is written directly into a condition"
-                    ))
-                    .detail(format!(
-                        "Line {} compares against {text}. If that is a clinical cut-off, it \
-                         probably appears in other programs too, and a protocol amendment then \
-                         has to find every copy.",
-                        token.span.line_start
-                    ))
-                    .remedy(format!(
-                        "If {text} is a real threshold, move it to a %let near the top and use \
-                         the macro variable here. If it is a row count or an array bound, \
-                         ignore this — the rule cannot tell the difference, which is why it \
-                         ships switched off."
-                    ))
-                    .about(program.entity)
-                    .build(),
-                );
-            }
-        }
-
-        drafts
-    }
-}
-
-/// Trims a long path to its tail for use in a title, where the interesting
 /// part is the end and the full text is one line below anyway.
 fn short_path(path: &str) -> String {
     const MAX: usize = 40;
@@ -532,21 +379,6 @@ fn short_path(path: &str) -> String {
 }
 
 /// Whether the statement containing this token started with `if` or `where`.
-fn in_condition(tokens: &[klew_lexer::Token], source: &str, index: usize) -> bool {
-    tokens[..index]
-        .iter()
-        .rev()
-        .take_while(|t| t.kind != TokenKind::Semicolon)
-        .filter(|t| !t.is_trivia())
-        .last()
-        .map(|t| {
-            let text = t.text(source).to_ascii_lowercase();
-            text == "if" || text == "where"
-        })
-        .unwrap_or(false)
-}
-
-/// MAINT001 — a macro with more parameters than anyone can hold in mind.
 pub struct ExcessiveParameters;
 
 impl Rule for ExcessiveParameters {

@@ -125,9 +125,6 @@ Fan-in relative to the project's own distribution was considered instead of a fi
 **Detects:** A dataset with `Writes` edges but no `Reads` edges.
 **Caveat:** there are three normal explanations — a final deliverable, a QC or debug dataset, and something the next study area picks up — and all three are fine. This can therefore only ever be a question, never an assertion, and it is worded as one. It sits at Info for that reason: ranked any higher it trains people to skim past the list it is in. A config pattern for known output datasets remains worth adding.
 
-### DEAD003 — Macro variable assigned but never used
-**Severity:** Info
-
 ### DEAD004 — Program no driver runs
 **Severity:** Low
 **Detects:** A program not reachable from any driver, directly or through anything a driver includes. Silent when the study has no driver at all — there is then nothing to be absent from, and every program would be reported.
@@ -139,11 +136,6 @@ Fan-in relative to the project's own distribution was considered instead of a fi
 **Severity:** Medium
 **Detects:** Absolute filesystem paths in `libname`, `filename`, or `%include` (`C:\`, `/home/`, `\\server\`).
 **Why it matters:** The single most common reason a study won't run on another machine, which directly impairs reproducibility.
-
-### HARD002 — Hardcoded threshold in derivation logic
-**Severity:** Low
-**Detects:** Numeric literals in conditional expressions where a macro variable would be expected.
-**Note:** High false-positive risk. Ship disabled by default, or restrict to a narrow, well-tested pattern set.
 
 ### MAINT001 — Excessive macro parameters
 **Severity:** Low
@@ -162,15 +154,6 @@ Fan-in relative to the project's own distribution was considered instead of a fi
 **Detects:** The same dataset sorted twice by the same BY variables with no intervening write.
 **Evidence:** dataset, both spans
 **Why it matters:** Sorting is often the dominant cost in clinical SAS runtimes; this is a concrete, defensible saving.
-
-### EFF002 — Repeated reads of the same dataset
-**Severity:** Low
-**Detects:** The same dataset read multiple times within one program where a single pass could suffice.
-**Note:** Heuristic, easily wrong. Phrase the detail text as a suggestion for review, not a defect.
-
-### EFF003 — Full dataset read where subsetting is possible
-**Severity:** Info
-**Detects:** A `set` followed immediately by an `if` subsetting condition that could have been a `where=` dataset option.
 
 ---
 
@@ -311,7 +294,7 @@ Only where Klew was given a log directory with `--logs`. Absent logs produce not
 
 1. **Deterministic text.** `detail` is generated from a template over structured `evidence`. Never free prose, never AI-generated. The same input always produces the same string.
 2. **Always locatable.** Every finding has at least one `SourceSpan`.
-3. **Acknowledge uncertainty.** Where a rule is heuristic (DEAD001, EFF002, HARD002), the text says so. Overclaiming destroys trust faster than missing a finding.
+3. **Acknowledge uncertainty.** Where a rule is heuristic (DEAD001, DEAD002, DEAD004), the text says so. Overclaiming destroys trust faster than missing a finding.
 4. **No individual attribution.** Per D010 — findings describe code, never people.
 5. **Suppressible.** Every rule can be disabled or have its severity overridden in `klew.toml`. Users know their codebase better than the defaults do.
 6. **No number nobody believes.** Cost estimation was removed in D019: `1.15 hours of technical debt for an entire codebase` is not credible, and one disbelieved number on a page takes the rest of the page with it. A rule may say a thing is expensive; it may not put an hour figure on it without calibration that does not yet exist.
@@ -320,7 +303,7 @@ Only where Klew was given a log directory with `--logs`. Absent logs produce not
 
 ```toml
 [rules]
-disabled = ["HARD002", "EFF002"]
+disabled = ["DOC003"]   # nothing is disabled by default
 
 [rules.DUP001]
 min_tokens = 50

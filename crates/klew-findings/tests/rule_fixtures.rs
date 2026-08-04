@@ -164,11 +164,6 @@ const CASES: &[Case] = &[
         age_seconds: 0,
     },
     Case {
-        rule: "DEAD003",
-        thresholds: &[],
-        age_seconds: 0,
-    },
-    Case {
         rule: "DEAD004",
         thresholds: &[],
         age_seconds: 0,
@@ -176,12 +171,6 @@ const CASES: &[Case] = &[
     Case {
         rule: "HARD001",
         thresholds: &[],
-        age_seconds: 0,
-    },
-    // Ships disabled; naming a threshold is how a user turns it on.
-    Case {
-        rule: "HARD002",
-        thresholds: &[("HARD002.min_value", 2.0)],
         age_seconds: 0,
     },
     Case {
@@ -196,16 +185,6 @@ const CASES: &[Case] = &[
     },
     Case {
         rule: "EFF001",
-        thresholds: &[],
-        age_seconds: 0,
-    },
-    Case {
-        rule: "EFF002",
-        thresholds: &[],
-        age_seconds: 0,
-    },
-    Case {
-        rule: "EFF003",
         thresholds: &[],
         age_seconds: 0,
     },

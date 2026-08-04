@@ -73,12 +73,9 @@ fn default_thresholds_match_the_rules_catalog() {
 }
 
 #[test]
-fn hard002_ships_disabled() {
-    // RULES-CATALOG.md: high false-positive risk, ship disabled by default.
-    assert_eq!(
-        Config::default().disabled_rules,
-        vec!["HARD002".to_string()]
-    );
+fn nothing_ships_disabled() {
+    // A rule that has to be switched off by default was not worth writing.
+    assert_eq!(Config::default().disabled_rules, Vec::<String>::new());
 }
 
 #[test]
@@ -113,13 +110,13 @@ fn disabled_list_replaces_the_default_rather_than_appending() {
         "cfg_disabled",
         r#"
 [rules]
-disabled = ["EFF002"]
+disabled = ["DOC003"]
 "#,
     )
     .expect("valid config");
 
-    // An explicit list is the user's full intent — HARD002 is re-enabled.
-    assert_eq!(config.disabled_rules, vec!["EFF002".to_string()]);
+    // An explicit list replaces the default outright.
+    assert_eq!(config.disabled_rules, vec!["DOC003".to_string()]);
 }
 
 #[test]
@@ -239,7 +236,7 @@ fn snapshot_records_effective_values_including_untouched_defaults() {
         "cfg_snapshot",
         r#"
 [rules]
-disabled = ["EFF002"]
+disabled = ["DOC003"]
 
 [rules.DUP001]
 min_tokens = 80
@@ -262,7 +259,7 @@ severity_override = "high"
         Some(5.0),
         "a default the user never mentioned must still be recorded"
     );
-    assert_eq!(snapshot.disabled_rules, vec!["EFF002".to_string()]);
+    assert_eq!(snapshot.disabled_rules, vec!["DOC003".to_string()]);
     assert_eq!(
         snapshot.severity_overrides.get("DUP001"),
         Some(&Severity::High)

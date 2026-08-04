@@ -1,6 +1,5 @@
 ---
 source: crates/klew-findings/tests/snapshots.rs
-assertion_line: 63
 expression: "render(\"clean_study\")"
 ---
 1 findings

@@ -1,6 +1,5 @@
 ---
 source: crates/klew-findings/tests/snapshots.rs
-assertion_line: 78
 expression: "render(\"broken_study\")"
 ---
 12 findings

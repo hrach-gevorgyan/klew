@@ -1,9 +1,8 @@
 ---
 source: crates/klew-findings/tests/snapshots.rs
-assertion_line: 68
 expression: "render(\"simple_study\")"
 ---
-3 findings
+2 findings
 
 [Problem/Medium] HARD001 5 hardcoded paths @ 10:14
   On another machine, on the validation server, or after a folder move, these fail — or worse, silently point at the wrong data.
@@ -13,12 +12,6 @@ expression: "render(\"simple_study\")"
   - /data/study/adam @ programs/01_setup.sas:12
   - /data/study/output/t_ae_summary.rtf @ programs/06_tlf_ae_summary.sas:22
   - /data/study/output/l_subjects.rtf @ programs/07_listing_dm.sas:25
-
-[Problem/Info] DEAD003 2 macro variables set and never used @ 7:1
-  Set with a %let and never read back. Often a leftover; occasionally the place that should use it has a typo in the name.
-  do: Check whether something nearby was meant to use each one. If not, delete the %let.
-  - &STUDYID @ programs/01_setup.sas:7
-  - &CUTOFF @ programs/01_setup.sas:8
 
 [Limitation/Info] TRACE004 2 starting inputs to this study @ 10:8
   Read by this study and created somewhere else — raw data, a transfer, another study area, or a library set up before this code runs.

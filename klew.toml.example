@@ -21,13 +21,12 @@ documentation     = 0.15
 duplication       = 0.10
 staleness         = 0.10
 
-# Rules to skip entirely. Setting this REPLACES the default list rather than
-# adding to it, so listing your own rules re-enables HARD002.
+# Rules to skip entirely. Nothing is disabled by default: a rule that has to be
+# switched off to be tolerable was not worth writing, and the four that were
+# like that have been removed rather than left switched off (D036).
 #
-# HARD002 (hardcoded threshold in derivation logic) ships disabled: it has a
-# high false-positive rate on legitimate clinical code.
-[rules]
-disabled = ["HARD002"]
+# [rules]
+# disabled = ["DOC003"]
 
 # Per-rule settings. Numeric keys are thresholds; `severity_override` and
 # `ignore_entities` are recognised on any rule.

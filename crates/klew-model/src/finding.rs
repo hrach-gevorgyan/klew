@@ -281,18 +281,9 @@ pub enum Evidence {
     OrphanedOutput {
         dataset: EntityId,
     },
-    /// DEAD003
-    UnusedMacroVariable {
-        name: String,
-    },
     /// HARD001
     HardcodedPath {
         path: String,
-    },
-    /// HARD002
-    HardcodedThreshold {
-        literal: String,
-        context: String,
     },
     /// MAINT001
     ExcessiveParameters {
@@ -303,15 +294,6 @@ pub enum Evidence {
     DeepNesting {
         depth: u32,
         threshold: u32,
-    },
-    /// EFF002
-    RepeatedRead {
-        dataset: EntityId,
-        reads: u32,
-    },
-    /// EFF003
-    UnsubsettedRead {
-        dataset: EntityId,
     },
     /// DOC001
     MissingHeader {

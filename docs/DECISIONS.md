@@ -690,7 +690,7 @@ and from `--compare`.
 merging so no rule can get the shape subtly different.
 
 - `PerFile` — findings *inside* a file, where the file is what someone opens
-  to fix them. HARD001, DEAD001, DEAD003, EFF001–003, DOC002, MAINT001,
+  to fix them. HARD001, DEAD001, EFF001, DOC002, MAINT001,
   TRACE001.
 - `PerRule` — findings *about* whole files, where the occurrences are the
   files and separate cards say one sentence once per program. DOC001, DOC003,
@@ -719,7 +719,7 @@ in the instance rows, which is also most of what R15 asked for.
 Below the spec's target of fifteen cards it is not: 29 on a 31-file study is
 roughly one card per program. Whether that is too many is a calibration
 question (R22) and not an aggregation one — the remaining counts are DEAD001
-across seven macro files and EFF002 across six programs, which are genuinely
+across seven macro files and DOC002 across six macros, which are genuinely
 seven and six separate files to open.
 
 Snippets are dropped from aggregated cards. One snippet out of seven would be
@@ -1371,6 +1371,47 @@ The general shape of this bug is worth remembering: aggregation changed what
 a card *stands for*, and every piece of text attached to it had to be
 re-checked against the new meaning. The title was, at the time. The rest was
 not.
+
+---
+
+## D036 — Four rules removed rather than left switched off
+**Status:** accepted
+**Date:** 2026-08-04
+
+**Context:** A rule-by-rule review with the domain expert found four checks
+nobody would act on.
+
+- **HARD002** (hardcoded threshold in derivation logic) shipped disabled
+  because of its false-positive rate. It had been disabled since it was
+  written and nobody had ever turned it on.
+- **EFF002** (repeated reads of one dataset) cannot be made correct. Reading a
+  dataset twice — once for a count, once for the body — is ordinary code, and
+  no static signal separates that from waste.
+- **EFF003** (full read where subsetting is possible) rests on a judgement
+  Klew cannot make: it never opens the data, so it does not know whether a
+  dataset is large. It also treats `where=` and a subsetting `if` as
+  interchangeable, which they are not when the condition tests a variable
+  the step computes.
+- **DEAD003** (macro variable set and never read) fires on `%let debug = 0;`
+  left in a header. Harmless, and reported as a finding.
+
+**Decision:** Delete all four — rule, fixtures, catalogue entry, and evidence
+variant. `DEFAULT_DISABLED_RULES` is now empty, and the config example says
+so.
+
+**Consequences:** 42 rules become 38. The Efficiency category drops to one
+rule (EFF001), which is the correct size for it: this audience is validating
+numbers, not tuning runtimes, and three efficiency findings on a page dilute
+the ones that matter.
+
+A rule shipped disabled is the tell. It means the author knew it was not good
+enough and left the decision to a user who has less context than they did.
+Either the signal is worth acting on, or the rule should not exist —
+`DEFAULT_DISABLED_RULES` staying empty is the invariant that keeps this
+honest.
+
+Rejected: keeping them behind a `--experimental` flag. Same problem with an
+extra flag, and it would have to be tested and documented forever.
 
 ---
 

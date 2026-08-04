@@ -25,14 +25,12 @@ rule that needs tuning before it ships.
 | Rule | The legitimate form present here | Must not fire because |
 |---|---|---|
 | `HARD001` hardcoded path | One path, in `config/study_setup.sas`, read from `STUDY_ROOT` | Paths are configuration, not derivation logic. Centralising them in one documented file is the correct pattern, and flagging it punishes the fix |
-| `HARD002` hardcoded threshold | Age cut at 65, severity codes 1/2/3 | These come from the SAP and are commented as such. Not every literal in an `if` is a magic number |
 | `DUP001` duplication | The four program headers share a structure; `01` and `02` both build `USUBJID` the same way | The shared text is boilerplate headers and a two-line idiom, below any sane token threshold. Normalisation must strip comments or this fires on every study |
 | `DEAD001` dead macro | `%population_flags`, `%standard_output`, `%ae_body` | All three are called. `%ae_body` is called *indirectly* — passed by name to `%standard_output` and invoked as `%&report` — which is the case a call-graph built from literal `%name` tokens will miss |
 | `DEAD002` written never read | `TFL` output, `WORK.AE_TABLE` | A final deliverable is the endpoint of the lineage, not an orphan |
 | `RISK001` single point of failure | `ADAM.ADSL` read by two programs, `%population_flags` called once | Real, but far below any threshold. ADSL always has the highest fan-in in a study; the rule must not treat that alone as a defect |
 | `RISK002` complexity hotspot | `04_adam_adae.sas` has branching in a `select` plus a compound `if` | Moderate complexity with a comment ratio well above the floor. The rule requires *both* conditions and this file only meets one |
 | `EFF001` redundant sort | `01`, `02`, `03` each sort their output once; `04` sorts by a third key set | No dataset is sorted twice by the same keys with no intervening write. Sorting the same dataset by *different* keys is not redundant |
-| `EFF002` repeated reads | `05` reads `WORK.TEAE` twice | Deliberate, and commented: one read produces severity counts, the other subject-level counts, which cannot come from the same table |
 | `DOC001` missing header | Every file has one | — |
 | `DOC002` undocumented macro | Both macros carry purpose, parameters, requirements and an example | — |
 | `DOC003` low comment ratio | Comments explain *why* (SAP boundary, coding assumption, deliberate second read) | — |

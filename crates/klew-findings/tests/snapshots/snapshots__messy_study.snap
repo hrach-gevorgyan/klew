@@ -1,9 +1,8 @@
 ---
 source: crates/klew-findings/tests/snapshots.rs
-assertion_line: 73
 expression: "render(\"messy_study\")"
 ---
-15 findings
+13 findings
 
 [Problem/High] RISK003 macros/mstd_setup.sas and macros/mstd_util.sas depend on each other in a loop @ 9:1
   macros/mstd_setup.sas needs macros/mstd_util.sas needs macros/mstd_setup.sas. Whichever runs first sees the other half-defined, so this works today only by accident of call order.
@@ -73,12 +72,6 @@ expression: "render(\"messy_study\")"
   - SDTM.AE @ programs/02_sdtm_ae.sas:33
   - WORK.AE_LISTING @ programs/13_listing_ae.sas:9
 
-[Problem/Low] EFF002 2 datasets read repeatedly @ 33:16
-  Opening a dataset several times in one program is several full passes where one might do. Often it is the clearest way to write it, and on a small dataset it costs nothing.
-  do: Only worth changing where the dataset is large. Where it is, see whether one pass with by-group processing would replace the repeats. Clear code beats a marginal saving.
-  - SDTM.AE — 3 times @ programs/02_sdtm_ae.sas:33
-  - WORK.AE_LISTING — 3 times @ programs/13_listing_ae.sas:9
-
 [Problem/Info] DEAD002 4 datasets created but nothing uses @ 7:9
   Created here and read by nothing else. Normally a final deliverable, a QC or debug dataset, or something the next study area picks up — all fine.
   do: Only worth acting on if it is none of those. A leftover work dataset from an earlier version costs run time and invites someone to read it by mistake.
@@ -86,14 +79,6 @@ expression: "render(\"messy_study\")"
   - QC.ADSL_DIFF @ programs/14_qc_adsl.sas:35
   - WORK.ENROLLMENT @ programs/18_import_external.sas:10
   - WORK.DEV_FLAGGED @ programs/18_import_external.sas:27
-
-[Problem/Info] EFF003 4 datasets read in full then discarded @ 12:4
-  The step reads every row, then a subsetting if drops most of them. SAS still had to read them all first.
-  do: Move the condition onto the set statement as `where=(...)` so the rows never get read. Only worth it on a large dataset — and note that where and a subsetting if are not always interchangeable if the condition uses a variable created in the step.
-  - ADAM.ADAE @ programs/11_tlf_ae_summary.sas:12
-  - ADAM.ADAE @ programs/13_listing_ae.sas:5
-  - ADAM.ADSL @ programs/16_adhoc_20240115.sas:1
-  - ADAM.ADAE @ programs/16_adhoc_20240115.sas:5
 
 [Limitation/Info] TRACE001 6 dataset names that could not be followed @ 12:9
   The name is only known while the job runs. Lineage stops here: the flow is real, it just cannot be traced from the source.

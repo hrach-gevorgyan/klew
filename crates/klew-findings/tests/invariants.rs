@@ -140,31 +140,6 @@ fn a_disabled_rule_produces_nothing() {
 }
 
 #[test]
-fn hard002_ships_disabled() {
-    // RULES-CATALOG: high false-positive risk, off unless asked for.
-    let project = load("messy_study");
-    assert!(
-        only(&findings(&project), "HARD002").is_empty(),
-        "HARD002 must not fire unless the user configures it"
-    );
-}
-
-#[test]
-fn hard002_turns_on_when_configured() {
-    let project = load("messy_study");
-    let thresholds = Thresholds(
-        [("HARD002.min_value".to_string(), 2.0)]
-            .into_iter()
-            .collect(),
-    );
-    let found = findings_with(&project, thresholds, Vec::new());
-    assert!(
-        !only(&found, "HARD002").is_empty(),
-        "08_adam_adlb.sas has hardcoded ALT/AST/BILI cut-offs"
-    );
-}
-
-#[test]
 fn thresholds_come_from_configuration() {
     let project = load("messy_study");
 

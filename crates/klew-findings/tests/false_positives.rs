@@ -70,17 +70,6 @@ fn a_centralised_path_is_not_flagged_the_way_a_scattered_one_is() {
 }
 
 #[test]
-fn deliberate_second_reads_do_not_fire_eff002() {
-    // clean_study reads WORK.TEAE twice on purpose, and says why in a comment.
-    // Two reads is ordinary; the default threshold is three for this reason.
-    let project = load("clean_study");
-    assert!(
-        only(&findings(&project), "EFF002").is_empty(),
-        "two reads of one dataset is normal clinical code"
-    );
-}
-
-#[test]
 fn sorting_by_different_keys_is_not_a_redundant_sort() {
     let project = load("clean_study");
     assert!(
