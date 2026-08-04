@@ -9,7 +9,7 @@
 //! Adding a check means adding a `Rule`. Nothing else changes.
 
 mod context;
-mod evidence;
+pub mod evidence;
 mod registry;
 mod rule;
 mod rules;

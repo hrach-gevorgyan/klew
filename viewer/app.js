@@ -2366,23 +2366,16 @@
     ];
   }
 
-  /* One definition, used by the verdict and by the count above it. Two
-   * spellings of the same test drift apart the first time one is edited. */
+  /* Read, not recomputed.
+   *
+   * This function used to decide for itself what made a comparison unfair,
+   * and QC020 decided separately in Rust. They disagreed about `id` and
+   * `keep=`/`drop=`, so the same five comparisons were 5 unfair on this card
+   * and 1 finding on the checklist — two true statements about one thing,
+   * with nothing to tell a reader there were two definitions. The answer
+   * arrives on the comparison now. */
   function unfairness(row) {
-    var why = [];
-    if (row.tolerance) why.push("criterion");
-    if (row.method) why.push("method");
-    row.narrowing.forEach(function (n) {
-      why.push(n.indexOf("matched on") === 0 ? "id" : "keep/drop");
-    });
-    if (
-      !row.printing.some(function (option) {
-        return option === "listall";
-      })
-    ) {
-      why.push("no listall");
-    }
-    return why;
+    return row.unfair;
   }
 
   function listingFact(listing) {
@@ -2402,10 +2395,7 @@
       name: dsName(byId[key]),
       checkers: checkers,
       producer: null,
-      tolerance: "",
-      method: "",
-      printing: [],
-      narrowing: [],
+      unfair: [],
       listing: null,
     };
 
@@ -2419,16 +2409,8 @@
         row.listing = listings[entity.raw_name];
       }
       (byProgram[id] || []).forEach(function (c) {
-        (c.options || []).forEach(function (option) {
-          if (option.indexOf("criterion=") === 0) row.tolerance = option.slice(10);
-          else if (option.indexOf("method=") === 0) row.method = option.slice(7);
-          else row.printing.push(option);
-        });
-        if ((c.id_variables || []).length) {
-          row.narrowing.push("matched on " + c.id_variables.join(" ") + ", not row order");
-        }
-        (c.narrowed || []).forEach(function (n) {
-          row.narrowing.push(n.replace(/^(base|compare) /, "$1 side: "));
+        (c.unfair_because || []).forEach(function (reason) {
+          if (row.unfair.indexOf(reason) === -1) row.unfair.push(reason);
         });
       });
     });

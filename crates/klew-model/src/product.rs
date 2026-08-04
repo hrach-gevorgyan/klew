@@ -177,6 +177,15 @@ pub struct Comparison {
     /// that was never compared is a variable nobody validated.
     #[serde(default)]
     pub narrowed: Vec<String>,
+    /// Why this comparison cannot show the two implementations agree, in a
+    /// fixed order, strictest first: criterion, method, id, keep/drop, no
+    /// listall. Empty means a full comparison.
+    ///
+    /// Every consumer reads this rather than deciding for itself. Two
+    /// definitions of "fair" is how the same five comparisons came to be
+    /// reported as five on one screen and as one on another.
+    #[serde(default)]
+    pub unfair_because: Vec<String>,
     pub at: crate::span::SourceSpan,
 }
 

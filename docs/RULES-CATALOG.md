@@ -260,12 +260,16 @@ Built on the diagnostics the extractor already emits for this, so the finding an
 **Evidence:** the dataset, both line numbers
 **Why it matters:** The read gets whatever the previous run left behind. The first run fails or reads nothing; every run after that reads the last run's numbers, which is worse because it succeeds. One step doing both is SAFE001, not this.
 
-### QC020 — Comparison that tolerates differences
+### QC020 — Comparison that cannot show the two versions agree
 **Severity:** High
-**Detects:** `PROC COMPARE` with `criterion=`, with `method=absolute`, or with neither `listall` nor `allobs`.
-**Why it matters:** A comparison that tolerates differences is not a validation. It passes on data the two implementations genuinely disagree about, and says so in a log line nobody reads.
+**Detects:** `PROC COMPARE` narrowed by any of five things, in a fixed order, strictest first: `criterion=`, `method=absolute`, an `id` statement, `keep=`/`drop=` on either side, or neither `listall` nor `allobs`.
+**Why it matters:** A validation compare is supposed to compare everything and accept nothing less than an exact match. Each of these takes part of that away — a tolerance accepts values that differ, an `id` pairs rows by key so a different order or a missing row can pass, `keep=`/`drop=` removes variables from the comparison, and without `listall` a failure names nothing that differed.
 
-Rounding to a published precision is legitimate; a criterion added to make a failing compare pass is not. The remedy says "check whether the tolerance is deliberate and documented", because Klew cannot tell those apart.
+None is illegal and each has a legitimate use. What the finding says is that this comparison has not shown the two implementations agree; it has shown they agree about the part that was compared.
+
+**One definition, in `evidence::unfair_because`.** This rule used to test three of the five and the report's QC card tested all five, so abc001's comparisons were "5 unfair" on one screen and "1 finding" on another — two true statements about one thing, with nothing to tell a reader there were two definitions. The reasons now live on `Comparison.unfair_because` and both read it.
+
+**One severity, not two.** A criterion used to be High and everything else Medium, which put four of abc001's five comparisons a tier below the one they differ from only in which technique was used.
 
 ### QC021 — Comparison result never read
 **Severity:** Medium

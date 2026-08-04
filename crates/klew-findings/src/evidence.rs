@@ -12,6 +12,48 @@ use std::collections::BTreeSet;
 
 use crate::context::AnalysisContext;
 
+/// Why a `PROC COMPARE` cannot show the two implementations agree.
+///
+/// **One definition, and every consumer reads it.** The report used to carry
+/// two: the QC card counted `id` and `keep=`/`drop=` as narrowing, QC020 did
+/// not, and the same five comparisons were reported as five on one screen and
+/// one on another. Neither number was wrong for its own rule, which is what
+/// made it impossible for a reader to notice.
+///
+/// Ordered strictest first, and each named by the word a programmer would use:
+///
+/// * `criterion` — a difference below it counts as equal
+/// * `method` — changes how "equal" is measured at all
+/// * `id` — pairs rows by key, so a different order, or a row missing from one
+///   side, can pass
+/// * `keep/drop` — variables removed from the comparison entirely
+/// * `no listall` — the log names no values, so a failure leaves no record of
+///   what differed
+///
+/// The last one narrows nothing, and belongs because the question is whether
+/// the check could have caught a difference *and* whether anybody could tell
+/// afterwards. A comparison that fails silently fails that as surely as one
+/// that was allowed to pass.
+pub fn unfair_because(compare: &crate::rules::statements::Compare) -> Vec<String> {
+    let mut reasons = Vec::new();
+    if compare.criterion.is_some() {
+        reasons.push("criterion".to_string());
+    }
+    if compare.method.is_some() {
+        reasons.push("method".to_string());
+    }
+    if !compare.id_variables.is_empty() {
+        reasons.push("id".to_string());
+    }
+    if !compare.narrowed.is_empty() {
+        reasons.push("keep/drop".to_string());
+    }
+    if !compare.has_listall && !compare.has_allobs {
+        reasons.push("no listall".to_string());
+    }
+    reasons
+}
+
 /// The `PROC COMPARE` steps this study runs, and how strict each one is.
 ///
 /// Read out of the same statements QC020 judges, and exported whether or not a
@@ -50,6 +92,7 @@ pub fn comparisons(context: &AnalysisContext) -> Vec<klew_model::Comparison> {
                 exact,
                 id_variables: compare.id_variables.clone(),
                 narrowed: compare.narrowed.clone(),
+                unfair_because: unfair_because(&compare),
                 at: compare.at,
             });
         }

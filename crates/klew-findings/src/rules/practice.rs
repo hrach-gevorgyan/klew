@@ -153,32 +153,13 @@ impl Rule for WeakCompare {
 
         for program in &context.programs {
             for compare in crate::rules::statements::compares_in(program) {
-                let mut reasons = Vec::new();
-
-                // A criterion is a tolerance. Any value at all means numbers
-                // that differ are being accepted as equal, and the size of the
-                // tolerance is the whole question.
-                if let Some(criterion) = &compare.criterion {
-                    reasons.push(format!(
-                        "criterion={criterion} accepts differences that large"
-                    ));
-                }
-                if compare
-                    .method
-                    .as_deref()
-                    .is_some_and(|m| m.starts_with("ABSOLUTE"))
-                {
-                    reasons.push(
-                        "method=absolute compares raw differences, not relative ones".to_string(),
-                    );
-                }
-                if !compare.has_listall && !compare.has_allobs {
-                    reasons.push(
-                        "no listall or allobs, so the log summarises rather than showing what differs"
-                            .to_string(),
-                    );
-                }
-
+                // The one definition, in evidence.rs, read rather than
+                // repeated. This block used to test criterion, method and
+                // listall and knew nothing about `id` or `keep=`/`drop=`,
+                // while the QC card counted all five — so abc001's five
+                // comparisons were five unfair on one screen and one
+                // finding on another, and both were right by their own rule.
+                let reasons = crate::evidence::unfair_because(&compare);
                 if reasons.is_empty() {
                     continue;
                 }
@@ -195,7 +176,7 @@ impl Rule for WeakCompare {
                         },
                     )
                     .title(format!(
-                        "The comparison of {} does not have to match exactly",
+                        "The comparison of {} cannot show the two versions agree",
                         if compare.base.is_empty() {
                             "a dataset"
                         } else {
@@ -211,21 +192,29 @@ impl Rule for WeakCompare {
                         },
                         reasons.join("; ")
                     ))
+                    // The wording named only a tolerance, which was accurate
+                    // while the rule tested only for one. Against a comparison
+                    // whose sole fault is an `id` statement it read as
+                    // nonsense.
                     .detail(
-                        "A comparison that tolerates differences is not a validation. It will \
-                         pass on data the two implementations genuinely disagree about, and the \
-                         log will say so in a line nobody reads.",
+                        "A comparison narrowed like this cannot show that the two versions \
+                         agree. It can pass while they disagree — about values inside the \
+                         tolerance, about rows that pair up by key rather than by position, or \
+                         about variables left out of the comparison — and where it does fail, \
+                         the log may name nothing that differed.",
                     )
                     .remedy(
-                        "Check whether the tolerance is deliberate and documented. Rounding to a \
-                         published precision is legitimate; a criterion added to make a failing \
-                         compare pass is not. Add listall so the log shows what differed.",
+                        "Each of these is routine and each has a legitimate use, so the question \
+                         is whether this one was chosen or inherited. A criterion should match a \
+                         published precision, an id should be the dataset's real key, and \
+                         keep/drop should name variables nobody is validating. Add listall so a \
+                         failure leaves a record of what differed.",
                     )
-                    .severity(if compare.criterion.is_some() {
-                        Severity::High
-                    } else {
-                        Severity::Medium
-                    })
+                    // One level. The split gave a criterion High and everything
+                    // else Medium, which put four of abc001's five comparisons
+                    // a tier below the one they differ from only in which
+                    // technique was used.
+                    .severity(Severity::High)
                     .build(),
                 );
             }
