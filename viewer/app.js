@@ -3214,7 +3214,7 @@
       id: "health",
       title: "Codebase health",
       lede: "Whether this code is in a state somebody can keep working on.",
-      sections: [viewCensus, viewMetrics, viewDuplication],
+      sections: [viewMetrics, viewDuplication, viewCensus],
     },
     {
       id: "inventory",
