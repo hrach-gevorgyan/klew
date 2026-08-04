@@ -14,6 +14,14 @@ name       = "export_listing"
 file_param = "file"
 kind       = "rtf"
 
+# Figures go out through %style_open, which opens a destination and names the
+# file. Without this line the Kaplan-Meier figure is produced by the study and
+# absent from the deliverables list, which reads as a missing output.
+[[outputs.macros]]
+name       = "style_open"
+file_param = "file"
+kind       = "other"
+
 # How this study marks QC.
 #
 # PROC COMPARE needs no configuration — it means the same thing everywhere and

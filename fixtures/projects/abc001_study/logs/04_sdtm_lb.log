@@ -1,0 +1,10 @@
+NOTE: Copyright (c) 2016-2024 by SAS Institute Inc., Cary, NC, USA.
+NOTE: This session is executing on the X64_10PRO platform.
+NOTE: Written from scratch as test scaffolding for Klew. Not from a real SAS run.
+
+NOTE: There were 14622 observations read from the data set RAW.LABS.
+NOTE: Invalid numeric data, LBORRES='<0.1', at line 88 column 14.
+NOTE: Character values have been converted to numeric values at line 88.
+NOTE: The data set SDTM.LB has 14622 observations and 24 variables.
+
+NOTE: SAS Institute Inc., SAS Campus Drive, Cary, NC USA 27513-2414

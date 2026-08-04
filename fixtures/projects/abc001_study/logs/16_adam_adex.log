@@ -1,0 +1,9 @@
+NOTE: Copyright (c) 2016-2024 by SAS Institute Inc., Cary, NC, USA.
+NOTE: This session is executing on the X64_10PRO platform.
+NOTE: Written from scratch as test scaffolding for Klew. Not from a real SAS run.
+
+NOTE: There were 388 observations read from the data set SDTM.EX.
+NOTE: The data set WORK.EX_SUMMARY has 306 observations and 12 variables.
+NOTE: The data set ADAM.ADEX has 694 observations and 34 variables.
+
+NOTE: SAS Institute Inc., SAS Campus Drive, Cary, NC USA 27513-2414

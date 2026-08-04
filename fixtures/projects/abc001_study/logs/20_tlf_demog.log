@@ -1,0 +1,10 @@
+NOTE: Copyright (c) 2016-2024 by SAS Institute Inc., Cary, NC, USA.
+NOTE: This session is executing on the X64_10PRO platform.
+NOTE: Written from scratch as test scaffolding for Klew. Not from a real SAS run.
+
+NOTE: There were 102 observations read from the data set ADAM.ADSL.
+NOTE: The file T_14_2_1_DEMOG is:
+      Filename=/prod/studies/abc001/output/t_14_2_1_demog.rtf
+NOTE: 214 records were written to the file T_14_2_1_DEMOG.
+
+NOTE: SAS Institute Inc., SAS Campus Drive, Cary, NC USA 27513-2414
