@@ -67,6 +67,9 @@
   --good-soft: #e8f6f4;
   --warn: #d98324;
   --warn-soft: #fdf3e6;
+  /* The row tint. A tenth the strength of --warn-soft: enough to separate a
+     row from the one above it, not enough to shout across the table. */
+  --flag-row: #fdfaf6;
   --bad: #d93a48;
   --bad-soft: #fdedef;
 
@@ -95,6 +98,7 @@
     --good-soft: #10312f;
     --warn: #e8a33d;
     --warn-soft: #2b2214;
+    --flag-row: rgba(232, 163, 61, 0.07);
     --bad: #ff7080;
     --bad-soft: #30171c;
   }
@@ -491,13 +495,20 @@ p {
   padding-right: 26px;
 }
 
-/* Counting columns take the width of their contents and no more.
+/* Columns take the width of their contents and no more.
 
-   A table's columns share the width evenly by default, so three columns
-   holding "2", "0" and "0" each claimed a sixth of a 1400px screen and the
-   log table came out as three digits marooned in white space with the
-   filename and the lines crushed against the edges. The count columns are
-   sized to their headers; the text columns get everything left over. */
+   Two ways to get this wrong and I found both. Left alone, a table shares its
+   width evenly, so three columns holding "2", "0" and "0" each claimed a
+   sixth of the screen. Marking those `tight` fixed them and pushed the entire
+   surplus into whichever column was left, so in the QC table "Left a listing"
+   ended up stranded three hundred pixels from the row it belongs to, with
+   nothing in between.
+
+   The surplus has to go somewhere it does no harm. `.grid-hug` puts it after
+   the last column: every column sizes to its content, the cells of a row stay
+   next to each other, and the leftover space sits at the end of the table
+   where there is nothing to read. The header rule and the row tint still span
+   the card, so the table does not look truncated. */
 .grid col.tight,
 .grid th.tight,
 .grid td.tight {
@@ -506,8 +517,9 @@ p {
   padding-right: 18px;
 }
 
-.grid th.tight {
-  padding-right: 18px;
+.grid-hug th.pad,
+.grid-hug td.pad {
+  width: 100%;
 }
 
 .grid td.num.thin,
@@ -528,8 +540,16 @@ p {
   background: var(--paper-2);
 }
 
+/* A tint, not a highlight.
+
+   `--warn-soft` is sized for a callout box with a few words in it. Behind
+   half the rows of a table it stops reading as "these ones" and starts
+   reading as "this table is orange" — and in the QC table most rows carry
+   something worth marking, so most of the table was on fire. The row needs
+   only to be distinguishable from its neighbour; the tags inside it are
+   already carrying the colour and the words. */
 .grid tr.flagged td {
-  background: var(--warn-soft);
+  background: var(--flag-row);
 }
 
 .grid tr.flag-note td {

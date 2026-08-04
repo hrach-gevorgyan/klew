@@ -1360,21 +1360,23 @@
               text: String(tally.warning),
             }),
             el("td", { class: "num tight", text: String(tally.note) }),
-            el("td", {}, [logLines(log)]),
+            el("td", { class: "tight" }, [logLines(log)]),
+            el("td", { class: "pad" }),
           ])
         );
       });
 
     host.appendChild(
-      el("table", { class: "grid" }, [
+      el("table", { class: "grid grid-hug" }, [
         el("thead", {}, [
           el("tr", {}, [
-            el("th", { text: "Program" }),
+            el("th", { class: "tight", text: "Program" }),
             el("th", { class: "tight", text: "Log" }),
             el("th", { class: "num tight", text: "ERROR" }),
             el("th", { class: "num tight", text: "WARNING" }),
             el("th", { class: "num tight", text: "NOTE" }),
-            el("th", { text: "The lines" }),
+            el("th", { class: "tight", text: "The lines" }),
+            el("th", { class: "pad" }),
           ]),
         ]),
         body,
@@ -2098,20 +2100,22 @@
                   })
                 : [el("span", { class: "muted", text: "not checked" })]
             ),
-            el("td", {}, compareCell(checkers.length, options, ids, narrowed)),
+            el("td", { class: "tight" }, compareCell(checkers.length, options, ids, narrowed)),
             el("td", { class: "tight" }, [listingCell(checkers.length, listing)]),
+            el("td", { class: "pad" }),
           ])
         );
       });
 
     host.appendChild(
-      el("table", { class: "grid" }, [
+      el("table", { class: "grid grid-hug" }, [
         el("thead", {}, [
           el("tr", {}, [
             el("th", { class: "tight", text: "Dataset" }),
             el("th", { class: "tight", text: "Checked by" }),
-            el("th", { text: "How it was compared" }),
+            el("th", { class: "tight", text: "How it was compared" }),
             el("th", { class: "tight", text: "Left a listing" }),
+            el("th", { class: "pad" }),
           ]),
         ]),
         body,
@@ -2207,26 +2211,32 @@
         var band = shareBand(pct);
         body.appendChild(
           el("tr", { class: band.row }, [
-            el("td", {}, [entityLink(byId[p.qc_program], progName(byId[p.qc_program]))]),
-            el("td", {}, [
+            el("td", { class: "tight" }, [
+              entityLink(byId[p.qc_program], progName(byId[p.qc_program])),
+            ]),
+            el("td", { class: "tight" }, [
               entityLink(byId[p.production_program], progName(byId[p.production_program])),
             ]),
-            el("td", { class: "mono", text: dsName(byId[p.dataset]) }),
-            el("td", { class: "num " + band.ink, text: pct + "%" }),
-            el("td", {}, [el("span", { class: "pill " + band.pill, text: band.word })]),
+            el("td", { class: "mono tight", text: dsName(byId[p.dataset]) }),
+            el("td", { class: "num tight " + band.ink, text: pct + "%" }),
+            el("td", { class: "tight" }, [
+              el("span", { class: "pill " + band.pill, text: band.word }),
+            ]),
+            el("td", { class: "pad" }),
           ])
         );
       });
 
     host.appendChild(
-      el("table", { class: "grid" }, [
+      el("table", { class: "grid grid-hug" }, [
         el("thead", {}, [
           el("tr", {}, [
-            el("th", { text: "QC program" }),
-            el("th", { text: "Checks the work of" }),
-            el("th", { text: "On" }),
-            el("th", { class: "num", text: "Shared code" }),
-            el("th", { text: "" }),
+            el("th", { class: "tight", text: "QC program" }),
+            el("th", { class: "tight", text: "Checks the work of" }),
+            el("th", { class: "tight", text: "On" }),
+            el("th", { class: "num tight", text: "Shared code" }),
+            el("th", { class: "tight", text: "" }),
+            el("th", { class: "pad" }),
           ]),
         ]),
         body,
@@ -2370,22 +2380,24 @@
             el("td", { text: KIND_WORDS[kind] || kind }),
             el("td", { class: "num tight", text: count(it.count) }),
             el("td", { class: "num tight", text: fileSize(it.bytes) }),
-            el("td", {}, [
+            el("td", { class: "tight" }, [
               it.empty
                 ? el("span", { class: "tag tag-bad", text: plural(it.empty, "empty file") })
                 : el("span", { class: "muted", text: "none empty" }),
             ]),
+            el("td", { class: "pad" }),
           ])
         );
       });
     host.appendChild(
-      el("table", { class: "grid" }, [
+      el("table", { class: "grid grid-hug" }, [
         el("thead", {}, [
           el("tr", {}, [
-            el("th", { text: "What it is" }),
+            el("th", { class: "tight", text: "What it is" }),
             el("th", { class: "num tight", text: "Files" }),
             el("th", { class: "num tight", text: "Total size" }),
-            el("th", { text: "" }),
+            el("th", { class: "tight", text: "" }),
+            el("th", { class: "pad" }),
           ]),
         ]),
         body,
