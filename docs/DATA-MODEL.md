@@ -85,9 +85,25 @@ pub struct Entity {
     pub resolution: Resolution,
     pub defined_at: Option<SourceSpan>,   // None for datasets — they're referenced, not declared
     pub is_external: bool,     // outside the project boundary
+    pub is_synthetic: bool,    // identity fabricated by Klew — see below
+    pub role: Option<ProgramRole>,        // None for anything that is not a program
     pub metrics: Option<EntityMetrics>,
 }
+
+pub enum ProgramRole {
+    Setup, MacroLibrary, Driver, Production, QC, Output, Adhoc, Unclassified,
+}
 ```
+
+**`is_synthetic`** (D031). An unresolvable reference is keyed by where it
+appears, so `&OUT` in two macro bodies becomes two nodes named
+`&OUT@MACROS/M_CORE.SAS:42`. Merging them would draw an edge between unrelated
+programs, which is a fabricated claim and worse than a missing one. They stay
+in the graph and are excluded from every count and every list a person reads.
+
+**`role`** is attached when the report is assembled, not during graph
+construction — a rule reading `entity.role` during evaluation always sees
+`None`, which is how QC010 came to be written so that it could never fire.
 
 **Normalization rules:** SAS identifiers uppercase. Datasets always `LIB.NAME`; a bare `adsl` becomes `WORK.ADSL`. Normalization is what makes deduplication work — get it wrong and the graph fragments.
 
@@ -103,6 +119,7 @@ pub enum EdgeKind {
     Writes,         // program → dataset
     Defines,        // program → macro
     UsesMacroVar,   // program/macro → macro variable
+    UsesFormat,     // program → format applied in a FORMAT statement
     AssignsLibref,  // program → library
 }
 
@@ -175,20 +192,48 @@ pub enum FindingCategory {
     Documentation,
 }
 
+pub enum FindingKind { Problem, Limitation }
+pub enum FindingStatus { New, Persisting, Accepted }
+
 pub struct Finding {
     pub id: FindingId,
     pub rule: RuleId,
+    pub kind: FindingKind,       // a defect, or a limit of the analysis
+    pub status: FindingStatus,   // Accepted comes from klew-baseline.toml
+    pub acceptance: Option<Acceptance>,   // reason, who, date
+    pub key: String,             // stable across runs; excludes the line number
     pub severity: Severity,
     pub category: FindingCategory,
     pub title: String,           // short, template-generated
     pub detail: String,          // longer, template-generated from evidence
+    pub remedy: Option<String>,  // what to do; None only where there is nothing
     pub locations: Vec<SourceSpan>,
+    pub instances: Vec<FindingInstance>,  // the occurrences a card stands for
+    pub summary: Option<String>,          // one conclusion across them
     pub entities: Vec<EntityId>,
     pub evidence: Evidence,      // structured, machine-readable
-    pub estimated_cost_hours: Option<f32>,
     pub snippet: Option<String>, // omitted under --no-snippets
 }
+
+pub struct FindingInstance { pub at: SourceSpan, pub label: String }
 ```
+
+**`kind` separates a defect from a limit of the analysis** (D013). "This macro
+is never called" is a problem; "this name is built at run time so I could not
+follow it" is not a defect in anybody's code. Presenting the two the same way
+is what made the first report read as noise.
+
+**`key` deliberately excludes the line number.** Adding a comment at the top of
+a program shifts every line below it, and a key built on line numbers would
+report the whole file as newly broken on the most ordinary edit there is.
+
+**An aggregated card's `detail` describes the class, never one occurrence**
+(D035). What varies between occurrences belongs on the instance label — a card
+standing for fourteen things cannot quote a count taken from one of them.
+
+**No `estimated_cost_hours`** (D019). Klew cannot know what a fix costs in a
+given organisation, and a fabricated hour figure is the fastest way to lose a
+reader's trust in every other number on the page.
 
 `evidence` is a structured enum per rule, not free text. This matters: it keeps `detail` reproducible, and it means anything downstream can reason about findings without parsing English.
 
@@ -246,6 +291,12 @@ pub struct AuditResult {
     pub edges: Vec<Edge>,
     pub findings: Vec<Finding>,
     pub metrics: ProjectMetrics,
+    pub run_order: RunOrder,         // dependency waves, plus anything in a cycle
+    pub deliverables: Vec<Deliverable>,
+    pub qc_coverage: Vec<QcCoverage>,
+    pub impact: Vec<Impact>,         // forward reachability, precomputed
+    pub checks: Vec<CheckSummary>,   // every check, including the ones that found nothing
+    pub logs: Vec<LogSummary>,       // empty unless --logs was given
     pub diagnostics: Vec<ParseDiagnostic>,
     pub config: ConfigSnapshot,      // weights and thresholds actually used
 }
@@ -261,19 +312,120 @@ pub struct ProjectMetrics {
     pub total_loc: u32,
     pub program_count: u32,
     pub macro_count: u32,
-    pub dataset_count: u32,
+    pub dataset_count: u32,              // permanent + WORK, excluding synthetics
+    pub permanent_dataset_count: u32,    // the figure a lead recognises
+    pub work_dataset_count: u32,
     pub findings_by_severity: BTreeMap<Severity, u32>,
     pub findings_by_category: BTreeMap<FindingCategory, u32>,
-    pub avg_complexity: f32,
+    pub open_problem_count: u32,         // problems, not accepted — the headline
+    pub accepted_count: u32,
+    pub limitation_count: u32,
     pub duplication_ratio: f32,
     pub resolution_coverage: f32,    // share of references that are Literal or ResolvedMacroVar
-    pub total_estimated_cost_hours: Option<f32>,
+    pub step_census: BTreeMap<String, u32>,   // "DATA", "PROC SQL", …
 }
 ```
+
+**No `avg_complexity`** (D028). It averaged programs and macros into one
+figure that described neither population — 13.5 and 2.3 giving 6.76 — and was
+never displayed. Per-entity complexity is where the meaning is, and the rules
+threshold on that.
+
+**No cost estimate** (D019). Klew cannot know what a fix costs in a given
+organisation, and a fabricated hour figure is the fastest way to lose a
+reader's trust in every other number on the page.
 
 `config` is embedded deliberately: a report must be reproducible and self-explanatory six months later, including which weights produced its scores.
 
 `resolution_coverage` is a headline metric — "Klew could verify 87% of dataset references in this project" tells a reviewer immediately how much to trust the lineage.
+
+---
+
+## What the study produces
+
+These answer the questions a lead opens the report with, and they live in
+`audit.json` rather than only in the viewer because `audit.json` is the
+contract: a validation document or the next tool along should be able to read
+"which outputs trace cleanly to raw" without re-implementing the traversal.
+
+```rust
+pub struct Deliverable {
+    pub output: EntityId,            // an Output, or a terminal dataset
+    pub programs: Vec<EntityId>,
+    pub chain: Vec<ChainLink>,       // milestones only, ordered, nearest first
+    pub worst_resolution: Resolution,
+    pub traceable: bool,
+    pub break_point: Option<SourceSpan>,   // where the chain stops, if it does
+}
+
+pub struct ChainLink {
+    pub entity: EntityId,
+    pub via_program: EntityId,
+    pub depth: u32,                  // steps back; several links may share one
+}
+
+pub struct QcCoverage { pub dataset: EntityId, pub qc_programs: Vec<EntityId> }
+
+pub struct Impact {
+    pub entity: EntityId,
+    pub downstream_programs: Vec<EntityId>,
+    pub downstream_outputs: Vec<EntityId>,
+    pub downstream_datasets: Vec<EntityId>,
+}
+```
+
+**`chain` holds milestones only** — permanent-library datasets and the
+terminal output. `WORK` intermediates are walked *through* and never listed:
+the question is "where did these numbers come from", and a list containing
+every scratch dataset cannot be read aloud in a meeting, which is the test it
+has to pass.
+
+**`depth` is explicit rather than positional** because one step can have
+several sources — `SDTM.LB` comes from `RAW.LABS` *and* `REF.LAB_UNITS` — and
+they belong on one line.
+
+**`traceable` is about the data, not the filename** (D034). An output called
+`"&study_root/tfl/t_ae.rtf"` has a name Klew cannot fully predict and may have
+a chain that is literal end to end. Counting the filename here marked the
+exemplary fixture's only deliverable untraceable, which was Klew penalising
+the one-configurable-root pattern its own HARD001 remedy recommends.
+
+---
+
+## Checks and logs
+
+```rust
+pub struct CheckSummary {
+    pub rule: RuleId,
+    pub family: String,              // "GPP", "SAFE", "QC" — the letters before the number
+    pub category: FindingCategory,
+    pub severity: Severity,
+    pub instances: u32,              // occurrences, not cards
+    pub ran: bool,                   // false = disabled; neither a pass nor a fail
+}
+
+pub struct LogSummary {
+    pub path: String,
+    pub program: Option<String>,     // matched by file stem
+    pub errors: u32,
+    pub warnings: u32,
+    pub notes: u32,
+    pub entries: Vec<LogEntry>,
+    pub unreadable: bool,            // existed and could not be read
+    pub modified: Option<i64>,
+}
+
+pub enum LogLevel { Note, Warning, Error }
+```
+
+**Every check appears in `checks`, including the ones that found nothing.**
+Without that, "21 of 41 checks passed" is a percentage with an invisible
+denominator, which is exactly the kind of number a lead is right to distrust.
+`instances` counts occurrences rather than cards so the pass rate does not
+move when the report changes how it groups things.
+
+**`logs` empty means no logs were given.** It never means a clean run. The
+report shows that dimension as unmeasured rather than as a pass.
 
 ---
 
