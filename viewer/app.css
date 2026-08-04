@@ -755,6 +755,18 @@ p {
   padding: 3px 0;
 }
 
+.tech summary:hover {
+  color: var(--accent);
+}
+
+/* A disclosure sitting in a table cell. Without this the row grows to fit the
+   marker's line box and every row in the table pays for it. */
+.grid td > .tech > summary {
+  padding: 0;
+  font-size: 13px;
+  color: var(--ink-3);
+}
+
 .tech-body {
   padding: 8px 0 0 14px;
   display: grid;

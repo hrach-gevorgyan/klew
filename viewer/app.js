@@ -1269,7 +1269,7 @@
       el("table", { class: "grid metrics" }, [
         el("thead", {}, [
           el("tr", {}, [
-            el("th", { text: "Program" }),
+            el("th", { class: "tight", text: "Program" }),
             el("th", { class: "num", text: "Lines" }),
             el("th", { class: "num", text: "Decision points" }),
             el("th", { class: "num", text: "Comments" }),
@@ -1343,12 +1343,14 @@
 
         body.appendChild(
           el("tr", { class: tally.error ? "flagged" : "" }, [
-            el("td", {}, [
+            el("td", { class: "tight" }, [
               program
                 ? entityLink(program)
                 : el("span", { class: "muted", text: "no program of this name" }),
             ]),
-            el("td", { class: "mono tight", text: log.path }),
+            el("td", { class: "tight" }, [
+              el("span", { class: "tag mono", text: log.path }),
+            ]),
             el("td", {
               class: "num tight" + (tally.error ? " badish" : ""),
               text: String(tally.error),
@@ -1399,7 +1401,9 @@
     var entries = log.entries || [];
     var host = el("details", { class: "tech" });
     host.appendChild(
-      el("summary", { text: plural(entries.length, "line") + " — as SAS wrote them" })
+      // The three columns to the left have just given the count three times
+      // over. "2 lines — as SAS wrote them" repeats it and fills a column.
+      el("summary", { text: "as SAS wrote them" })
     );
     var code = el("code");
     entries.forEach(function (entry) {
@@ -2084,10 +2088,10 @@
 
         body.appendChild(
           el("tr", { class: narrowing ? "flagged" : "" }, [
-            el("td", {}, [entityLink(byId[key], dsName(byId[key]))]),
+            el("td", { class: "tight" }, [entityLink(byId[key], dsName(byId[key]))]),
             el(
               "td",
-              {},
+              { class: "tight" },
               checkers.length
                 ? checkers.map(function (id) {
                     return entityLink(byId[id], progName(byId[id]));
@@ -2095,7 +2099,7 @@
                 : [el("span", { class: "muted", text: "not checked" })]
             ),
             el("td", {}, compareCell(checkers.length, options, ids, narrowed)),
-            el("td", {}, [listingCell(checkers.length, listing)]),
+            el("td", { class: "tight" }, [listingCell(checkers.length, listing)]),
           ])
         );
       });
@@ -2104,10 +2108,10 @@
       el("table", { class: "grid" }, [
         el("thead", {}, [
           el("tr", {}, [
-            el("th", { text: "Dataset" }),
-            el("th", { text: "Checked by" }),
+            el("th", { class: "tight", text: "Dataset" }),
+            el("th", { class: "tight", text: "Checked by" }),
             el("th", { text: "How it was compared" }),
-            el("th", { text: "Left a listing" }),
+            el("th", { class: "tight", text: "Left a listing" }),
           ]),
         ]),
         body,
@@ -2364,8 +2368,8 @@
         body.appendChild(
           el("tr", {}, [
             el("td", { text: KIND_WORDS[kind] || kind }),
-            el("td", { class: "num", text: count(it.count) }),
-            el("td", { class: "num", text: fileSize(it.bytes) }),
+            el("td", { class: "num tight", text: count(it.count) }),
+            el("td", { class: "num tight", text: fileSize(it.bytes) }),
             el("td", {}, [
               it.empty
                 ? el("span", { class: "tag tag-bad", text: plural(it.empty, "empty file") })
@@ -2379,8 +2383,8 @@
         el("thead", {}, [
           el("tr", {}, [
             el("th", { text: "What it is" }),
-            el("th", { class: "num", text: "Files" }),
-            el("th", { class: "num", text: "Total size" }),
+            el("th", { class: "num tight", text: "Files" }),
+            el("th", { class: "num tight", text: "Total size" }),
             el("th", { text: "" }),
           ]),
         ]),
@@ -2388,10 +2392,15 @@
       ])
     );
     host.appendChild(everyFile(artifacts));
-    root.appendChild(host);
 
-    emptyFiles(root, artifacts);
-    orphanFiles(root);
+    /* Inside the section, not beside it. These are three headings in one card
+     * and collapsing the card should take all three — a disclosure that folds
+     * its own heading and leaves the two below it standing is the same bug
+     * the run order had. */
+    emptyFiles(host, artifacts);
+    orphanFiles(host);
+
+    root.appendChild(host);
   }
 
   function everyFile(artifacts) {
@@ -2411,7 +2420,7 @@
         body.appendChild(
           el("tr", { class: a.bytes ? "" : "flagged" }, [
             el("td", { class: "mono", text: a.path }),
-            el("td", { class: "num" + (a.bytes ? "" : " badish"), text: fileSize(a.bytes) }),
+            el("td", { class: "num tight" + (a.bytes ? "" : " badish"), text: fileSize(a.bytes) }),
             el("td", {}, [
               program
                 ? entityLink(program)
