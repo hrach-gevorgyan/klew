@@ -1021,6 +1021,25 @@ p {
   color: var(--ink-2);
 }
 
+/* The verdict leads and takes the whole line, so the eye can run down this
+   column and read nothing but verdicts. What it rests on follows it in the
+   ordinary ink — the judgement is Klew's, the options are the programmer's,
+   and they should not look like the same kind of statement. */
+.verdict {
+  flex: 0 0 100%;
+  font-size: 13px;
+  line-height: 1.45;
+}
+
+.verdict b {
+  font-weight: 600;
+}
+
+.verdict-why {
+  color: var(--ink-2);
+  margin-left: 10px;
+}
+
 .flow-to .fact {
   white-space: nowrap;
 }

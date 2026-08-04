@@ -2093,17 +2093,19 @@
       countStrip([
         { n: checked.length + " of " + rows.length, label: "programmed twice" },
         {
-          n: checked.filter(function (r) {
-            return r.tolerance;
-          }).length,
-          label: "allow a tolerance",
-          tone: "warnish",
+          // The same test the verdict uses, so the count and the lines under
+          // it can never disagree.
+          n: checked.filter(narrowed).length,
+          label: "not a full comparison",
+          tone: "badish",
         },
         {
           n: checked.filter(function (r) {
-            return r.narrowing.length;
+            return !r.printing.some(function (option) {
+              return option === "listall";
+            });
           }).length,
-          label: "compare less than everything",
+          label: "print no differences",
           tone: "warnish",
         },
         {
@@ -2160,35 +2162,79 @@
     return host;
   }
 
-  /* Strictest fact first: what counted as equal, then what was left out of the
-   * comparison, then the evidence. The print options come last in muted ink —
-   * they change what the listing shows and never what the check proves, and
-   * mixed in with the others they had to be sorted out every time. */
+  /* The verdict first, in four words, then what it rests on.
+   *
+   * A validation compare is supposed to compare everything and accept nothing
+   * less than an exact match. Four things in a PROC COMPARE step take that
+   * away, and a reader judging whether a check is worth anything needs to be
+   * told which of them were used before they are told anything else:
+   *
+   *   criterion=   a difference below it counts as equal
+   *   method=      changes how "equal" is measured at all
+   *   id           pairs observations by key, so two datasets in a different
+   *                order — or with rows missing from one side — can pass
+   *   keep= drop=  removes variables from the comparison entirely
+   *
+   * None is illegal and each has a legitimate use. But a compare carrying one
+   * has not shown that the two implementations agree; it has shown they agree
+   * about the part that was compared, which is a different claim and one the
+   * report has to make in the reader's words rather than by printing the
+   * option and leaving them to work it out.
+   *
+   * `listall` is the opposite case and belongs on the same line for exactly
+   * that reason: without it the log prints a summary and not the values that
+   * differed, so a compare that fails leaves no usable record of what failed.
+   * It does not narrow anything — it is the difference between evidence and a
+   * verdict with nothing behind it.
+   */
+  /* One definition of "narrowed", used by the verdict and by the count above
+   * it. Two spellings of the same test drift apart the first time one is
+   * edited. */
+  function narrowed(row) {
+    return !!(row.tolerance || row.method || row.narrowing.length);
+  }
+
   function checkFacts(row) {
+    var techniques = [];
+    if (row.tolerance) techniques.push("criterion=" + row.tolerance);
+    if (row.method) techniques.push("method=" + row.method);
+    row.narrowing.forEach(function (n) {
+      techniques.push(n);
+    });
+
     var out = [];
     out.push(
+      el("span", { class: "verdict " + (narrowed(row) ? "badish" : "ok") }, [
+        el("b", {
+          text: techniques.length ? "not a full comparison" : "compared in full",
+        }),
+        el("span", {
+          class: "verdict-why",
+          text: techniques.length
+            ? techniques.join("  ·  ")
+            : "every variable, every row, exact match",
+        }),
+      ])
+    );
+
+    var listall = row.printing.some(function (option) {
+      return option === "listall";
+    });
+    out.push(
       el("span", {
-        class: "fact" + (row.tolerance ? " warnish" : ""),
-        text: row.tolerance
-          ? "differences up to " + row.tolerance + " count as equal"
-          : "every value had to match exactly",
+        class: "fact " + (listall ? "muted" : "warnish"),
+        text: listall
+          ? "listall — every difference printed"
+          : "no listall — the log names no values",
       })
     );
-    if (row.method) {
-      out.push(el("span", { class: "fact warnish", text: "method " + row.method }));
-    }
-    row.narrowing.forEach(function (n) {
-      out.push(el("span", { class: "fact warnish", text: n }));
-    });
+
     if (!row.listing) {
       out.push(el("span", { class: "fact badish", text: "no listing found" }));
     } else if (!row.listing.bytes) {
       out.push(el("span", { class: "fact badish", text: row.listing.path + " is empty" }));
     } else {
       out.push(el("span", { class: "fact mono muted", text: row.listing.path }));
-    }
-    if (row.printing.length) {
-      out.push(el("span", { class: "fact mono muted", text: row.printing.join(" ") }));
     }
     return out;
   }
