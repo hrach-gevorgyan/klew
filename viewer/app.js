@@ -39,7 +39,7 @@
    * quietly renders it anyway produces a document that looks authoritative and
    * is wrong — the one outcome this project treats as worse than an error. */
   var SUPPORTED_MAJOR = 0;
-  var SUPPORTED_MINOR = 4;
+  var SUPPORTED_MINOR = 5;
 
   // ---------------------------------------------------------------- indexes
 
@@ -68,19 +68,25 @@
     return f.kind === "Limitation";
   });
 
-  /* A limitation of the analysis and a boundary of the study are not the same
-   * thing, and the report used to show them in one list.
+  /* There is no screen about the analysis's own limits, and the two findings
+   * filed under one are shown where a reader would look for the fact rather
+   * than for the caveat.
    *
-   * TRACE004 is the second kind. `RAW.DEMOG` is a literal name Klew read
-   * without difficulty — it simply has no producer inside this codebase,
-   * because the data arrives from outside it. That is where the study begins,
-   * which is a traceability fact and belongs beside the chains. Everything
-   * else under Limitation is a genuine give-up. */
+   * `RAW.DEMOG` is a literal name read without difficulty that has no producer
+   * inside this codebase, because the data arrives from outside it. That is
+   * where the study begins — a traceability fact, shown beside the chains.
+   *
+   * A file in the output folder that nothing here builds is a fact about the
+   * folder, so it sits with the rest of the files on disk.
+   *
+   * `&evtsrc` needed no home: a name assembled while the job runs already
+   * appears as the break in the chain it breaks, which is where it means
+   * something. */
   var EXTERNAL_INPUTS = LIMITS.filter(function (f) {
     return f.rule === "TRACE004";
   });
-  var STOPPED = LIMITS.filter(function (f) {
-    return f.rule !== "TRACE004";
+  var ORPHAN_FILES = LIMITS.filter(function (f) {
+    return f.rule === "RUN007";
   });
 
   // ------------------------------------------------------------- vocabulary
@@ -695,136 +701,6 @@
     );
     root.appendChild(widest);
   }
-
-  // ======================================================= Where Klew stopped
-
-  /* Two things belong here and only two: a file sitting in an output folder
-   * that nothing in this code builds, and a name assembled while the job runs
-   * that no amount of reading the source can resolve. Both are places the
-   * analysis genuinely ends.
-   *
-   * What used to be here and is not: the study's starting inputs. RAW.DEMOG
-   * and REF.LAB_RANGES are where the data comes from, not where Klew gave up
-   * — the lineage begins there for every reader, and filing twenty-one
-   * ordinary facts under "where it stopped" made the tool look blind to
-   * libraries it reads perfectly well. They are in Traceability now, which is
-   * the question they actually answer.
-   *
-   * Also gone: a table counting "unknown construct: 24". The category name is
-   * a Rust enum and means nothing to anybody reading a report; the messages
-   * underneath it say exactly which reference could not be resolved, and they
-   * are what is listed now. */
-  function viewLimits(root) {
-    var host = section(
-      "Where Klew stopped",
-      "Every place the analysis ends. Nothing below was checked, so nothing below is cleared."
-    );
-
-    var rows = stoppedRows();
-    if (!rows.length) {
-      root.appendChild(
-        el("p", { class: "state ok-strong", text: "Klew followed everything in this study." })
-      );
-      return;
-    }
-
-    var body = el("tbody");
-    rows.forEach(function (r) {
-      body.appendChild(
-        el("tr", {}, [
-          el("td", {}, [
-            el("span", { text: r.what }),
-            r.times > 1 ? el("span", { class: "muted", text: "  ×" + r.times }) : null,
-          ]),
-          el("td", {}, [
-            r.at ? whereLink(r.at) : el("span", { class: "muted", text: r.where }),
-          ]),
-          el("td", { text: r.why }),
-        ])
-      );
-    });
-    host.appendChild(
-      el("table", { class: "grid" }, [
-        el("thead", {}, [
-          el("tr", {}, [
-            el("th", { text: "What" }),
-            el("th", { text: "Where" }),
-            el("th", { text: "Found by" }),
-          ]),
-        ]),
-        body,
-      ])
-    );
-    root.appendChild(host);
-  }
-
-  /* The same sentence at the same line is one place, however many times the
-   * parser said it. `modify &ds` names four members and produced four
-   * identical notes; four identical rows read as four problems. */
-  function stoppedRows() {
-    var rows = [];
-    var seen = {};
-
-    function add(row) {
-      var key = row.what + "@" + (row.at ? row.at.file + ":" + row.at.line_start : row.where);
-      if (seen[key]) {
-        seen[key].times += 1;
-        return;
-      }
-      row.times = 1;
-      seen[key] = row;
-      rows.push(row);
-    }
-
-    STOPPED.forEach(function (f) {
-      var found = f.instances && f.instances.length
-        ? f.instances
-        : [{ at: (f.locations || [])[0], label: f.title }];
-      /* A file nobody builds has no line of code to point at. Every finding
-       * carries a span by contract, so this one is anchored to the first
-       * program in the study — which is true of the data structure and a lie
-       * on screen: it read as though a pdf were somehow produced at
-       * config/study_formats.sas:7. The absence is the finding. */
-      var placeless = f.rule === "RUN007";
-      found.forEach(function (i) {
-        add({
-          what: i.label || f.title,
-          at: placeless ? null : i.at,
-          where: placeless ? "nowhere in this code" : "",
-          why: checkName(f.rule),
-        });
-      });
-    });
-
-    /* A finding beats a parser note at the same line. `&evtsrc` produced
-     * both — "the dataset name is built while the job runs" and "dataset
-     * reference `&evtsrc` cannot be resolved statically" — which is one place
-     * described twice, by the two halves of Klew that noticed it. */
-    var claimed = {};
-    rows.forEach(function (r) {
-      if (r.at) claimed[r.at.file + ":" + r.at.line_start] = true;
-    });
-
-    (DATA.diagnostics || []).forEach(function (n) {
-      if (n.span && claimed[n.span.file + ":" + n.span.line_start]) return;
-      add({ what: plainNote(n.message), at: n.span, where: "", why: "reading the file" });
-    });
-
-    return rows;
-  }
-
-  /* The parser tags each note with the reason it could not resolve a name, and
-   * writes that tag into the message as `(RuntimeMacroVariable)`. It is a Rust
-   * variant name; the sentence in front of it already says the same thing in
-   * English. */
-  function plainNote(message) {
-    return String(message || "").replace(/\s*\([A-Z][A-Za-z]*\)\s*$/, "");
-  }
-
-  function stoppedCount() {
-    return stoppedRows().length;
-  }
-
 
   // ================================================================== FIX
 
@@ -2207,6 +2083,33 @@
       );
     }
     root.appendChild(host);
+
+    /* A file in the output folder that nothing in this study builds. It reads
+     * as a fact about the folder, which is what it is — a hand-drawn figure
+     * and a table whose program was deleted look identical from here, so it
+     * asks rather than accuses. */
+    var orphans = [];
+    ORPHAN_FILES.forEach(function (f) {
+      (f.instances || []).forEach(function (i) {
+        orphans.push(i.label);
+      });
+    });
+    if (!orphans.length) return;
+
+    var host2 = section(
+      "Files nothing here builds",
+      "In the output folder, produced by something outside this code — or left behind by a program that has since been renamed or deleted. Klew cannot tell those apart."
+    );
+    host2.appendChild(
+      el(
+        "div",
+        { class: "linklist" },
+        orphans.sort().map(function (path) {
+          return el("span", { class: "chip", text: path });
+        })
+      )
+    );
+    root.appendChild(host2);
   }
 
   // ============================================================ ABOUT THIS RUN
@@ -2283,19 +2186,71 @@
     return host;
   }
 
+  /* When the run happened, in the reader's own time.
+   *
+   * The report stores UTC seconds and nothing else. No timezone is recorded
+   * and no date library is bundled: the zone that matters is the one the
+   * report is being read in, the browser already knows it, and a report opened
+   * in Basel should say Basel time whichever machine produced it. The zone is
+   * named beside the time so nobody has to assume which one they are looking
+   * at. */
+  function producedAt() {
+    var seconds = Number(DATA.generated_at || 0);
+    if (!seconds) return "clock pinned for a reproducible run";
+
+    var when = new Date(seconds * 1000);
+    var zone = "";
+    try {
+      zone = Intl.DateTimeFormat().resolvedOptions().timeZone || "";
+    } catch (error) {
+      zone = "";
+    }
+    return (
+      when.toLocaleString(undefined, {
+        year: "numeric",
+        month: "short",
+        day: "numeric",
+        hour: "2-digit",
+        minute: "2-digit",
+      }) +
+      (zone ? "  ·  " + zone : "") +
+      "  ·  " +
+      when.toISOString().replace("T", " ").slice(0, 16) +
+      " UTC"
+    );
+  }
+
+  /* How long it took, and how fast that is. The duration alone means nothing
+   * without the size of the thing it chewed through — half a second is quick
+   * for a thousand programs and slow for four. */
+  function tookLong(files, lines) {
+    var ms = Number(DATA.duration_ms || 0);
+    if (!ms) return "not recorded";
+
+    var spent = ms < 1000 ? ms + " ms" : (ms / 1000).toFixed(1) + " s";
+    if (!lines) return spent;
+    return spent + "  ·  " + count(Math.round((lines * 1000) / ms)) + " lines a second";
+  }
+
   function viewAbout(root) {
     var config = DATA.config || {};
     var project = DATA.project || {};
 
     var host = section(
       "This run",
-      "What Klew read, and the settings it read it with. A report has to explain its own numbers six months later."
+      "What Klew read, when, and how long it took. A report has to explain its own numbers six months later."
     );
+
+    var files = project.file_count || (DATA.files || []).length;
+    var lines = (DATA.metrics || {}).total_loc || 0;
 
     host.appendChild(
       plainRows([
         ["Project", project.root || "—"],
-        ["Files read", String(project.file_count || (DATA.files || []).length)],
+        ["Produced", producedAt()],
+        ["Took", tookLong(files, lines)],
+        ["Read", plural(files, "file") + (lines ? ", " + count(lines) + " lines" : "")],
+        ["Ran on", DATA.platform || "not recorded"],
         ["Klew version", DATA.klew_version || "—"],
         ["Report format", DATA.schema_version || "—"],
       ])
@@ -2788,22 +2743,15 @@
     },
     {
       id: "about",
-      title: "Where Klew stopped, and the settings it ran with",
-      lede: "The report's own small print: what was not checked, and the numbers that decided the rest.",
-      /* Off the menu bar and linked from the footer instead. Five menus are
-       * the study; this one is the tool talking about itself, and a tab of
-       * equal weight beside "Issues & fixes" claimed it was equally worth
-       * opening. It is still one click away, and everything in it is still
-       * reachable by search. */
+      title: "Run details",
+      lede: "When this ran, over what, and the numbers the checks were measured against.",
+      /* Off the menu bar and linked from the footer. Five menus are the study;
+       * this one is the tool describing its own run, and a tab of equal weight
+       * beside "Issues & fixes" claimed it was equally worth opening. Still
+       * one click away, still reachable by search. */
       footerOnly: true,
-      footerLabel: "Where Klew stopped, and the settings it ran with",
-      sections: [viewLimits, viewAbout],
-      // The number of places the analysis ended. Dull is the wrong word for
-      // it — on the footer link it is the one figure that says whether the
-      // small print is worth opening.
-      count: function () {
-        return String(stoppedCount());
-      },
+      footerLabel: "Run details",
+      sections: [viewAbout],
     },
   ];
 

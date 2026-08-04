@@ -396,7 +396,10 @@ fn audit_command(args: &[String]) -> Result<(), String> {
     let mut output = PathBuf::from(".");
     let mut include_snippets = true;
     let mut logs: Option<PathBuf> = None;
-    let mut now = 0i64;
+    // The system clock unless `--now` overrides it. This defaulted to zero,
+    // so every report Klew has produced was stamped 1 January 1970 -- a report
+    // that cannot say when it was produced is one nobody can file.
+    let mut now = unix_now();
 
     let mut i = 0;
     while i < args.len() {
@@ -435,6 +438,11 @@ fn audit_command(args: &[String]) -> Result<(), String> {
     let mut config =
         klew_cli::config::Config::load_from_project(&root).map_err(|error| error.to_string())?;
 
+    // Wall clock from here: the caller measures, never the analysis. Started
+    // after the arguments are parsed and before the first file is opened, so
+    // the number is the work rather than the process.
+    let started = std::time::Instant::now();
+
     let (files, other, notes) = klew_cli::discover::discover_all(&root);
     for note in &notes {
         eprintln!("skipped: {note}");
@@ -464,7 +472,7 @@ fn audit_command(args: &[String]) -> Result<(), String> {
         );
     }
 
-    let audit = klew_cli::audit::run(
+    let mut audit = klew_cli::audit::run(
         &root,
         &files,
         &config,
@@ -476,6 +484,11 @@ fn audit_command(args: &[String]) -> Result<(), String> {
             other_paths: other.clone(),
         },
     );
+
+    // Stamped, not measured inside: `audit::run` returns identical bytes for
+    // identical code, and it stays that way.
+    audit.duration_ms = started.elapsed().as_millis() as u64;
+    audit.platform = format!("{} {}", std::env::consts::OS, std::env::consts::ARCH);
 
     let json = klew_report::render_json(&audit).map_err(|e| format!("cannot write JSON: {e}"))?;
     let html = klew_report::render_html(&audit).map_err(|e| format!("cannot write HTML: {e}"))?;
@@ -583,6 +596,18 @@ fn report_summary(audit: &klew_model::AuditResult, include_snippets: bool) {
 /// Printing it makes the first thing a reader checks Klew's reading of their
 /// study — and the message names the config block, so disagreeing with it takes
 /// one edit rather than a search through the docs.
+/// Seconds since the Unix epoch, UTC.
+///
+/// Zero if the clock is set before 1970, which is a machine problem rather than
+/// a Klew problem — and a report stamped with the epoch is one the reader can
+/// see is wrong, which beats refusing to run over a clock nobody set.
+fn unix_now() -> i64 {
+    std::time::SystemTime::now()
+        .duration_since(std::time::UNIX_EPOCH)
+        .map(|since| since.as_secs() as i64)
+        .unwrap_or(0)
+}
+
 fn report_layout(layout: &klew_model::Layout, configured: bool) {
     if layout.is_empty() {
         eprintln!(

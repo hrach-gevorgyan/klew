@@ -333,11 +333,15 @@ fn audit_result_roundtrips() {
 }
 
 #[test]
-fn schema_version_is_0_3_0() {
+fn schema_version_is_pinned() {
     // Pinned deliberately: a bump has to be a decision someone made and wrote
     // down (D013), never something that drifted in with an unrelated change.
-    assert_eq!(SCHEMA_VERSION, "0.4.0");
-    assert_eq!(audit_result().schema_version, "0.4.0");
+    //
+    // The version lives in the name of this test and stops matching the moment
+    // it moves — it read `schema_version_is_0_3_0` while asserting 0.4.0. Kept
+    // out of the name now, so the one place it is written is the assertion.
+    assert_eq!(SCHEMA_VERSION, "0.5.0");
+    assert_eq!(audit_result().schema_version, "0.5.0");
 }
 
 #[test]
@@ -411,6 +415,8 @@ fn audit_result() -> AuditResult {
         schema_version: SCHEMA_VERSION.to_string(),
         klew_version: "0.1.0".to_string(),
         generated_at: 1_700_000_000,
+        duration_ms: 1_842,
+        platform: "linux x86_64".to_string(),
         project: ProjectMeta {
             root: "study".to_string(),
             name: "study".to_string(),

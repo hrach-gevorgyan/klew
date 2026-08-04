@@ -12,15 +12,29 @@ use crate::{
 };
 
 /// Semver. Breaking changes require a bump and a `DECISIONS.md` entry (D005).
-pub const SCHEMA_VERSION: &str = "0.4.0";
+pub const SCHEMA_VERSION: &str = "0.5.0";
 
 /// The root of `audit.json` — a versioned public contract (`CONSTRAINTS.md` C9).
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
 pub struct AuditResult {
     pub schema_version: String,
     pub klew_version: String,
-    /// Unix timestamp.
+    /// Unix timestamp, UTC. The timezone is deliberately not recorded: the one
+    /// that matters is the reader's, and the report renders it in local time
+    /// from this value.
     pub generated_at: i64,
+    /// Wall-clock milliseconds the run took.
+    ///
+    /// Stamped by the caller after `audit::run` returns, never measured inside
+    /// it. The analysis must produce identical bytes for identical code, and a
+    /// duration measured within it would put a number that changes on every
+    /// run into every whole-report comparison in the suite.
+    #[serde(default)]
+    pub duration_ms: u64,
+    /// The operating system and architecture Klew ran on, `"windows x86_64"`.
+    /// Stamped by the caller for the same reason as `duration_ms`.
+    #[serde(default)]
+    pub platform: String,
     pub project: ProjectMeta,
     /// The `FileId` → path table. Paths appear here only, not on every span.
     pub files: Vec<FileEntry>,

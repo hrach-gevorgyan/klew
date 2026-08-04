@@ -1763,6 +1763,51 @@ decision that did not exist, which is worse than no reference — a reader
 following one finds nothing and concludes the reasoning was never written down.
 Write the entry when the code lands, not when somebody notices.
 
+## D043 — a report that cannot say when it ran
+
+**Status:** accepted
+**Date:** 2026-08-04
+
+**Context:** `generated_at` defaulted to `0`. `--now` existed to pin the clock
+for a reproducible run, and nothing ever read the real one — so every report
+Klew has produced was stamped 1 January 1970. The viewer noticed the absurd
+date and hid it, which meant the bug was invisible from both ends: the JSON
+carried a wrong number and the HTML carried none.
+
+A report that cannot say when it was produced cannot go in a validation file.
+Neither can one that cannot say how long it took, on what, or on which machine
+— the questions asked when a report is filed rather than when it is read.
+
+**Decision:** the clock defaults to the system clock; `--now` still overrides
+it. `AuditResult` gains two `serde(default)` fields, and `SCHEMA_VERSION`
+becomes **0.5.0**:
+
+* `duration_ms` — wall clock for the run
+* `platform` — `"windows x86_64"`
+
+**Both are stamped by the caller after `audit::run` returns, never measured
+inside it.** This is the part worth keeping. `audit::run` must produce identical
+bytes for identical code: that property is what lets the suite compare whole
+reports, which catches more than any assertion written by hand. A duration
+measured inside the analysis would put a number that changes on every run into
+every one of those comparisons, and the suite would have to either tolerate
+flakiness or stop comparing whole reports. A test asserts the two fields come
+back at their defaults and that two runs serialise identically.
+
+**No timezone is recorded, and no dependency was added for one.** `std` has no
+timezone API; `chrono` and `time` both exist to supply it. The report stores
+UTC seconds and the viewer renders local time, reading the zone from the
+browser — which is the reader's zone, and the reader's is the one that matters.
+A report read in Basel should say Basel time whichever machine produced it. If
+the *producing* machine's zone is ever genuinely needed, that is the point to
+ask about a dependency, not before.
+
+**Consequences:** a 0.4.0 consumer still parses a 0.5.0 report — both fields
+default. The bump is honest rather than forced: the shape grew. `platform` is
+deliberately coarse — OS and architecture, from `std::env::consts`, compiled in.
+A hostname or username would say more and would put the client's machine into a
+file that leaves the client's building.
+
 ---
 
 ## Template for new entries

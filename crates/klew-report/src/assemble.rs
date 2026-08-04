@@ -89,6 +89,11 @@ pub fn build(input: ReportInput) -> AuditResult {
     let metrics: ProjectMetrics = input.analysis.project.clone();
 
     AuditResult {
+        // Both stamped by the caller once the run is over. Measuring them here
+        // would make every whole-report comparison in the suite depend on the
+        // machine and the moment.
+        duration_ms: 0,
+        platform: String::new(),
         checks: input.checks,
         logs: input.logs,
         artifacts: input.artifacts,
