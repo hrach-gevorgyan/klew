@@ -30,6 +30,9 @@
   /* One accent: the selected view, a meter fill, and nothing else. */
   --accent: #1f6f78;
   --warn: #9c3a24;
+  /* Passing is a state, not the absence of one. Muted grey made a clean
+     study look unexamined. */
+  --good: #2f7d55;
 
   /* Severity is an ordered scale, not five identities, so it is one
      sequential ramp. Validated: monotonic lightness; the two palest steps sit
@@ -45,7 +48,8 @@
   --sans: system-ui, -apple-system, "Segoe UI", Roboto, Helvetica, sans-serif;
 
   --rail: 12rem;
-  --pad: 2.25rem;
+  --pad: 2rem;
+  --detail: 26rem;
 }
 
 @media (prefers-color-scheme: dark) {
@@ -60,6 +64,7 @@
     --hairline-2: #1d2225;
     --accent: #5fb3ba;
     --warn: #dd9a7d;
+    --good: #6dbd8c;
     /* Stepped for the dark surface and validated against it, not inverted. */
     --sev-1: #77645e;
     --sev-2: #96685a;
@@ -151,7 +156,7 @@ h3 {
 }
 h3:first-of-type { margin-top: 1.3rem; }
 
-p { margin: 0 0 0.7rem; max-width: 46rem; }
+p { margin: 0 0 0.7rem; max-width: 58rem; }
 .lede { color: var(--ink-2); }
 .note { color: var(--muted); font-size: 0.86rem; }
 .empty { color: var(--muted); }
@@ -189,7 +194,7 @@ td.num { font-family: var(--mono); font-variant-numeric: tabular-nums; text-alig
 
 /* ------------------------------------------------------------------- meter */
 
-.meters { display: grid; gap: 0.9rem; max-width: 42rem; }
+.meters { display: grid; gap: 0.9rem; max-width: 52rem; }
 .meter { display: grid; grid-template-columns: 1fr auto; gap: 0.2rem 1rem; }
 .meter b { font-weight: 600; font-size: 0.9rem; }
 .meter .pct { font-family: var(--mono); font-size: 0.9rem; font-variant-numeric: tabular-nums; }
@@ -200,7 +205,7 @@ td.num { font-family: var(--mono); font-variant-numeric: tabular-nums; text-alig
 
 /* -------------------------------------------------------------------- bars */
 
-.bars { display: grid; gap: 0.35rem; max-width: 42rem; }
+.bars { display: grid; gap: 0.35rem; max-width: 52rem; }
 .bar { display: grid; grid-template-columns: 9.5rem 1fr 2.5rem; align-items: center; gap: 0.8rem; }
 .bar .lab { font-family: var(--mono); font-size: 0.78rem; color: var(--ink-2); }
 .bar .track { height: 0.6rem; }
@@ -255,7 +260,7 @@ td.num { font-family: var(--mono); font-variant-numeric: tabular-nums; text-alig
 .dot { width: 0.5rem; height: 0.5rem; border-radius: 50%; display: inline-block; flex: 0 0 auto; }
 .sev-word { font-size: 0.74rem; color: var(--muted); }
 
-.strip { display: flex; height: 0.4rem; border-radius: 2px; overflow: hidden; gap: 2px; max-width: 42rem; }
+.strip { display: flex; height: 0.4rem; border-radius: 2px; overflow: hidden; gap: 2px; max-width: 52rem; }
 .strip span { display: block; }
 .strip-key { display: flex; flex-wrap: wrap; gap: 0.3rem 1.1rem; margin-top: 0.55rem; font-size: 0.8rem; color: var(--ink-2); }
 .strip-key i { width: 0.5rem; height: 0.5rem; border-radius: 50%; display: inline-block; margin-right: 0.4rem; }
@@ -368,6 +373,109 @@ footer {
   stroke-dasharray: 3 3;
   stroke-width: 1.2;
 }
-/* A node is worth pointing at, so it says so on hover — but everything it
-   says is also in the tables below. Nothing lives only here. */
-.graph g:hover .g-node { fill: var(--ink); font-weight: 600; }
+/* Hovering a name lights its own lines. Everything the picture says is also
+   in the tables below — nothing lives only here — but which lines belong to
+   which name is exactly what a diagram is for, and it has to be answerable
+   without counting curves. */
+.g-group { cursor: pointer; }
+.g-group:hover .g-node,
+.g-group:focus .g-node,
+.g-group.lit .g-node { fill: var(--ink); font-weight: 600; }
+.g-group:focus { outline: none; }
+.g-group:focus .g-node { text-decoration: underline; }
+.g-group.dim .g-node { opacity: 0.28; }
+
+.g-link.lit { stroke: var(--accent); opacity: 1; stroke-width: 1.6; }
+.g-link.lit.broken { stroke: var(--warn); opacity: 1; }
+.g-link.dim { opacity: 0.08; }
+
+/* ------------------------------------------------------------------ links */
+
+/* Every name in the report is a question you can ask. Styled as text rather
+   than as a button, because a page of buttons is a page nobody reads — the
+   underline appears on hover, and the cursor says the rest. */
+.elink {
+  appearance: none;
+  border: 0;
+  background: none;
+  padding: 0;
+  font: inherit;
+  color: inherit;
+  cursor: pointer;
+  text-align: left;
+  border-bottom: 1px solid transparent;
+}
+.elink:hover { border-bottom-color: var(--accent); color: var(--accent); }
+.elink:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+td .elink, .linkrow .elink, .chain .elink { font-family: var(--mono); font-size: 0.8rem; }
+.where.elink { font-family: var(--mono); font-size: 0.76rem; color: var(--muted); }
+.where.elink:hover { color: var(--accent); }
+.linkrow { display: inline-flex; flex-wrap: wrap; gap: 0.15rem 0.7rem; }
+.linklist { display: flex; flex-wrap: wrap; gap: 0.2rem 0.9rem; }
+
+/* ------------------------------------------------------------------ green */
+
+/* What passed, said as plainly as what did not. */
+.ok-strong { color: var(--good); font-weight: 600; }
+.state.ok { color: var(--good); }
+
+.passed { display: flex; flex-wrap: wrap; gap: 0.3rem 1.4rem; max-width: 58rem; }
+.pass { display: inline-flex; align-items: baseline; gap: 0.35rem; font-size: 0.82rem; }
+.pass .tick { color: var(--good); font-size: 0.8rem; }
+
+/* ----------------------------------------------------------------- detail */
+
+/* The second view: what a name is, where it came from, what depends on it,
+   and what the checks said. A panel rather than a page, because the question
+   is always asked while reading something else. */
+.detail {
+  position: fixed;
+  top: 0;
+  right: 0;
+  bottom: 0;
+  width: var(--detail);
+  max-width: 100vw;
+  overflow-y: auto;
+  background: var(--surface);
+  border-left: 1px solid var(--hairline);
+  padding: 1.4rem 1.5rem 3rem;
+  z-index: 20;
+}
+.detail[hidden] { display: none; }
+body.has-detail .content { padding-right: calc(var(--detail) + 1.5rem); }
+
+.detail-head { display: flex; align-items: flex-start; justify-content: space-between; gap: 1rem; }
+.detail-head h2 { margin: 0.1rem 0 0; font-size: 1.05rem; font-family: var(--mono); overflow-wrap: anywhere; }
+.detail-kind {
+  font-size: 0.66rem;
+  font-weight: 600;
+  letter-spacing: 0.1em;
+  text-transform: uppercase;
+  color: var(--muted);
+}
+.detail-close {
+  appearance: none;
+  border: 0;
+  background: none;
+  font: inherit;
+  font-size: 0.8rem;
+  color: var(--muted);
+  cursor: pointer;
+  padding: 0.2rem 0;
+  flex: 0 0 auto;
+}
+.detail-close:hover { color: var(--ink); }
+.detail-body h3 { margin: 1.4rem 0 0.5rem; }
+.detail-body p { max-width: none; }
+.detail-body table { font-size: 0.82rem; }
+
+.detail-finding { padding: 0.5rem 0; border-bottom: 1px solid var(--hairline-2); }
+.detail-finding:last-child { border-bottom: 0; }
+.detail-finding .top { display: flex; align-items: center; gap: 0.45rem; }
+.detail-finding .title { margin: 0.15rem 0 0; font-size: 0.86rem; font-weight: 600; }
+.detail-finding .why { margin: 0.2rem 0 0; font-size: 0.82rem; color: var(--ink-2); }
+
+@media (max-width: 62rem) {
+  .detail { width: 100vw; border-left: 0; }
+  body.has-detail .content { padding-right: var(--pad); }
+}

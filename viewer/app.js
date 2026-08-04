@@ -491,6 +491,32 @@
    * colour is needed to say which stage a node is in. Only a link Klew could
    * not verify is drawn differently — dashed and in the warn ink — because
    * that is the one distinction a reader has to act on. */
+  /* Dims everything not touching the given id. Passing null clears it. */
+  function highlight(root, id) {
+    var links = root.querySelectorAll(".g-link");
+    var groups = root.querySelectorAll(".g-group");
+    var lit = {};
+
+    for (var i = 0; i < links.length; i += 1) {
+      var link = links[i];
+      var from = link.getAttribute("data-from");
+      var to = link.getAttribute("data-to");
+      var touches = id !== null && (from === String(id) || to === String(id));
+      var base = (link.getAttribute("class") || "").replace(/ (lit|dim)/g, "");
+      link.setAttribute("class", base + (id === null ? "" : touches ? " lit" : " dim"));
+      if (touches) {
+        lit[from] = true;
+        lit[to] = true;
+      }
+    }
+
+    for (var j = 0; j < groups.length; j += 1) {
+      var group = groups[j];
+      var own = group.getAttribute("data-id");
+      group.setAttribute("class", "g-group" + (id === null ? "" : lit[own] ? " lit" : " dim"));
+    }
+  }
+
   function dependencyGraph() {
     var links = dependencyEdges();
     var columns = [[], [], [], []];
@@ -568,9 +594,9 @@
       order(false);
     }
 
-    var ROW_H = 24;
+    var ROW_H = 26;
     var PAD_Y = 28;
-    var GUTTER = 74;
+    var GUTTER = 96;
 
     /* Column widths from the longest name actually in them, so links start
      * clear of the text instead of running through it. The old fixed 150px
@@ -610,7 +636,9 @@
       role: "img",
       "aria-label": "Dependency graph from study inputs through SDTM and ADaM to outputs",
     });
-    root.style.maxWidth = width + "px";
+    // No max width. The diagram is what this view is for, so it takes the
+    // width it is given and the viewBox scales the labels up with it — pinning
+    // it to its intrinsic size left it small on every screen worth using.
     root.style.overflow = "visible";
 
     STAGES.forEach(function (stage, index) {
@@ -645,6 +673,9 @@
           d: path,
           class: "g-link" + (link.broken ? " broken" : ""),
           fill: "none",
+          // Both ends, so hovering either can light this line.
+          "data-from": String(link.from.id),
+          "data-to": String(link.to.id),
         })
       );
     });
@@ -665,6 +696,20 @@
           .map(function (l) { return label(l.to); });
         title.textContent =
           name + (feeds.length ? "\nfeeds " + feeds.join(", ") : "\nnothing downstream");
+
+        /* Hovering a name lights its own lines and dims the rest. Without
+         * this the picture answers "how tangled is this study" rather than
+         * "where does this one thing go", which is the question people
+         * actually arrive with. */
+        group.setAttribute("class", "g-group");
+        group.setAttribute("tabindex", "0");
+        group.setAttribute("data-id", String(entity.id));
+        group.addEventListener("mouseenter", function () { highlight(root, entity.id); });
+        group.addEventListener("mouseleave", function () { highlight(root, null); });
+        group.addEventListener("focus", function () { highlight(root, entity.id); });
+        group.addEventListener("blur", function () { highlight(root, null); });
+        group.addEventListener("click", function () { openDetail(entity.id); });
+
         group.appendChild(title);
         group.appendChild(text);
         root.appendChild(group);
@@ -709,8 +754,8 @@
         var names = Object.keys(sources).sort();
         var broken = !names.length || !verified(target.resolution);
         return [
-          el("span", { class: "key", text: target.name }),
-          by.map(label).join(", ") || "—",
+          entityLink(target),
+          by.length ? linkRow(by) : "—",
           names.join(", ") || "nothing Klew could follow",
           el("span", { class: "state " + (broken ? "bad" : "ok"), text: broken ? "not traced" : "traced" }),
         ];
@@ -745,7 +790,7 @@
 
       var node = el("div", { class: "chain" }, [
         el("div", {}, [
-          el("span", { class: "name", text: label(out) }),
+          entityLink(out, label(out)),
           el("span", {
             class: "state " + (d.traceable ? "ok" : "bad"),
             text: "  " + (d.traceable ? "traced to source" : "not traceable"),
@@ -906,8 +951,8 @@
     var rows = (DATA.qc_coverage || []).map(function (c) {
       var by = c.qc_programs.map(function (id) { return label(byId[id]); }).join(", ");
       return [
-        el("span", { class: "key", text: (byId[c.dataset] || {}).name || "?" }),
-        by || "—",
+        entityLink(byId[c.dataset]),
+        c.qc_programs.length ? linkRow(c.qc_programs.map(function (id) { return byId[id]; })) : "—",
         el("span", { class: "state " + (by ? "ok" : "bad"), text: by ? "validated" : "not validated" }),
       ];
     });
@@ -927,8 +972,8 @@
           outs.map(function (d) {
             var checked = (d.programs || []).filter(function (p) { return qc[p]; });
             return [
-              el("span", { class: "key", text: label(byId[d.output]) }),
-              (d.programs || []).map(function (p) { return label(byId[p]); }).join(", "),
+              entityLink(byId[d.output]),
+              linkRow((d.programs || []).map(function (p) { return byId[p]; })),
               el("span", {
                 class: "state " + (checked.length ? "ok" : "bad"),
                 text: checked.length ? "validated" : "not validated",
@@ -949,7 +994,7 @@
       .map(function (p) {
         var m = p.metrics || {};
         return [
-          el("span", { class: "key", text: label(p) }),
+          entityLink(p),
           (p.role || "—").replace(/([a-z])([A-Z])/g, "$1 $2").toLowerCase(),
           el("span", { class: "num", text: String(m.loc === undefined ? "" : m.loc) }),
           el("span", { class: "num", text: String(m.cyclomatic_complexity === undefined ? "" : m.cyclomatic_complexity) }),
@@ -970,8 +1015,8 @@
       .map(function (m) {
         var metrics = m.metrics || {};
         return [
-          el("span", { class: "key", text: "%" + m.name }),
-          el("span", { class: "where", text: m.defined_at ? where(m.defined_at) : "—" }),
+          entityLink(m, "%" + m.name),
+          m.defined_at ? whereLink(m.defined_at) : el("span", { class: "dim", text: "—" }),
           el("span", { class: "num", text: String(metrics.macro_param_count === null || metrics.macro_param_count === undefined ? "" : metrics.macro_param_count) }),
           el("span", { class: "num", text: String(metrics.loc === undefined ? "" : metrics.loc) }),
           el("span", { class: "num", text: String(calls[m.id] || 0) }),
@@ -989,9 +1034,9 @@
       })
       .map(function (e) {
         return [
-          el("span", { class: "key", text: "%" + ((byId[e.to] || {}).name || "?") }),
-          label(byId[e.from]),
-          el("span", { class: "where", text: where(e.at) }),
+          entityLink(byId[e.to], "%" + ((byId[e.to] || {}).name || "?")),
+          entityLink(byId[e.from]),
+          whereLink(e.at),
         ];
       });
     return rows.length ? table(["macro", "called from", "at"], rows) : el("p", { class: "empty", text: "No macro calls found." });
@@ -1006,8 +1051,8 @@
       .sort(function (a, b) { return a.name.localeCompare(b.name); })
       .map(function (f) {
         return [
-          el("span", { class: "key", text: f.name }),
-          el("span", { class: "where", text: f.defined_at ? where(f.defined_at) : "not defined here" }),
+          entityLink(f),
+          f.defined_at ? whereLink(f.defined_at) : el("span", { class: "dim", text: "not defined here" }),
           el("span", { class: "num", text: String(uses[f.id] || 0) }),
         ];
       });
@@ -1037,7 +1082,7 @@
         if (/^[a-z]:[\\/]users[\\/]/i.test(path) || /[\\/]home[\\/]/i.test(path)) notes.push("personal path");
         if (!verified(lib.resolution)) notes.push("built at run time");
         return [
-          el("span", { class: "key", text: lib.name }),
+          entityLink(lib),
           el("span", { class: "where", text: path }),
           el("span", { class: "num", text: String(Object.keys(used[lib.name] || {}).length) }),
           notes.join(", "),
@@ -1098,7 +1143,7 @@
       });
       node.appendChild(rows);
     } else if (f.locations && f.locations.length) {
-      node.appendChild(el("p", { class: "where", text: where(f.locations[0]) }));
+      node.appendChild(el("p", {}, [whereLink(f.locations[0])]));
     }
 
     if (f.summary) node.appendChild(el("p", { class: "concl", text: f.summary }));
@@ -1112,8 +1157,28 @@
   }
 
   function viewIssues(root) {
+    /* The balance first. A report that opens on a list of problems reads as
+     * an accusation, and gives no way to see the twenty-one checks that
+     * looked at this study and found nothing — which is most of the evidence
+     * that it is in good shape. */
+    var ran = (DATA.checks || []).filter(function (c) { return c.ran; });
+    var clear = ran.filter(function (c) { return c.instances === 0; }).length;
+
+    root.appendChild(
+      el("p", { class: "lede" }, [
+        el("b", { class: "ok-strong", text: clear + " of " + ran.length + " checks passed" }),
+        el("span", {
+          text: PROBLEMS.length
+            ? ".  The other " + PROBLEMS.length + " found something, grouped by family below."
+            : ".  Nothing to fix.",
+        }),
+      ])
+    );
+
     if (!PROBLEMS.length) {
-      root.appendChild(el("p", { class: "empty", text: "Every check passed." }));
+      root.appendChild(
+        el("p", { class: "state ok-strong", text: "Every check that ran found nothing." })
+      );
     }
 
     var families = {};
@@ -1130,24 +1195,41 @@
         .forEach(function (f) { root.appendChild(findingNode(f)); });
     });
 
-    // The whole catalogue, so the pass rate on Overview has a denominator a
-    // reader can take apart.
+    /* What passed, shown as plainly as what did not. A report that only
+     * lists problems reads as a list of accusations, and a reader has no way
+     * to see the twenty-one checks that looked at their study and found
+     * nothing — which is most of the evidence that it is in good shape. */
     var checks = DATA.checks || [];
     if (checks.length) {
       var passed = checks.filter(function (c) { return c.ran && c.instances === 0; });
       var skipped = checks.filter(function (c) { return !c.ran; });
-      root.appendChild(
-        el("details", {}, [
-          el("summary", {
-            text: plural(passed.length, "check") + " found nothing" +
-              (skipped.length ? ", " + skipped.length + " did not run" : ""),
-          }),
-          el("p", { class: "key dim", text: passed.map(function (c) { return c.rule; }).join("  ") || "none" }),
-          skipped.length
-            ? el("p", { class: "key dim", text: "did not run:  " + skipped.map(function (c) { return c.rule; }).join("  ") })
-            : null,
-        ])
-      );
+
+      root.appendChild(el("h3", { text: "Passed — " + plural(passed.length, "check") + " found nothing" }));
+      var grid = el("div", { class: "passed" });
+      passed
+        .slice()
+        .sort(function (a, b) { return a.rule.localeCompare(b.rule); })
+        .forEach(function (c) {
+          grid.appendChild(
+            el("span", { class: "pass" }, [
+              el("span", { class: "tick", text: "✓" }),
+              el("span", { class: "key", text: c.rule }),
+            ])
+          );
+        });
+      root.appendChild(grid);
+
+      if (skipped.length) {
+        root.appendChild(
+          el("p", {
+            class: "note",
+            text:
+              plural(skipped.length, "check") + " did not run: " +
+              skipped.map(function (c) { return c.rule; }).join(", ") +
+              ". Neither a pass nor a failure.",
+          })
+        );
+      }
     }
 
     if (LIMITS.length) {
@@ -1267,6 +1349,251 @@
     }
 
     picker.addEventListener("change", draw);
+  }
+
+
+  // ------------------------------------------------------------------ detail
+
+  /* Everything in this report is a name, and every name is worth asking a
+   * second question about. Clicking one opens this: what it is, where it came
+   * from, what depends on it, and what the checks said about it.
+   *
+   * A panel rather than a new page, because the question is always "and what
+   * about this one" while you are already reading something else. */
+  var drawer = null;
+
+  function closeDetail() {
+    if (drawer) drawer.setAttribute("hidden", "hidden");
+    document.body.classList.remove("has-detail");
+  }
+
+  function detailHost() {
+    if (drawer) return drawer;
+    drawer = el("aside", { id: "klew-detail", class: "detail" });
+    document.body.appendChild(drawer);
+    document.addEventListener("keydown", function (event) {
+      if (event.key === "Escape") closeDetail();
+    });
+    return drawer;
+  }
+
+  /* A clickable name. Used everywhere an entity is shown, so there is nowhere
+   * in the report where a name is a dead end. */
+  /* Several names in one cell, each its own link. */
+  function linkRow(entities) {
+    var wrap = el("span", { class: "linkrow" });
+    entities.filter(Boolean).forEach(function (e) { wrap.appendChild(entityLink(e)); });
+    return wrap;
+  }
+
+  function entityLink(entity, text) {
+    if (!entity) return el("span", { text: text || "?" });
+    var node = el("button", {
+      type: "button",
+      class: "elink",
+      text: text || label(entity),
+    });
+    node.addEventListener("click", function () {
+      openDetail(entity.id);
+    });
+    return node;
+  }
+
+  /* A clickable `file:line`. Opens the program it points into, so a location
+   * behaves like every other name rather than being the one dead end. */
+  function whereLink(span) {
+    if (!span) return el("span", {});
+    var path = fileById[span.file];
+    var program = (DATA.entities || []).find(function (e) {
+      return (
+        e.kind === "Program" &&
+        (e.raw_name === path || e.name === String(path).toUpperCase())
+      );
+    });
+    if (!program) return el("span", { class: "where", text: where(span) });
+
+    var node = el("button", { type: "button", class: "where elink", text: where(span) });
+    node.addEventListener("click", function () {
+      openDetail(program.id);
+    });
+    return node;
+  }
+
+  function openDetail(id) {
+    var entity = byId[id];
+    if (!entity) return;
+
+    var host = detailHost();
+    host.textContent = "";
+    host.removeAttribute("hidden");
+    document.body.classList.add("has-detail");
+
+    var close = el("button", { type: "button", class: "detail-close", text: "Close" });
+    close.addEventListener("click", closeDetail);
+
+    host.appendChild(
+      el("div", { class: "detail-head" }, [
+        el("div", {}, [
+          el("div", { class: "detail-kind", text: kindWord(entity) }),
+          el("h2", { text: label(entity) }),
+        ]),
+        close,
+      ])
+    );
+
+    var body = el("div", { class: "detail-body" });
+    host.appendChild(body);
+    safely(function (into) {
+      detailFor(entity, into);
+    }, body);
+  }
+
+  function kindWord(entity) {
+    if (entity.kind === "Program") {
+      return (entity.role || "program")
+        .replace(/([a-z])([A-Z])/g, "$1 $2")
+        .toLowerCase();
+    }
+    if (entity.kind === "Macro") return entity.is_external ? "macro, defined elsewhere" : "macro";
+    if (entity.kind === "Format") return entity.is_external ? "format, defined elsewhere" : "format";
+    if (entity.kind === "MacroVariable") return "macro variable";
+    return entity.kind.toLowerCase();
+  }
+
+  function detailFor(entity, body) {
+    if (entity.defined_at) {
+      body.appendChild(el("h3", { text: "Defined at" }));
+      body.appendChild(el("p", {}, [whereLink(entity.defined_at)]));
+    }
+    if (!verified(entity.resolution)) {
+      body.appendChild(
+        el("p", {
+          class: "note",
+          text:
+            "Written in the code as " +
+            (entity.raw_name || "?") +
+            ". Klew could not work out what that resolves to, so what follows is what it could follow and no more.",
+        })
+      );
+    }
+
+    var reads = [];
+    var writes = [];
+    var calls = [];
+    var uses = [];
+    var upstream = [];
+
+    (edgesFrom[entity.id] || []).forEach(function (e) {
+      var target = byId[e.to];
+      if (!target) return;
+      if (e.kind === "Reads") reads.push(target);
+      else if (e.kind === "Writes") writes.push(target);
+      else if (e.kind === "Calls" || e.kind === "Includes") calls.push(target);
+      else if (e.kind === "UsesFormat" || e.kind === "UsesMacroVar") uses.push(target);
+    });
+    (edgesTo[entity.id] || []).forEach(function (e) {
+      var from = byId[e.from];
+      if (from) upstream.push(from);
+    });
+
+    function linkList(title, list) {
+      var unique = {};
+      list.filter(Boolean).forEach(function (e) {
+        unique[e.id] = e;
+      });
+      var members = Object.keys(unique).map(function (k) {
+        return unique[k];
+      });
+      if (!members.length) return;
+      body.appendChild(el("h3", { text: title }));
+      var wrap = el("p", { class: "linklist" });
+      members
+        .sort(function (a, b) {
+          return label(a).localeCompare(label(b));
+        })
+        .forEach(function (e) {
+          wrap.appendChild(entityLink(e));
+        });
+      body.appendChild(wrap);
+    }
+
+    linkList("Reads", reads);
+    linkList("Writes", writes);
+    linkList("Calls and includes", calls);
+    linkList("Uses", uses);
+    linkList(entity.kind === "Program" ? "Called or included by" : "Used by", upstream);
+
+    var m = entity.metrics;
+    if (m) {
+      body.appendChild(el("h3", { text: "Measured" }));
+      body.appendChild(
+        plainRows([
+          ["Lines", String(m.loc)],
+          ["Comments", m.comment_lines + " of " + m.loc + " lines"],
+          ["Complexity", String(m.cyclomatic_complexity)],
+          ["Deepest nesting", String(m.max_nesting_depth)],
+          ["Used by", String(m.fan_in)],
+        ])
+      );
+    }
+
+    /* Findings that name this thing. Matched on the id where a rule carries
+     * it and on the name otherwise, because not every rule records an entity
+     * and a reader does not care which did. */
+    var name = label(entity);
+    var mine = FINDINGS.filter(function (f) {
+      if ((f.entities || []).indexOf(entity.id) !== -1) return true;
+      if (String(f.title).indexOf(name) !== -1) return true;
+      return (f.instances || []).some(function (i) {
+        return (
+          String(i.label).indexOf(name) !== -1 ||
+          (i.at && fileById[i.at.file] === entity.raw_name)
+        );
+      });
+    });
+
+    body.appendChild(el("h3", { text: "What the checks said" }));
+    if (!mine.length) {
+      // The good news, said out loud. A blank space here reads as "not
+      // checked", which is the opposite of what it means.
+      body.appendChild(
+        el("p", { class: "state ok-strong", text: "Nothing to fix — every check that looked at this passed." })
+      );
+    } else {
+      mine.forEach(function (f) {
+        body.appendChild(
+          el("div", { class: "detail-finding" }, [
+            el("div", { class: "top" }, [
+              severityDot(f.severity),
+              el("span", { class: "sev-word", text: f.severity.toLowerCase() }),
+              el("span", { class: "id", text: f.rule }),
+            ]),
+            el("p", { class: "title", text: f.title }),
+            f.remedy ? el("p", { class: "why", text: f.remedy }) : null,
+          ])
+        );
+      });
+    }
+
+    var impact = (DATA.impact || []).find(function (i) {
+      return i.entity === entity.id;
+    });
+    if (impact && impact.downstream_programs.length) {
+      body.appendChild(el("h3", { text: "If this changes" }));
+      var wrap = el("p", { class: "linklist" });
+      impact.downstream_programs.forEach(function (id) {
+        wrap.appendChild(entityLink(byId[id]));
+      });
+      body.appendChild(wrap);
+      if (impact.downstream_outputs.length) {
+        body.appendChild(
+          el("p", {
+            class: "note",
+            text: plural(impact.downstream_outputs.length, "output") + " could move.",
+          })
+        );
+      }
+    }
   }
 
   // ------------------------------------------------------------------ shell
