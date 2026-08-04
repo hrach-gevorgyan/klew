@@ -38,6 +38,15 @@ pub enum Aggregation {
 
 pub trait Rule: Send + Sync {
     fn id(&self) -> RuleId;
+    /// What this check is called on screen, in words a study lead reads
+    /// without asking. "Macros that nothing calls", not "DEAD001".
+    ///
+    /// Required, with no default, so a new rule cannot reach a report without
+    /// one. The ID is for filing a ticket; it was never a name.
+    fn name(&self) -> &'static str;
+    /// One line saying what the check looks for, in the same register — the
+    /// answer to "what does this one actually do?".
+    fn looks_for(&self) -> &'static str;
     fn category(&self) -> FindingCategory;
     /// How this rule's findings collapse. See [`Aggregation`].
     fn aggregation(&self) -> Aggregation {

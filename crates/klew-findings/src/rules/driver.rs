@@ -90,6 +90,12 @@ impl Rule for DriverOrder {
     fn id(&self) -> RuleId {
         RuleId::new("RISK006")
     }
+    fn name(&self) -> &'static str {
+        "Programs run in an order the data contradicts"
+    }
+    fn looks_for(&self) -> &'static str {
+        "A driver that runs a program before the one that builds the data it reads"
+    }
     fn category(&self) -> FindingCategory {
         FindingCategory::Risk
     }
@@ -231,6 +237,12 @@ pub struct UnreachableProgram;
 impl Rule for UnreachableProgram {
     fn id(&self) -> RuleId {
         RuleId::new("DEAD004")
+    }
+    fn name(&self) -> &'static str {
+        "Programs nothing runs"
+    }
+    fn looks_for(&self) -> &'static str {
+        "Programs no driver reaches, so whatever they produce is from whenever somebody last ran them by hand"
     }
     fn aggregation(&self) -> crate::rule::Aggregation {
         crate::rule::Aggregation::PerRule

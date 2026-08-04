@@ -17,6 +17,12 @@ impl Rule for MissingHeader {
     fn id(&self) -> RuleId {
         RuleId::new("DOC001")
     }
+    fn name(&self) -> &'static str {
+        "Programs with no explanation at the top"
+    }
+    fn looks_for(&self) -> &'static str {
+        "Programs with no header saying what they do, what they produce, or which part of the plan they come from"
+    }
     fn aggregation(&self) -> crate::rule::Aggregation {
         crate::rule::Aggregation::PerRule
     }
@@ -83,6 +89,12 @@ pub struct UndocumentedMacro;
 impl Rule for UndocumentedMacro {
     fn id(&self) -> RuleId {
         RuleId::new("DOC002")
+    }
+    fn name(&self) -> &'static str {
+        "Shared code with no explanation"
+    }
+    fn looks_for(&self) -> &'static str {
+        "Macros with nothing written down about what they do or what to pass them"
     }
     fn aggregation(&self) -> crate::rule::Aggregation {
         crate::rule::Aggregation::PerRule
@@ -178,6 +190,12 @@ pub struct LowCommentRatio;
 impl Rule for LowCommentRatio {
     fn id(&self) -> RuleId {
         RuleId::new("DOC003")
+    }
+    fn name(&self) -> &'static str {
+        "Long programs with almost nothing written in them"
+    }
+    fn looks_for(&self) -> &'static str {
+        "Programs long enough to need explaining that carry almost no comments"
     }
     fn aggregation(&self) -> crate::rule::Aggregation {
         crate::rule::Aggregation::PerRule

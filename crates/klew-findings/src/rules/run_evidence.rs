@@ -132,6 +132,12 @@ impl Rule for MissingLog {
     fn id(&self) -> RuleId {
         RuleId::new("RUN001")
     }
+    fn name(&self) -> &'static str {
+        "Programs with no run log"
+    }
+    fn looks_for(&self) -> &'static str {
+        "Programs with no log to show they were run, other than setup files and shared code, which produce none"
+    }
     fn aggregation(&self) -> crate::rule::Aggregation {
         crate::rule::Aggregation::PerRule
     }
@@ -194,6 +200,12 @@ impl Rule for MissingListing {
     fn id(&self) -> RuleId {
         RuleId::new("RUN002")
     }
+    fn name(&self) -> &'static str {
+        "Comparisons with nothing kept to show for them"
+    }
+    fn looks_for(&self) -> &'static str {
+        "Checking programs whose comparison output was not saved, so what it found exists nowhere a reviewer can read"
+    }
     fn aggregation(&self) -> crate::rule::Aggregation {
         crate::rule::Aggregation::PerRule
     }
@@ -255,6 +267,12 @@ pub struct OrphanedArtifact;
 impl Rule for OrphanedArtifact {
     fn id(&self) -> RuleId {
         RuleId::new("RUN003")
+    }
+    fn name(&self) -> &'static str {
+        "Logs belonging to no program"
+    }
+    fn looks_for(&self) -> &'static str {
+        "Run logs named for a program that no longer exists, usually left behind when one was renamed"
     }
     fn aggregation(&self) -> crate::rule::Aggregation {
         crate::rule::Aggregation::PerRule
@@ -343,6 +361,12 @@ impl Rule for EmptyArtifact {
     fn id(&self) -> RuleId {
         RuleId::new("RUN004")
     }
+    fn name(&self) -> &'static str {
+        "Files that exist and hold nothing"
+    }
+    fn looks_for(&self) -> &'static str {
+        "Logs, listings or results of zero size, which pass every check that the file is there"
+    }
     fn aggregation(&self) -> crate::rule::Aggregation {
         crate::rule::Aggregation::PerRule
     }
@@ -417,6 +441,12 @@ pub struct EmptyProgram;
 impl Rule for EmptyProgram {
     fn id(&self) -> RuleId {
         RuleId::new("RUN005")
+    }
+    fn name(&self) -> &'static str {
+        "Files that look like programs and are not"
+    }
+    fn looks_for(&self) -> &'static str {
+        "Files with nothing in them but comments, left behind when a program was emptied rather than deleted"
     }
     fn aggregation(&self) -> crate::rule::Aggregation {
         crate::rule::Aggregation::PerRule
@@ -505,6 +535,12 @@ impl Rule for MissingDeliverable {
     fn id(&self) -> RuleId {
         RuleId::new("RUN006")
     }
+    fn name(&self) -> &'static str {
+        "Results that were produced and are not there"
+    }
+    fn looks_for(&self) -> &'static str {
+        "Files a program writes which are absent from the output folder"
+    }
     fn aggregation(&self) -> crate::rule::Aggregation {
         crate::rule::Aggregation::PerRule
     }
@@ -592,6 +628,12 @@ pub struct UnexplainedOutput;
 impl Rule for UnexplainedOutput {
     fn id(&self) -> RuleId {
         RuleId::new("RUN007")
+    }
+    fn name(&self) -> &'static str {
+        "Files nothing in this study builds"
+    }
+    fn looks_for(&self) -> &'static str {
+        "Results in the output folder that no program here produces, which may come from elsewhere or be left over"
     }
     fn aggregation(&self) -> crate::rule::Aggregation {
         crate::rule::Aggregation::PerRule

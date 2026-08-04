@@ -28,6 +28,12 @@ impl Rule for RedundantSort {
     fn id(&self) -> RuleId {
         RuleId::new("EFF001")
     }
+    fn name(&self) -> &'static str {
+        "The same data sorted twice the same way"
+    }
+    fn looks_for(&self) -> &'static str {
+        "A dataset sorted by the same keys twice with nothing changed in between"
+    }
     fn aggregation(&self) -> crate::rule::Aggregation {
         crate::rule::Aggregation::PerRule
     }

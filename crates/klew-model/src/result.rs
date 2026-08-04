@@ -169,6 +169,12 @@ pub struct ConfigSnapshot {
 #[derive(Debug, Clone, PartialEq, serde::Serialize, serde::Deserialize)]
 pub struct CheckSummary {
     pub rule: crate::ids::RuleId,
+    /// What the check is called on screen. A check has to have a name before
+    /// it can have a status: a row reading `DEAD001 · ran · 11` tells a study
+    /// lead nothing they can act on.
+    pub name: String,
+    /// One line saying what it looks for, in the same register as the name.
+    pub looks_for: String,
     /// The family it is grouped under in the report: `GPP`, `SAFE`, `DUP`…
     pub family: String,
     pub category: crate::finding::FindingCategory,

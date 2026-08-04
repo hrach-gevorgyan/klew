@@ -501,6 +501,8 @@ fn audit_result() -> AuditResult {
         findings: vec![finding()],
         metrics: project_metrics(),
         checks: vec![klew_model::CheckSummary {
+            name: "Shared code that nothing calls".to_string(),
+            looks_for: "Macros defined here and never used".to_string(),
             rule: RuleId::new("DUP001"),
             family: "DUP".to_string(),
             category: FindingCategory::Maintainability,

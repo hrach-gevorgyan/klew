@@ -22,6 +22,12 @@ impl Rule for SuppressedLogging {
     fn id(&self) -> RuleId {
         RuleId::new("GPP021")
     }
+    fn name(&self) -> &'static str {
+        "Runs with the log switched off"
+    }
+    fn looks_for(&self) -> &'static str {
+        "Programs that suppress log messages, so the log proves nothing about what happened"
+    }
     fn aggregation(&self) -> crate::rule::Aggregation {
         crate::rule::Aggregation::PerRule
     }
@@ -99,6 +105,12 @@ impl Rule for ImplicitDatasetReference {
     fn id(&self) -> RuleId {
         RuleId::new("SAFE020")
     }
+    fn name(&self) -> &'static str {
+        "Data read before the program that builds it runs"
+    }
+    fn looks_for(&self) -> &'static str {
+        "A program reading a dataset the driver has not built yet, which silently uses last week's version"
+    }
     fn aggregation(&self) -> crate::rule::Aggregation {
         crate::rule::Aggregation::PerRule
     }
@@ -161,6 +173,12 @@ pub struct ReadBeforeWrite;
 impl Rule for ReadBeforeWrite {
     fn id(&self) -> RuleId {
         RuleId::new("SAFE021")
+    }
+    fn name(&self) -> &'static str {
+        "Steps that use whatever ran before them"
+    }
+    fn looks_for(&self) -> &'static str {
+        "Steps with no dataset named, which act on the most recently created one and change meaning when the order changes"
     }
     fn aggregation(&self) -> crate::rule::Aggregation {
         crate::rule::Aggregation::PerRule

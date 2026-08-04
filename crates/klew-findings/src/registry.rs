@@ -45,6 +45,8 @@ pub fn evaluate_with_checks(
         if disabled || (!rule.enabled_by_default() && !user_enabled(context, &name)) {
             checks.push(klew_model::CheckSummary {
                 rule: id.clone(),
+                name: rule.name().to_string(),
+                looks_for: rule.looks_for().to_string(),
                 family: family_of(&name),
                 category: rule.category(),
                 severity: rule.default_severity(),
@@ -71,6 +73,8 @@ pub fn evaluate_with_checks(
             .sum::<usize>();
         checks.push(klew_model::CheckSummary {
             rule: id.clone(),
+            name: rule.name().to_string(),
+            looks_for: rule.looks_for().to_string(),
             family: family_of(&name),
             category: rule.category(),
             severity,

@@ -28,6 +28,12 @@ impl Rule for InconsistentOptions {
     fn id(&self) -> RuleId {
         RuleId::new("GPP020")
     }
+    fn name(&self) -> &'static str {
+        "Settings that differ between programs"
+    }
+    fn looks_for(&self) -> &'static str {
+        "Study-wide options set differently in different files, so programs behave differently for no stated reason"
+    }
     fn aggregation(&self) -> crate::rule::Aggregation {
         crate::rule::Aggregation::PerRule
     }
@@ -122,6 +128,12 @@ pub struct WeakCompare;
 impl Rule for WeakCompare {
     fn id(&self) -> RuleId {
         RuleId::new("QC020")
+    }
+    fn name(&self) -> &'static str {
+        "Comparisons that allow differences"
+    }
+    fn looks_for(&self) -> &'static str {
+        "Checks set to tolerate a margin, or which do not list what differed, so they can pass while the numbers disagree"
     }
     fn aggregation(&self) -> crate::rule::Aggregation {
         crate::rule::Aggregation::PerRule
@@ -233,6 +245,12 @@ pub struct UncheckedCompare;
 impl Rule for UncheckedCompare {
     fn id(&self) -> RuleId {
         RuleId::new("QC021")
+    }
+    fn name(&self) -> &'static str {
+        "Comparisons whose result nothing reads"
+    }
+    fn looks_for(&self) -> &'static str {
+        "Checks that run and whose outcome is never tested, so a failure does not stop anything"
     }
     fn aggregation(&self) -> crate::rule::Aggregation {
         crate::rule::Aggregation::PerRule

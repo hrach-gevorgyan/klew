@@ -1590,6 +1590,63 @@ assumption fails silently is worse than one that is switched off on purpose.
 
 ---
 
+## D040 — A check has a name before it has a status, and fan-in on a utility macro measures the wrong thing
+**Status:** accepted
+**Date:** 2026-08-04
+
+**Context:** The human-readability spec sets one rule: *if a person outside the
+programming team cannot read a line and know what it means, that line is
+wrong.* Two things in the model failed it outright.
+
+**Every check was an identifier.** `checks` held
+`{rule, family, category, severity, instances, ran}` — 46 rows of `DEAD001 ·
+Maintainability · Low · 11 · true`. This is the P21-style coverage list, the
+thing a study lead most wants from the tool, and not one row said what had been
+checked.
+
+**Decision, part one:** `Rule` gains two required methods, `name()` and
+`looks_for()`, and `CheckSummary` carries both. Required, with no default, so
+the compiler stops a new rule reaching a report without them. `DEAD001` becomes
+*"Shared code that nothing calls"*, and *"Macros defined here and never used,
+which may be finished with or may be called in a way Klew cannot see."*
+
+The ID stays in the JSON for filing a ticket. It was never a name.
+
+**Decision, part two:** RISK001 no longer reports a macro that writes no data.
+
+On `abc001_study` it reported five: `%ASSERT_EXISTS` at 32 callers (Critical),
+and `%STYLE_OPEN`, `%STYLE_CLOSE`, `%STD_TITLES`, `%STD_FOOTNOTES` at 13 each
+(High). None of them writes a dataset. `%STD_TITLES` being wrong means every
+table has a wrong title, which somebody notices before lunch; `%STYLE_OPEN`
+being wrong means no output at all. Neither can put a wrong number in a result,
+which is the only thing RISK001 exists to say.
+
+Those five sat above the two findings that mattered — errors in three run logs,
+and two files that need each other — and a reader who scrolls past five Highs
+scrolls past the sixth.
+
+**This was the wrong measurement, not the wrong threshold.** Fan-in on a utility
+macro counts how widely a good idea was reused; every guideline in the industry
+asks for exactly that, and Klew was reporting it as a risk. Fan-in on a macro
+that derives a variable counts how many results one mistake reaches. Only the
+second is the sentence RISK001 writes.
+
+**Consequences:** abc001 goes from 2 Critical and 10 High to 1 Critical and 6
+High, and every one of the seven is something a person would act on. The
+`a_utility_macro_everything_calls_is_still_a_finding` test asserted the
+opposite and has been rewritten to assert the new behaviour, with the reversal
+recorded in it — a test that encodes a premise has to change when the premise
+does, and silently deleting it would lose the argument.
+
+A second test holds the line the exclusion must not cross: a macro that *does*
+write data still qualifies once the bar is low enough.
+
+Rejected: excluding macros by name, or by a "utility" flag in config. Both make
+Klew's judgement depend on what a shop calls things. Whether a macro writes a
+dataset is a fact in the graph.
+
+---
+
 ## Template for new entries
 
 ```

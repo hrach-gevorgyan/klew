@@ -129,18 +129,63 @@ fn adsl_feeding_every_table_is_not_a_finding() {
 }
 
 #[test]
-fn a_utility_macro_everything_calls_is_still_a_finding() {
-    // The trigger half, and the line the exclusion must not cross.
-    // %ASSERT_EXISTS breaks twelve places if it is wrong, and nothing about
-    // the study's design requires that.
+fn a_utility_macro_everything_calls_is_not_a_finding() {
+    // This test used to assert the opposite, and the premise was wrong.
+    //
+    // %ASSERT_EXISTS is called from 32 places, %STD_TITLES and the style
+    // macros from 13 each. None of them writes data, so none can put a wrong
+    // number in an output — if %STD_TITLES breaks, every table has a wrong
+    // title and somebody notices before lunch.
+    //
+    // Five findings saying "your shared code is shared" sat above the two that
+    // matter, and a reader who scrolls past five Highs scrolls past the sixth.
+    // The measurement was wrong, not the threshold: fan-in on a utility macro
+    // counts how widely a good idea was reused (D040).
     let project = load("abc001_study");
     let hubs = only(&findings(&project), "RISK001");
 
+    for utility in ["ASSERT_EXISTS", "STD_TITLES", "STD_FOOTNOTES", "STYLE_OPEN"] {
+        assert!(
+            !hubs.iter().any(|f| f.title.contains(utility)),
+            "%{utility} writes no data and cannot make a number wrong: {:?}",
+            hubs.iter().map(|f| &f.title).collect::<Vec<_>>()
+        );
+    }
+}
+
+#[test]
+fn a_macro_that_writes_data_is_still_a_finding() {
+    // The line the exclusion must not cross. A macro that derives a variable
+    // and is called from many places is exactly what RISK001 means: one
+    // mistake, many results, and nothing in the output pointing back.
+    use klew_model::{EntityKind, Severity};
+
+    let project = load("abc001_study");
+    let mut context = common::context_for(&project, Default::default(), Vec::new());
+
+    // Threshold lowered so the fixture's data-writing macros qualify. The
+    // point under test is *which* macros are eligible, not the count at which
+    // they become interesting.
+    context
+        .thresholds
+        .0
+        .insert("RISK001.fan_in_threshold".to_string(), 2.0);
+
+    let hubs = only(&klew_findings::evaluate(&context), "RISK001");
+    let named: Vec<&String> = hubs.iter().map(|f| &f.title).collect();
+
+    let writes_data = context
+        .graph
+        .entities()
+        .iter()
+        .filter(|e| e.kind == EntityKind::Macro)
+        .any(|e| named.iter().any(|t| t.contains(&e.name)));
+
     assert!(
-        hubs.iter().any(|f| f.title.contains("ASSERT_EXISTS")),
-        "a widely-called utility macro is a real single point of failure: {:?}",
-        hubs.iter().map(|f| &f.title).collect::<Vec<_>>()
+        writes_data,
+        "some data-writing macro must qualify once the bar is low enough: {named:?}"
     );
+    assert!(hubs.iter().all(|f| f.severity >= Severity::High));
 }
 
 /// The setup folder is where a path *should* be written down, and HARD001

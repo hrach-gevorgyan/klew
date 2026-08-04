@@ -19,6 +19,12 @@ impl Rule for DuplicatedBlock {
     fn id(&self) -> RuleId {
         RuleId::new("DUP001")
     }
+    fn name(&self) -> &'static str {
+        "Code copied word for word"
+    }
+    fn looks_for(&self) -> &'static str {
+        "Blocks that appear in more than one place, where correcting one copy and not the others makes them disagree"
+    }
     fn aggregation(&self) -> crate::rule::Aggregation {
         crate::rule::Aggregation::PerRule
     }
@@ -104,6 +110,12 @@ pub struct DeadMacro;
 impl Rule for DeadMacro {
     fn id(&self) -> RuleId {
         RuleId::new("DEAD001")
+    }
+    fn name(&self) -> &'static str {
+        "Shared code that nothing calls"
+    }
+    fn looks_for(&self) -> &'static str {
+        "Macros defined here and never used, which may be finished with or may be called in a way Klew cannot see"
     }
     fn aggregation(&self) -> crate::rule::Aggregation {
         crate::rule::Aggregation::PerRule
@@ -232,6 +244,12 @@ impl Rule for OrphanedOutput {
     fn id(&self) -> RuleId {
         RuleId::new("DEAD002")
     }
+    fn name(&self) -> &'static str {
+        "Datasets nothing reads"
+    }
+    fn looks_for(&self) -> &'static str {
+        "Datasets created and never used again, which is normal for a final result and a question everywhere else"
+    }
     fn aggregation(&self) -> crate::rule::Aggregation {
         crate::rule::Aggregation::PerRule
     }
@@ -315,6 +333,12 @@ pub struct HardcodedPath;
 impl Rule for HardcodedPath {
     fn id(&self) -> RuleId {
         RuleId::new("HARD001")
+    }
+    fn name(&self) -> &'static str {
+        "File paths that only work on one computer"
+    }
+    fn looks_for(&self) -> &'static str {
+        "Locations written into the code outside the setup files, which stop working when the study moves"
     }
     fn aggregation(&self) -> crate::rule::Aggregation {
         crate::rule::Aggregation::PerRule
@@ -400,6 +424,12 @@ impl Rule for ExcessiveParameters {
     fn id(&self) -> RuleId {
         RuleId::new("MAINT001")
     }
+    fn name(&self) -> &'static str {
+        "Shared code with too many settings"
+    }
+    fn looks_for(&self) -> &'static str {
+        "Macros taking more options than anyone can hold in mind, where a call is easy to get wrong"
+    }
     fn aggregation(&self) -> crate::rule::Aggregation {
         crate::rule::Aggregation::PerFile
     }
@@ -459,6 +489,12 @@ pub struct DeepNesting;
 impl Rule for DeepNesting {
     fn id(&self) -> RuleId {
         RuleId::new("MAINT002")
+    }
+    fn name(&self) -> &'static str {
+        "Logic nested too deeply to follow"
+    }
+    fn looks_for(&self) -> &'static str {
+        "Programs where conditions sit inside conditions far enough that a reader loses track of what applies when"
     }
     fn aggregation(&self) -> crate::rule::Aggregation {
         crate::rule::Aggregation::PerRule
@@ -649,6 +685,12 @@ pub struct NearDuplicateBlock;
 impl Rule for NearDuplicateBlock {
     fn id(&self) -> RuleId {
         RuleId::new("DUP002")
+    }
+    fn name(&self) -> &'static str {
+        "Code copied and then changed"
+    }
+    fn looks_for(&self) -> &'static str {
+        "Blocks with the same shape over different names, where the copies have already started to drift apart"
     }
     fn aggregation(&self) -> crate::rule::Aggregation {
         crate::rule::Aggregation::PerRule

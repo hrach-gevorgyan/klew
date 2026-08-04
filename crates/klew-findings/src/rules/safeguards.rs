@@ -24,6 +24,12 @@ impl Rule for SourceOverwritten {
     fn id(&self) -> RuleId {
         RuleId::new("SAFE001")
     }
+    fn name(&self) -> &'static str {
+        "Datasets rebuilt from themselves"
+    }
+    fn looks_for(&self) -> &'static str {
+        "Steps that read a saved dataset and write the same name, so the version that went in no longer exists"
+    }
     fn aggregation(&self) -> crate::rule::Aggregation {
         crate::rule::Aggregation::PerRule
     }
@@ -124,6 +130,12 @@ impl Rule for MultipleWriters {
     fn id(&self) -> RuleId {
         RuleId::new("SAFE002")
     }
+    fn name(&self) -> &'static str {
+        "Datasets written by more than one program"
+    }
+    fn looks_for(&self) -> &'static str {
+        "Saved datasets built in two places, where which version survives depends on which program ran last"
+    }
     fn aggregation(&self) -> crate::rule::Aggregation {
         crate::rule::Aggregation::PerRule
     }
@@ -208,6 +220,12 @@ impl Rule for MergeWithoutBy {
     fn id(&self) -> RuleId {
         RuleId::new("SAFE010")
     }
+    fn name(&self) -> &'static str {
+        "Files joined without saying what to match on"
+    }
+    fn looks_for(&self) -> &'static str {
+        "Merges with no BY, which pair up records by position rather than by subject"
+    }
     fn aggregation(&self) -> crate::rule::Aggregation {
         crate::rule::Aggregation::PerRule
     }
@@ -272,6 +290,12 @@ pub struct MergeWithoutIn;
 impl Rule for MergeWithoutIn {
     fn id(&self) -> RuleId {
         RuleId::new("SAFE011")
+    }
+    fn name(&self) -> &'static str {
+        "Merges that cannot tell which file a record came from"
+    }
+    fn looks_for(&self) -> &'static str {
+        "Merges where no contributor is flagged, so a subject present in only one of them still produces a row"
     }
     fn aggregation(&self) -> crate::rule::Aggregation {
         crate::rule::Aggregation::PerRule
@@ -375,6 +399,12 @@ pub struct QcIndependence;
 impl Rule for QcIndependence {
     fn id(&self) -> RuleId {
         RuleId::new("QC010")
+    }
+    fn name(&self) -> &'static str {
+        "Checking programs that look copied from the program they check"
+    }
+    fn looks_for(&self) -> &'static str {
+        "Independent checks whose code closely resembles what they are meant to be checking, so the comparison proves little"
     }
     fn aggregation(&self) -> crate::rule::Aggregation {
         crate::rule::Aggregation::PerRule

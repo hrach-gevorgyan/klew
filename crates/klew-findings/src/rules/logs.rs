@@ -73,6 +73,12 @@ impl Rule for LogErrors {
     fn id(&self) -> RuleId {
         RuleId::new("LOG001")
     }
+    fn name(&self) -> &'static str {
+        "Runs that did not do what the code says"
+    }
+    fn looks_for(&self) -> &'static str {
+        "Errors in the run logs, and the notes that mean a number came out wrong while the run finished cleanly"
+    }
     fn aggregation(&self) -> crate::rule::Aggregation {
         crate::rule::Aggregation::PerRule
     }
@@ -129,6 +135,12 @@ pub struct LogWarnings;
 impl Rule for LogWarnings {
     fn id(&self) -> RuleId {
         RuleId::new("LOG002")
+    }
+    fn name(&self) -> &'static str {
+        "Runs that finished with something off"
+    }
+    fn looks_for(&self) -> &'static str {
+        "Warnings in the run logs, and notes where a value changed without anybody deciding it should"
     }
     fn aggregation(&self) -> crate::rule::Aggregation {
         crate::rule::Aggregation::PerRule
@@ -188,6 +200,12 @@ pub struct LogNotes;
 impl Rule for LogNotes {
     fn id(&self) -> RuleId {
         RuleId::new("LOG003")
+    }
+    fn name(&self) -> &'static str {
+        "Lines in the logs worth a look"
+    }
+    fn looks_for(&self) -> &'static str {
+        "Log messages that are ordinary on their own and occasionally the first sign of something else"
     }
     fn aggregation(&self) -> crate::rule::Aggregation {
         crate::rule::Aggregation::PerRule

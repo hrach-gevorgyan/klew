@@ -484,6 +484,10 @@ purpose.
 
 ## Design rules for all findings
 
+0. **Every rule has a name a person can read.** `Rule::name()` and
+   `Rule::looks_for()` are required methods with no default, so a rule cannot
+   reach a report as an identifier. The ID is for filing a ticket; it is never
+   a heading, a column, or a title on screen (D040).
 1. **Deterministic text.** `detail` is generated from a template over structured `evidence`. Never free prose, never AI-generated. The same input always produces the same string.
 2. **Always locatable.** Every finding has at least one `SourceSpan`.
 3. **Acknowledge uncertainty.** Where a rule is heuristic (DEAD001, DEAD002, DEAD004), the text says so. Overclaiming destroys trust faster than missing a finding.

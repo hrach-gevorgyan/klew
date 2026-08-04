@@ -21,6 +21,12 @@ impl Rule for DuplicateFormat {
     fn id(&self) -> RuleId {
         RuleId::new("FMT001")
     }
+    fn name(&self) -> &'static str {
+        "Value lists defined in two places"
+    }
+    fn looks_for(&self) -> &'static str {
+        "The same format defined twice with different contents, where which one applies depends on load order"
+    }
     fn aggregation(&self) -> crate::rule::Aggregation {
         crate::rule::Aggregation::PerRule
     }
@@ -100,6 +106,12 @@ pub struct UndefinedFormat;
 impl Rule for UndefinedFormat {
     fn id(&self) -> RuleId {
         RuleId::new("FMT002")
+    }
+    fn name(&self) -> &'static str {
+        "Value lists used but never defined"
+    }
+    fn looks_for(&self) -> &'static str {
+        "Formats applied to data that are not created anywhere in this study"
     }
     fn aggregation(&self) -> crate::rule::Aggregation {
         crate::rule::Aggregation::PerRule

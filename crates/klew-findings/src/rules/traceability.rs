@@ -27,6 +27,12 @@ impl Rule for UnresolvableReference {
     fn id(&self) -> RuleId {
         RuleId::new("TRACE001")
     }
+    fn name(&self) -> &'static str {
+        "Dataset names built while the job runs"
+    }
+    fn looks_for(&self) -> &'static str {
+        "Places where the name of a dataset is assembled from data, so where it came from cannot be read from the code"
+    }
     fn aggregation(&self) -> crate::rule::Aggregation {
         crate::rule::Aggregation::PerRule
     }
@@ -207,6 +213,12 @@ impl Rule for ExternalInclude {
     fn id(&self) -> RuleId {
         RuleId::new("TRACE002")
     }
+    fn name(&self) -> &'static str {
+        "Code brought in from outside the study"
+    }
+    fn looks_for(&self) -> &'static str {
+        "Files included from somewhere that is not kept with this study, so it is not reviewed or version-controlled alongside it"
+    }
     fn category(&self) -> FindingCategory {
         FindingCategory::Traceability
     }
@@ -264,6 +276,12 @@ pub struct UndefinedMacro;
 impl Rule for UndefinedMacro {
     fn id(&self) -> RuleId {
         RuleId::new("TRACE003")
+    }
+    fn name(&self) -> &'static str {
+        "Shared code that is used but not found here"
+    }
+    fn looks_for(&self) -> &'static str {
+        "Macros a program calls that are not defined anywhere Klew can see"
     }
     fn category(&self) -> FindingCategory {
         FindingCategory::Traceability
@@ -326,6 +344,12 @@ pub struct ExternalInput;
 impl Rule for ExternalInput {
     fn id(&self) -> RuleId {
         RuleId::new("TRACE004")
+    }
+    fn name(&self) -> &'static str {
+        "Data this study starts from"
+    }
+    fn looks_for(&self) -> &'static str {
+        "Datasets read here and created somewhere else: raw data, a transfer, or another study area"
     }
     fn aggregation(&self) -> crate::rule::Aggregation {
         crate::rule::Aggregation::PerRule
@@ -416,6 +440,12 @@ pub struct GeneratedCode;
 impl Rule for GeneratedCode {
     fn id(&self) -> RuleId {
         RuleId::new("TRACE005")
+    }
+    fn name(&self) -> &'static str {
+        "Programs that write the code they run"
+    }
+    fn looks_for(&self) -> &'static str {
+        "Programs that assemble SAS statements from data while running, so what they read and write is not in the file"
     }
     fn aggregation(&self) -> crate::rule::Aggregation {
         crate::rule::Aggregation::PerRule

@@ -1,6 +1,8 @@
 //! Rules about structural risk.
 
-use klew_model::{DiagnosticKind, EntityKind, Evidence, FindingCategory, RuleId, Severity};
+use klew_model::{
+    DiagnosticKind, EdgeKind, EntityKind, Evidence, FindingCategory, RuleId, Severity,
+};
 
 use crate::{
     context::AnalysisContext,
@@ -14,6 +16,12 @@ pub struct SinglePointOfFailure;
 impl Rule for SinglePointOfFailure {
     fn id(&self) -> RuleId {
         RuleId::new("RISK001")
+    }
+    fn name(&self) -> &'static str {
+        "Things many programs depend on"
+    }
+    fn looks_for(&self) -> &'static str {
+        "A dataset or piece of shared code so widely used that one mistake in it reaches many results at once"
     }
     fn category(&self) -> FindingCategory {
         FindingCategory::Risk
@@ -32,6 +40,9 @@ impl Rule for SinglePointOfFailure {
             .filter(|entity| matches!(entity.kind, EntityKind::Macro | EntityKind::Dataset))
             .filter(|entity| !context.is_ignored("RISK001", &entity.name))
             .filter(|entity| !is_expected_hub(entity))
+            // A macro that writes no data cannot make a number wrong, however
+            // many programs call it.
+            .filter(|entity| entity.kind != EntityKind::Macro || writes_data(context, entity.id))
             .filter_map(|entity| {
                 let fan_in = context.graph.fan_in(entity.id);
                 if fan_in < threshold {
@@ -111,12 +122,41 @@ fn is_expected_hub(entity: &klew_model::Entity) -> bool {
     matches!(member, "ADSL")
 }
 
+/// Whether a macro can put a wrong number in an output.
+///
+/// Only macros that write data can. `%std_titles` sets titles, `%style_open`
+/// opens a destination, `%assert_exists` stops the run — thirteen or thirty-two
+/// programs calling one of those is the study being well factored, which is the
+/// thing every guideline asks for. Reporting it as a risk tells a team their
+/// shared code is shared.
+///
+/// This was the wrong measurement rather than the wrong threshold. Fan-in on a
+/// utility macro counts how widely a good idea was reused; fan-in on a macro
+/// that derives a variable counts how many results one mistake reaches. Only
+/// the second is what RISK001 means to say (D040).
+fn writes_data(context: &AnalysisContext, macro_id: klew_model::EntityId) -> bool {
+    context.graph.edges().iter().any(|edge| {
+        edge.from == macro_id
+            && edge.kind == EdgeKind::Writes
+            && context
+                .graph
+                .entity(edge.to)
+                .is_some_and(|target| target.kind == EntityKind::Dataset)
+    })
+}
+
 /// RISK002 — complex *and* undocumented. Either alone is usually fine.
 pub struct ComplexityHotspot;
 
 impl Rule for ComplexityHotspot {
     fn id(&self) -> RuleId {
         RuleId::new("RISK002")
+    }
+    fn name(&self) -> &'static str {
+        "Complicated programs with little explanation"
+    }
+    fn looks_for(&self) -> &'static str {
+        "Programs whose logic is intricate and which carry almost no comments saying what it does"
     }
     fn category(&self) -> FindingCategory {
         FindingCategory::Risk
@@ -192,6 +232,12 @@ pub struct CircularDependency;
 impl Rule for CircularDependency {
     fn id(&self) -> RuleId {
         RuleId::new("RISK003")
+    }
+    fn name(&self) -> &'static str {
+        "Two files that need each other"
+    }
+    fn looks_for(&self) -> &'static str {
+        "Files that each include the other, so whichever runs first sees the other half-finished"
     }
     fn category(&self) -> FindingCategory {
         FindingCategory::Risk
@@ -277,6 +323,12 @@ impl Rule for StaleComplexProgram {
     fn id(&self) -> RuleId {
         RuleId::new("RISK004")
     }
+    fn name(&self) -> &'static str {
+        "Complicated programs nobody has touched in a long time"
+    }
+    fn looks_for(&self) -> &'static str {
+        "Intricate programs left unchanged for months, which are the most expensive to reopen"
+    }
     fn category(&self) -> FindingCategory {
         FindingCategory::Risk
     }
@@ -354,6 +406,12 @@ pub struct UnparseableProgram;
 impl Rule for UnparseableProgram {
     fn id(&self) -> RuleId {
         RuleId::new("RISK005")
+    }
+    fn name(&self) -> &'static str {
+        "Files Klew could not read to the end"
+    }
+    fn looks_for(&self) -> &'static str {
+        "Programs where reading stopped part way, usually an unclosed quote or comment, so anything below was not checked"
     }
     fn category(&self) -> FindingCategory {
         FindingCategory::Risk
