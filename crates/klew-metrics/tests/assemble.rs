@@ -219,14 +219,7 @@ fn project_metrics_roll_up_from_the_entities() {
         analysis.project.resolution_coverage, 1.0,
         "simple_study is fully resolvable"
     );
-    assert_eq!(
-        analysis.project.duplication_ratio, 0.0,
-        "and has no duplication"
-    );
-    assert!(
-        analysis.project.findings_by_severity.is_empty(),
-        "findings are Phase 6, not invented here"
-    );
+    assert!(analysis.clones.is_empty(), "and has no duplication");
 }
 
 #[test]
@@ -234,16 +227,16 @@ fn duplication_shows_up_in_the_project_roll_up() {
     let loaded = load("messy_study");
     let analysis = run(&loaded, Some(0), &MetricsConfig::default());
 
+    // The clone group itself, with its line ranges, is what the report shows.
+    // The project-wide ratio it used to roll up to was a decimal nobody could
+    // act on and was removed with the rest of the dead counters (D042).
     assert_eq!(analysis.clones.len(), 1, "the deliberate duplicate");
+    let group = &analysis.clones[0];
     assert!(
-        analysis.project.duplication_ratio > 0.0,
-        "and it reaches the project figure"
+        group.occurrences.len() >= 2,
+        "a clone is at least two places, each with a span to open"
     );
-    assert!(
-        analysis.project.duplication_ratio < 0.2,
-        "one copied block in 24 programs is a small share: {}",
-        analysis.project.duplication_ratio
-    );
+    assert!(group.occurrences.iter().all(|o| o.span.line_start > 0));
 }
 
 #[test]
@@ -323,12 +316,11 @@ fn permanent_and_work_datasets_are_counted_apart() {
     let analysis = run(&loaded, Some(0), &MetricsConfig::default());
     let project = &analysis.project;
 
+    // Reported separately on purpose. One combined count made 231 the
+    // headline for a study with 43 datasets in it, because it counted every
+    // WORK scratch table alongside them (D042).
     assert!(project.permanent_dataset_count > 0, "SDTM.DM and friends");
-    assert_eq!(
-        project.permanent_dataset_count + project.work_dataset_count,
-        project.dataset_count,
-        "the two must account for every dataset, with none double-counted"
-    );
+    assert!(project.work_dataset_count > 0, "and the scratch tables");
 }
 
 // ------------------------------------------------------ QC010's similarity

@@ -25,7 +25,7 @@ pub use finding::{
 pub use ids::{EntityId, FileId, FindingId, RuleId};
 pub use layout::{Area, Layout};
 pub use metrics::{EntityMetrics, ProjectMetrics, RiskComponent, RiskScore};
-pub use product::{ChainLink, Deliverable, Impact, QcCoverage};
+pub use product::{BreakReason, ChainLink, ChainStep, Deliverable, Impact, QcCoverage};
 pub use resolution::{Resolution, UnresolvableReason};
 pub use result::{
     AuditResult, CheckSummary, Comparison, ConfigSnapshot, FileEntry, FixedFinding, LogEntry,

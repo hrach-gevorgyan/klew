@@ -12,7 +12,7 @@ use crate::{
 };
 
 /// Semver. Breaking changes require a bump and a `DECISIONS.md` entry (D005).
-pub const SCHEMA_VERSION: &str = "0.3.0";
+pub const SCHEMA_VERSION: &str = "0.4.0";
 
 /// The root of `audit.json` — a versioned public contract (`CONSTRAINTS.md` C9).
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]

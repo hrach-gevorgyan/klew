@@ -39,7 +39,7 @@
    * quietly renders it anyway produces a document that looks authoritative and
    * is wrong — the one outcome this project treats as worse than an error. */
   var SUPPORTED_MAJOR = 0;
-  var SUPPORTED_MINOR = 3;
+  var SUPPORTED_MINOR = 4;
 
   // ---------------------------------------------------------------- indexes
 
@@ -280,6 +280,7 @@
         name: entity.name || "?",
         type: isDataset ? "analysis dataset" : outputKind(entity),
         traceable: d.traceable,
+        steps: d.steps || [],
         chain: d.chain || [],
         programs: d.programs || [],
         breakPoint: d.break_point,
@@ -428,8 +429,8 @@
 
   function viewContents(root) {
     var libs = section(
-      "Where the data comes from",
-      "Every folder this study reads or writes, and what it holds."
+      "Libraries",
+      "Every libname this study assigns, and how many datasets Klew found in each."
     );
     libs.appendChild(libraryTable());
     root.appendChild(libs);
@@ -468,7 +469,7 @@
             el("td", {}, [entityLink(lib, lib.name.toLowerCase())]),
             el("td", { class: "mono", text: path || "—" }),
             el("td", {
-              text: datasets ? plural(datasets, "dataset") : "nothing read or written here",
+              text: datasets ? String(datasets) : "none",
             }),
           ])
         );
@@ -490,9 +491,9 @@
     return el("table", { class: "grid" }, [
       el("thead", {}, [
         el("tr", {}, [
-          el("th", { text: "Folder" }),
-          el("th", { text: "Where" }),
-          el("th", { text: "Holds" }),
+          el("th", { text: "libname" }),
+          el("th", { text: "Path" }),
+          el("th", { text: "Datasets" }),
         ]),
       ]),
       body,
@@ -548,40 +549,20 @@
   /* What the study is made of, in words rather than procedure names. A PM does
    * not know what PROC SQL is; "database queries" they understand, and a
    * programmer still recognises it. */
-  var STEP_WORDS = {
-    DATA: "data steps",
-    "PROC SORT": "sorts",
-    "PROC SQL": "database queries",
-    "PROC FREQ": "frequency counts",
-    "PROC MEANS": "summaries",
-    "PROC SUMMARY": "summaries",
-    "PROC REPORT": "report layouts",
-    "PROC PRINT": "printouts",
-    "PROC TRANSPOSE": "reshapes",
-    "PROC COMPARE": "comparisons",
-    "PROC FORMAT": "value lists",
-    "PROC EXPORT": "file exports",
-    "PROC SGPLOT": "plots",
-    "PROC LIFETEST": "survival analyses",
-    "PROC PHREG": "survival models",
-    "PROC MIXED": "statistical models",
-    "PROC DATASETS": "housekeeping steps",
-  };
 
   function censusTiles() {
     var m = DATA.metrics || {};
     var census = m.step_census || {};
-    var merged = {};
-    Object.keys(census).forEach(function (key) {
-      var word = STEP_WORDS[key] || key.toLowerCase().replace(/^proc /, "") + " steps";
-      merged[word] = (merged[word] || 0) + census[key];
-    });
+    // SAS step names, as written. "database queries" was a translation
+    // nobody asked for: PROC SQL is what the programming plan says, and a
+    // reader who does not know it is not helped by being told something else.
+    var merged = census;
 
     var host = el("div", { class: "tiles" });
     host.appendChild(
       tile(m.program_count || 0, "programs", count(m.total_loc || 0) + " lines in all")
     );
-    host.appendChild(tile(m.macro_count || 0, "reusable pieces of code", "see Building blocks"));
+    host.appendChild(tile(m.macro_count || 0, "macros", "see Building blocks"));
     host.appendChild(
       tile(
         m.permanent_dataset_count || 0,
@@ -607,13 +588,22 @@
 
   // ================================================ Where results come from
 
-  var STAGE_WORDS = {
-    analysis: "Analysis data (ADaM)",
-    standardised: "Standardised data (SDTM)",
-    collected: "Collected data",
-    other: "Not in a standard folder",
-  };
-  var STAGE_ORDER = ["analysis", "standardised", "collected", "other"];
+  /* Dataset and program names exactly as a programmer writes them.
+   *
+   * `sdtm.lb`, not "standardised data". `13_adam_adlb.sas`, not "the lab
+   * program". This is the working vocabulary of everybody who will read the
+   * report, the PM included — these names are in every spec, every SAP and
+   * every status meeting they already sit in. Only software-engineering
+   * jargon was ever the problem. */
+  function dsName(entity) {
+    if (!entity) return "?";
+    return String(entity.name).toLowerCase();
+  }
+
+  function progName(entity) {
+    if (!entity) return "?";
+    return String(entity.raw_name || entity.name).replace(/^.*\//, "");
+  }
 
   function viewLineage(root) {
     var res = results();
@@ -623,39 +613,38 @@
 
     var head = section(
       "Where results come from",
-      "A regulator can ask this about any number in the submission. This is the answer."
+      "A regulator can ask this about any number in the submission. This is the answer, one step at a time: what went in, what ran, what came out."
     );
     head.appendChild(
       bigFact(
         traced.length + " of " + res.length,
-        "results can be traced all the way back to source data.",
+        "results trace all the way back to raw data.",
         traced.length === res.length ? "ok-strong" : "warn-strong"
       )
     );
     root.appendChild(head);
 
-    var broken = res.filter(function (d) {
-      return !d.traceable;
-    });
-    if (broken.length) {
-      var gap = section(
-        "Where the trail stops",
-        "For these the chain breaks partway. If a reviewer asks where the number came from, the code alone does not answer."
+    var unread = unreadInputs();
+    if (unread.length) {
+      var idle = section(
+        "Raw datasets nothing reads",
+        "In a library the study opens, and no program here reads them."
       );
-      broken.forEach(function (d) {
-        gap.appendChild(
-          el("div", { class: "broken" }, [
-            el("div", { class: "broken-name" }, [entityLink(d.entity, d.name)]),
-            el("div", { class: "broken-why", text: breakReason(d) }),
-          ])
-        );
-      });
-      root.appendChild(gap);
+      idle.appendChild(
+        el(
+          "div",
+          { class: "linklist" },
+          unread.map(function (e) {
+            return entityLink(e, dsName(e));
+          })
+        )
+      );
+      root.appendChild(idle);
     }
 
     var chains = section(
-      "The path from source to result",
-      "Working datasets are left out — they are machinery, not provenance."
+      "The chain behind each result",
+      "WORK datasets are left out — they are how a program gets from one step to the next, not a step. Where a WORK dataset is the only link, the program is still shown."
     );
     res
       .sort(function (a, b) {
@@ -667,67 +656,80 @@
     root.appendChild(chains);
   }
 
-  function breakReason(d) {
-    var point = d.breakPoint;
-    if (point && byId[point.entity]) {
-      return (
-        "The trail stops at " +
-        byId[point.entity].name +
-        ", whose name is decided while the job runs rather than written in the code."
-      );
-    }
-    return "One dataset in the chain is named while the job runs, so Klew cannot follow it.";
+  /* Raw datasets in a library the study opens that no program reads. Named,
+   * because "2 collected datasets are never used" cannot be acted on and
+   * `raw.pe`, `raw.conmeds_old` can. */
+  function unreadInputs() {
+    return entitiesOf("Dataset").filter(function (e) {
+      var lib = String(e.name).split(".")[0].toUpperCase();
+      if (lib !== "RAW" && lib !== "SRC") return false;
+      var read = (edgesTo[e.id] || []).some(function (edge) {
+        return edge.kind === "Reads";
+      });
+      var written = (edgesTo[e.id] || []).some(function (edge) {
+        return edge.kind === "Writes";
+      });
+      return !read && !written;
+    });
   }
 
   function chainCard(d) {
     var host = el("div", { class: "chain" });
     host.appendChild(
       el("div", { class: "chain-head" }, [
-        entityLink(d.entity, d.name),
+        entityLink(d.entity, dsName(d.entity)),
         el("span", { class: "chain-type", text: d.type }),
         el("span", {
           class: "pill " + (d.traceable ? "ok" : "bad"),
-          text: d.traceable ? "traced" : "trail stops",
+          text: d.traceable ? "traced" : "chain breaks",
         }),
       ])
     );
 
-    var grouped = {};
-    (d.chain || []).forEach(function (link) {
-      var stage = link.stage || "other";
-      (grouped[stage] = grouped[stage] || []).push(byId[link.entity]);
-    });
+    var steps = d.steps || [];
+    if (!steps.length) {
+      host.appendChild(
+        el("p", { class: "state", text: "No program in this study writes it." })
+      );
+      return host;
+    }
 
-    var lanes = el("div", { class: "lanes" });
-    var shown = 0;
-    STAGE_ORDER.forEach(function (stage) {
-      if (!grouped[stage]) return;
-      shown += 1;
-      lanes.appendChild(
-        el("div", { class: "lane" }, [
-          el("div", { class: "lane-name", text: STAGE_WORDS[stage] }),
-          el(
-            "div",
-            { class: "lane-items" },
-            grouped[stage]
-              .filter(Boolean)
-              .sort(function (a, b) {
-                return a.name.localeCompare(b.name);
-              })
-              .map(function (e) {
-                return entityLink(e);
-              })
-          ),
+    var table = el("div", { class: "steps" });
+    steps.forEach(function (step) {
+      var inputs = (step.inputs || [])
+        .map(function (id) {
+          return dsName(byId[id]);
+        })
+        .join(", ");
+
+      table.appendChild(
+        el("div", { class: "step" }, [
+          el("div", { class: "step-in", text: inputs || "—" }),
+          el("div", { class: "step-prog" }, [
+            entityLink(byId[step.program], progName(byId[step.program])),
+          ]),
+          el("div", { class: "step-arrow", text: "→" }),
+          el("div", { class: "step-out" }, [
+            entityLink(byId[step.output], dsName(byId[step.output])),
+          ]),
         ])
       );
+
+      /* The break is shown here, in the step where it happens, with the file
+       * and line. Reported anywhere else it is a fact about the study; here
+       * it is a place to go. */
+      if (step.broken) {
+        table.appendChild(
+          el("div", { class: "step-break" }, [
+            el("span", { class: "step-break-name", text: step.broken.raw_text }),
+            el("span", { text: " — " + step.broken.why }),
+            whereLink(step.broken.at),
+          ])
+        );
+      }
     });
 
-    if (!shown) {
-      lanes.appendChild(
-        el("p", { class: "state", text: "Nothing upstream of this could be followed." })
-      );
-    }
-    host.appendChild(lanes);
+    host.appendChild(table);
     return host;
   }
 
@@ -794,8 +796,8 @@
         else if (lib === "ADAM") stages.adam = true;
       });
     });
-    if (stages.sdtm && !stages.adam) return band.title + " — standardise the collected data";
-    if (stages.adam && !stages.sdtm) return band.title + " — build the analysis data";
+    if (stages.sdtm && !stages.adam) return band.title + " — build SDTM";
+    if (stages.adam && !stages.sdtm) return band.title + " — build ADaM";
     return band.title;
   }
 
@@ -1042,7 +1044,7 @@
     root.appendChild(
       section(
         "Building blocks",
-        "The reusable pieces the study is built from. Written for a programmer, readable by a lead."
+        "Macros, macro variables and formats, with where each is defined and how often it is used."
       )
     );
 
@@ -1053,7 +1055,7 @@
       });
     });
 
-    var m = section("Reusable pieces of code");
+    var m = section("Macros");
     m.appendChild(bigFact(used.length + " of " + macros.length, "are used somewhere in this study."));
     m.appendChild(macroTable(macros));
     root.appendChild(m);
@@ -1061,8 +1063,8 @@
     var formats = entitiesOf("Format");
     if (formats.length) {
       var f = section(
-        "Value lists",
-        "The coded values used to label data. Two definitions of one list is a real problem: which applies depends on which was loaded last."
+        "Formats",
+        "Defined by PROC FORMAT. Two definitions of one format is a real problem: which applies depends on which was loaded last."
       );
       f.appendChild(
         el(
@@ -1083,8 +1085,8 @@
     var vars = entitiesOf("MacroVariable");
     if (vars.length) {
       var v = section(
-        "Settings used across the study",
-        "Values set once and used in many places. One decided while the job runs cannot be read from the code at all."
+        "Macro variables",
+        "Set by %let or passed as a parameter. One assigned while the job runs cannot be read from the code at all."
       );
       v.appendChild(
         el(
@@ -1358,11 +1360,11 @@
   }
 
   var ROLE_WORDS = {
-    Setup: "sets up the libraries and study constants",
-    MacroLibrary: "a file of reusable code",
+    Setup: "libname and study constants",
+    MacroLibrary: "macro library",
     Driver: "runs the other programs",
-    Production: "builds data",
-    QC: "an independent check",
+    Production: "production program",
+    QC: "QC program",
     Output: "produces a result",
     Adhoc: "a one-off, not part of the run",
     Unclassified: "program",
@@ -1371,11 +1373,11 @@
   function kindWord(entity) {
     if (entity.kind === "Program") return ROLE_WORDS[entity.role] || "program";
     if (entity.kind === "Macro") {
-      return entity.is_external ? "reusable code, defined elsewhere" : "reusable code";
+      return entity.is_external ? "macro, defined elsewhere" : "macro";
     }
-    if (entity.kind === "Format") return "value list";
-    if (entity.kind === "MacroVariable") return "setting";
-    if (entity.kind === "Library") return "data folder";
+    if (entity.kind === "Format") return "format";
+    if (entity.kind === "MacroVariable") return "macro variable";
+    if (entity.kind === "Library") return "libname";
     if (entity.kind === "Output") return "result";
     return String(entity.kind).toLowerCase();
   }
@@ -1457,7 +1459,7 @@
           ["Explanation", m.comment_lines + " of " + m.loc + " lines are comments"],
           ["How complicated the logic is", complexityWord(m.cyclomatic_complexity)],
           ["Deepest nesting", plural(m.max_nesting_depth, "level")],
-          ["How many places depend on it", plural(m.fan_in, "place")],
+          ["Used by", plural(m.fan_in, "place")],
         ])
       );
     }

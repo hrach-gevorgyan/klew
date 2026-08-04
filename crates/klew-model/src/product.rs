@@ -9,7 +9,7 @@
 
 use serde::{Deserialize, Serialize};
 
-use crate::{ids::EntityId, resolution::Resolution};
+use crate::{ids::EntityId, resolution::Resolution, span::SourceSpan};
 
 /// Something the study ships, and the chain that produced it.
 ///
@@ -35,6 +35,11 @@ pub struct Deliverable {
     /// list containing every scratch dataset cannot be read aloud in a
     /// meeting — which is the test it has to pass.
     pub chain: Vec<ChainLink>,
+    /// The same path as an ordered list of steps: what went in, what ran,
+    /// what came out. This is what the report shows; `chain` is the flat set
+    /// it was built from.
+    #[serde(default)]
+    pub steps: Vec<ChainStep>,
     /// The least certain resolution anywhere in the chain. A chain is only as
     /// verifiable as its weakest link, so this is the one that decides.
     pub worst_resolution: Resolution,
@@ -45,6 +50,40 @@ pub struct Deliverable {
     /// actionable on its own — the reader needs the file and line to open.
     #[serde(default)]
     pub break_point: Option<crate::span::SourceSpan>,
+}
+
+/// One step in a deliverable's provenance: what went in, what ran, what came
+/// out.
+///
+/// The shape matters more than the contents. A set of every dataset reachable
+/// upstream cannot answer "from where, to what, through which program" because
+/// that information is not in a set — and that is the question the whole
+/// traceability view exists to answer. An ordered list of
+/// `inputs → program → output` can, and reads as three or four lines rather
+/// than nineteen unordered names (D042).
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
+pub struct ChainStep {
+    /// Permanent datasets this program read to produce `output`. `WORK`
+    /// intermediates are walked through and never listed: they are how the
+    /// study gets from one milestone to the next, not a step a reader needs.
+    pub inputs: Vec<EntityId>,
+    pub program: EntityId,
+    pub output: EntityId,
+    /// Set where Klew could not follow one of the inputs. Carried on the step
+    /// rather than reported elsewhere, because "the chain breaks" is only
+    /// useful if you can see *where* — and the where is this step.
+    pub broken: Option<BreakReason>,
+}
+
+/// Why a step could not be followed, with enough to go and look.
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
+pub struct BreakReason {
+    /// As written in the code: `&evtsrc`, `&lib..&member`.
+    pub raw_text: String,
+    pub at: SourceSpan,
+    /// One line saying what stopped Klew, in the terms of the code rather than
+    /// of the analysis: "set by call symput", not "unresolvable reference".
+    pub why: String,
 }
 
 /// One step back along a deliverable's provenance.

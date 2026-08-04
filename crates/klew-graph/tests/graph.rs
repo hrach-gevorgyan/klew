@@ -808,21 +808,35 @@ fn a_runtime_built_name_anywhere_in_the_chain_makes_it_untraceable() {
 }
 
 #[test]
-fn a_terminal_permanent_dataset_is_a_deliverable() {
-    // ADTTE with no table built on it is still shipped. Leaving it out would
-    // hide exactly the chains nothing downstream has ever forced anyone to
-    // look at.
+fn a_terminal_dataset_is_not_a_deliverable() {
+    // This test asserted the opposite, and the premise was wrong.
+    //
+    // ADTTE with no table built on it does ship, and it is still not a
+    // deliverable: listing it under "what this study produces" beside
+    // t_14_3_1_ae.rtf invites a reader to count it as a table, and on abc001
+    // it put adam.advs in the results list. Terminal datasets are reported as
+    // datasets, where they read as what they are (D042).
     let graph = graph_of(&[
-        ("a.sas", "data adam.adsl; set sdtm.dm; run;\n"),
-        ("b.sas", "data adam.adtte; set adam.adsl; run;\n"),
+        (
+            "a.sas",
+            "data adam.adsl; set sdtm.dm; run;
+",
+        ),
+        (
+            "b.sas",
+            "data adam.adtte; set adam.adsl; run;
+",
+        ),
     ]);
 
     let all = klew_graph::deliverables(&graph, &Default::default());
     assert!(
-        all.iter().any(|d| graph
-            .entity(d.output)
-            .is_some_and(|e| e.name == "ADAM.ADTTE")),
-        "ADAM.ADTTE is terminal and permanent"
+        all.is_empty(),
+        "this study writes no file: {:?}",
+        all.iter()
+            .filter_map(|d| graph.entity(d.output))
+            .map(|e| e.name.clone())
+            .collect::<Vec<_>>()
     );
 }
 
@@ -1229,4 +1243,110 @@ fn a_macro_built_filename_does_not_make_the_data_untraceable() {
         rtf.worst_resolution
     );
     assert_eq!(rtf.break_point, None, "nothing on the chain is broken");
+}
+
+/// The chain is an ordered list of steps, not a set of names.
+///
+/// A set of every dataset reachable upstream cannot answer "from where, to
+/// what, through which program" — that information is not in a set, and it is
+/// the question the whole traceability view exists to answer (D042).
+#[test]
+fn a_chain_reads_as_inputs_program_output_in_order() {
+    let graph = graph_of(&[
+        (
+            "01_sdtm_lb.sas",
+            "data sdtm.lb; merge raw.labs ref.lab_units; by usubjid; run;\n\
+             proc sort data=sdtm.lb; by usubjid; run;\n",
+        ),
+        (
+            "02_adam_adlb.sas",
+            "data work.mid; set sdtm.lb; run;\n\
+             data adam.adlb; set work.mid; run;\n",
+        ),
+        (
+            "03_tlf_shift.sas",
+            "ods rtf file=\"out/t_shift.rtf\";\nproc print data=adam.adlb; run;\nods rtf close;\n",
+        ),
+    ]);
+
+    let all = klew_graph::deliverables(&graph, &Default::default());
+    let rtf = deliverable_named(&graph, &all, "T_SHIFT.RTF");
+    let name = |id| graph.entity(id).map(|e| e.name.clone()).unwrap_or_default();
+
+    let written: Vec<String> = rtf.steps.iter().map(|s| name(s.output)).collect();
+    assert_eq!(
+        written,
+        vec!["SDTM.LB", "ADAM.ADLB", "T_SHIFT.RTF"],
+        "source first, ending at the deliverable"
+    );
+
+    let first = &rtf.steps[0];
+    let mut inputs: Vec<String> = first.inputs.iter().map(|id| name(*id)).collect();
+    inputs.sort();
+    assert_eq!(inputs, vec!["RAW.LABS", "REF.LAB_UNITS"]);
+    assert_eq!(name(first.program), "01_SDTM_LB.SAS");
+
+    // `proc sort data=sdtm.lb` reads back what the program just wrote. That is
+    // not provenance, and leaving it in makes the step read as though it
+    // produced itself.
+    for step in &rtf.steps {
+        assert!(
+            !step.inputs.contains(&step.output),
+            "a step must not take its own output as an input"
+        );
+    }
+
+    // WORK.MID is the only link inside 02_adam_adlb.sas. The program stays;
+    // the scratch dataset is never named.
+    for step in &rtf.steps {
+        for input in &step.inputs {
+            assert!(
+                !name(*input).starts_with("WORK."),
+                "WORK is machinery, not provenance: {}",
+                name(*input)
+            );
+        }
+    }
+    assert!(
+        rtf.steps
+            .iter()
+            .any(|s| name(s.program) == "02_ADAM_ADLB.SAS"),
+        "the program survives even though its only link was a WORK dataset"
+    );
+}
+
+/// The break is carried on the step where it happens, with somewhere to go.
+///
+/// Reported anywhere else it is a fact about the study; here it is a place to
+/// open.
+#[test]
+fn a_broken_chain_says_which_step_broke_and_where() {
+    let graph = graph_of(&[
+        ("01_adam_adtte.sas", "data adam.adtte; set &evtsrc; run;\n"),
+        (
+            "02_figure_km.sas",
+            "ods rtf file=\"out/f_km.rtf\";\nproc print data=adam.adtte; run;\nods rtf close;\n",
+        ),
+    ]);
+
+    let all = klew_graph::deliverables(&graph, &Default::default());
+    let rtf = deliverable_named(&graph, &all, "F_KM.RTF");
+    let name = |id| graph.entity(id).map(|e| e.name.clone()).unwrap_or_default();
+
+    let broken: Vec<_> = rtf
+        .steps
+        .iter()
+        .filter_map(|s| s.broken.as_ref().map(|b| (name(s.program), b)))
+        .collect();
+
+    assert_eq!(broken.len(), 1, "one step breaks, not the whole chain");
+    let (program, reason) = &broken[0];
+
+    assert_eq!(program, "01_ADAM_ADTTE.SAS");
+    assert_eq!(reason.raw_text, "&evtsrc");
+    assert!(reason.at.line_start > 0, "and carries a line to open");
+    assert!(
+        !reason.why.is_empty(),
+        "and says what stopped Klew, in the terms of the code"
+    );
 }

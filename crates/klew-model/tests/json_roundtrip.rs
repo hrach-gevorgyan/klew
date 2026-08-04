@@ -330,8 +330,8 @@ fn audit_result_roundtrips() {
 fn schema_version_is_0_3_0() {
     // Pinned deliberately: a bump has to be a decision someone made and wrote
     // down (D013), never something that drifted in with an unrelated change.
-    assert_eq!(SCHEMA_VERSION, "0.3.0");
-    assert_eq!(audit_result().schema_version, "0.3.0");
+    assert_eq!(SCHEMA_VERSION, "0.4.0");
+    assert_eq!(audit_result().schema_version, "0.4.0");
 }
 
 #[test]
@@ -355,13 +355,6 @@ fn a_finding_written_before_kind_and_remedy_existed_still_reads() {
     assert_eq!(finding.kind, klew_model::FindingKind::Problem);
     assert_eq!(finding.remedy, None);
     assert_eq!(finding.rule.as_str(), "HARD001");
-}
-
-#[test]
-fn severity_and_category_are_string_keys_in_json() {
-    let json = serde_json::to_value(project_metrics()).expect("serialize");
-    assert_eq!(json["findings_by_severity"]["High"], 2);
-    assert_eq!(json["findings_by_category"]["Traceability"], 2);
 }
 
 fn finding() -> Finding {
@@ -400,19 +393,6 @@ fn project_metrics() -> ProjectMetrics {
         total_loc: 12_400,
         program_count: 42,
         macro_count: 11,
-        dataset_count: 96,
-        findings_by_severity: BTreeMap::from([(Severity::High, 2), (Severity::Info, 5)]),
-        findings_by_category: BTreeMap::from([
-            (FindingCategory::Traceability, 2),
-            (FindingCategory::Documentation, 5),
-        ]),
-        // Deliberately not equal to the seven in findings_by_severity: those
-        // count every finding, these count only what is outstanding, and the
-        // difference is the whole reason both exist.
-        open_problem_count: 4,
-        accepted_count: 1,
-        limitation_count: 2,
-        duplication_ratio: 0.125,
         resolution_coverage: 0.875,
         permanent_dataset_count: 29,
         work_dataset_count: 124,
@@ -434,6 +414,12 @@ fn audit_result() -> AuditResult {
             hash_algorithm: "fnv1a-64".to_string(),
         },
         deliverables: vec![klew_model::Deliverable {
+            steps: vec![klew_model::ChainStep {
+                inputs: vec![klew_model::EntityId(2)],
+                program: klew_model::EntityId(1),
+                output: klew_model::EntityId(3),
+                broken: None,
+            }],
             output: EntityId(2),
             programs: vec![EntityId(1)],
             chain: vec![

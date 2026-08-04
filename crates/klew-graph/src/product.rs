@@ -131,6 +131,162 @@ fn break_point(
 /// study deeper than any real one. Bounded so a malformed graph cannot hang.
 const MAX_CHAIN_DEPTH: u32 = 64;
 
+/// The provenance of a deliverable as an ordered list of steps, source first.
+///
+/// Walks backwards from the output: the program that writes it, what that
+/// program read, then the programs that write *those*, and so on until a
+/// dataset nothing in the project writes. The result is reversed at the end so
+/// it reads in the direction the data flows, which is the direction a person
+/// describes it in.
+///
+/// `WORK` datasets are walked through and never listed. Where a `WORK` dataset
+/// is the only link between two programs, the *program* is still kept — losing
+/// it would break the chain in the picture while the data flows fine in the
+/// study (D042).
+fn chain_steps(graph: &ProjectGraph, output: EntityId) -> Vec<klew_model::ChainStep> {
+    let mut steps: Vec<klew_model::ChainStep> = Vec::new();
+    let mut done: BTreeSet<EntityId> = BTreeSet::new();
+    let mut targets: Vec<EntityId> = vec![output];
+
+    while let Some(target) = targets.pop() {
+        if !done.insert(target) {
+            continue;
+        }
+
+        for program in writers_of(graph, target) {
+            let (mut inputs, broken) = permanent_inputs(graph, program);
+
+            // A program that reads back what it just wrote -- a `proc sort`
+            // over its own output, a `%nobs` for a log message -- has not
+            // taken that dataset as provenance. Leaving it in makes the step
+            // read as though it produced itself.
+            inputs.retain(|input| *input != target);
+
+            steps.push(klew_model::ChainStep {
+                inputs: inputs.clone(),
+                program,
+                output: target,
+                broken,
+            });
+
+            for input in inputs {
+                if !done.contains(&input) {
+                    targets.push(input);
+                }
+            }
+        }
+
+        if steps.len() >= MAX_CHAIN_DEPTH as usize {
+            break;
+        }
+    }
+
+    // Source first. The walk runs output-first because that is the only end
+    // that is known; a reader wants the other order.
+    steps.reverse();
+    steps
+}
+
+/// The programs that write this entity, whether it is a dataset or an output.
+fn writers_of(graph: &ProjectGraph, target: EntityId) -> Vec<EntityId> {
+    let mut found: Vec<EntityId> = graph
+        .edges()
+        .iter()
+        .filter(|e| matches!(e.kind, EdgeKind::Writes))
+        .filter(|e| e.to == target)
+        .map(|e| e.from)
+        .filter(|from| {
+            graph
+                .entity(*from)
+                .is_some_and(|e| e.kind == EntityKind::Program)
+        })
+        .collect();
+    found.sort();
+    found.dedup();
+    found
+}
+
+/// What a program read that is worth naming, and the first thing about it that
+/// could not be followed.
+///
+/// Permanent datasets only. A program that reads `WORK.LB_ANL` read something
+/// that came from another step in the same program or the one before it, and
+/// naming scratch space in a provenance chain is how nineteen-line chains
+/// happened.
+fn permanent_inputs(
+    graph: &ProjectGraph,
+    program: EntityId,
+) -> (Vec<EntityId>, Option<klew_model::BreakReason>) {
+    let mut inputs: Vec<EntityId> = Vec::new();
+    let mut broken: Option<klew_model::BreakReason> = None;
+
+    for edge in graph.edges() {
+        if edge.kind != EdgeKind::Reads || edge.from != program {
+            continue;
+        }
+        let Some(entity) = graph.entity(edge.to) else {
+            continue;
+        };
+        if entity.kind != EntityKind::Dataset {
+            continue;
+        }
+
+        if !verified(&edge.resolution) {
+            // The first unfollowable input on this step is the one reported.
+            // A step with three of them is still one place to go and look.
+            if broken.is_none() {
+                broken = Some(klew_model::BreakReason {
+                    raw_text: raw_of(&edge.resolution, &entity.raw_name),
+                    at: edge.at,
+                    why: why_of(&edge.resolution),
+                });
+            }
+            continue;
+        }
+
+        if is_permanent(entity) && !entity.is_synthetic {
+            inputs.push(entity.id);
+        }
+    }
+
+    inputs.sort();
+    inputs.dedup();
+    (inputs, broken)
+}
+
+fn raw_of(resolution: &Resolution, fallback: &str) -> String {
+    match resolution {
+        Resolution::Unresolvable { raw_text, .. } => raw_text.clone(),
+        Resolution::PartiallyResolved { raw_text, .. } => raw_text.clone(),
+        _ => fallback.to_string(),
+    }
+}
+
+/// Why the name could not be followed, in the terms of the code rather than of
+/// the analysis. "set by call symput" is something a programmer can go and
+/// look at; "unresolvable reference" is a category.
+fn why_of(resolution: &Resolution) -> String {
+    match resolution {
+        Resolution::Unresolvable { reason, .. } => match reason {
+            klew_model::UnresolvableReason::CallSymput => {
+                "set by call symput, so the value only exists while the job runs".to_string()
+            }
+            klew_model::UnresolvableReason::SysfuncComputed => "computed by %sysfunc".to_string(),
+            klew_model::UnresolvableReason::ConditionalAssignment => {
+                "%let sits inside a %if, so which value applies depends on the run".to_string()
+            }
+            klew_model::UnresolvableReason::UnknownMacroVariable => {
+                "never given a value anywhere Klew can see".to_string()
+            }
+            _ => "built while the job runs".to_string(),
+        },
+        Resolution::PartiallyResolved { known_part, .. } => {
+            format!("only part of the name is known: {known_part}")
+        }
+        _ => "could not be followed".to_string(),
+    }
+}
+
 /// A dataset in a permanent library — not `WORK`, not a scratch name.
 ///
 /// The distinction matters for deliverables: `WORK.AE_COUNTS` disappears at the
@@ -150,69 +306,29 @@ fn is_permanent(entity: &klew_model::Entity) -> bool {
 
 /// Everything the study produces.
 ///
-/// Two kinds qualify. A file leaving SAS is unambiguous. A dataset in a
-/// permanent library that no program here reads is the other: a terminal
-/// analysis dataset like ADTTE with no table built on it is still shipped, and
-/// leaving it out would hide exactly the chains most likely to be unverifiable
-/// — nothing downstream means nothing has ever forced anyone to look.
+/// Files that leave SAS: an RTF, a PDF, a figure, a transfer.
+///
+/// Outputs only. A terminal ADaM dataset ships too, and it is still not a
+/// deliverable -- putting `adam.advs` in a list headed "what this study
+/// produces" next to `t_14_3_1_ae.rtf` invites a reader to count it as a
+/// table. Terminal datasets are reported as datasets (D042).
+///
+/// `roles` is unused here now and kept in the signature: it is what a rule
+/// about which programs may ship an output would need, and changing a public
+/// signature twice costs more than an argument.
 pub fn deliverables(
     graph: &ProjectGraph,
-    roles: &BTreeMap<EntityId, ProgramRole>,
+    _roles: &BTreeMap<EntityId, ProgramRole>,
 ) -> Vec<Deliverable> {
-    // Read by a program *other than* one that writes it. A program reading
-    // back what it just produced — `%nobs(ds=adam.adtte)` for a log message —
-    // does not make that dataset an intermediate, and counting it dropped
-    // ADTTE, a genuine terminal deliverable, out of the list entirely.
-    let writers: BTreeMap<EntityId, BTreeSet<EntityId>> = graph.edges().iter().fold(
-        BTreeMap::new(),
-        |mut acc: BTreeMap<EntityId, BTreeSet<EntityId>>, e| {
-            if e.kind == EdgeKind::Writes {
-                acc.entry(e.to).or_default().insert(e.from);
-            }
-            acc
-        },
-    );
-
-    let read_by_someone: BTreeSet<EntityId> = graph
-        .edges()
-        .iter()
-        .filter(|e| e.kind == EdgeKind::Reads)
-        .filter(|e| {
-            !writers
-                .get(&e.to)
-                .is_some_and(|who| who.len() == 1 && who.contains(&e.from))
-        })
-        .map(|e| e.to)
-        .collect();
-
-    // A comparison dataset from a QC program, or a snapshot an ad-hoc script
-    // left behind, is permanent and unread and is nobody's deliverable. Only
-    // what the study's own production and output programs make counts.
-    let is_shipped_by = |dataset: EntityId| {
-        graph
-            .edges()
-            .iter()
-            .filter(|e| e.kind == EdgeKind::Writes && e.to == dataset)
-            .any(|e| {
-                matches!(
-                    roles.get(&e.from),
-                    Some(ProgramRole::Production) | Some(ProgramRole::Output) | None
-                )
-            })
-    };
-
     let mut out: Vec<Deliverable> = graph
         .entities()
         .iter()
-        .filter(|entity| match entity.kind {
-            EntityKind::Output => true,
-            EntityKind::Dataset => {
-                is_permanent(entity)
-                    && !read_by_someone.contains(&entity.id)
-                    && is_shipped_by(entity.id)
-            }
-            _ => false,
-        })
+        // Outputs only. A terminal ADaM dataset ships too, and it is still
+        // not a deliverable: putting adam.advs in a list headed "what this
+        // study produces" next to t_14_3_1_ae.rtf makes a reader count it as
+        // a table. Terminal datasets are reported as datasets, where they can
+        // be read as what they are (D042).
+        .filter(|entity| entity.kind == EntityKind::Output)
         .map(|entity| {
             let chain = graph.lineage_backward(entity.id);
 
@@ -271,6 +387,7 @@ pub fn deliverables(
                 output: entity.id,
                 programs,
                 chain: milestone_chain(graph, entity.id),
+                steps: chain_steps(graph, entity.id),
                 traceable: verified(&worst),
                 break_point: if verified(&worst) {
                     None

@@ -82,7 +82,6 @@ pub fn analyse(
 
     let mut entity_metrics: Vec<(EntityId, EntityMetrics)> = Vec::new();
     let mut total_loc = 0u32;
-    let mut total_tokens = 0usize;
 
     for program in programs {
         let significant = program
@@ -91,7 +90,6 @@ pub fn analyse(
             .iter()
             .filter(|t| !t.is_trivia())
             .count();
-        total_tokens += significant;
 
         let Some(entity) = graph.find(EntityKind::Program, &normalize_path(program.path)) else {
             continue;
@@ -149,21 +147,10 @@ pub fn analyse(
         }
     }
 
-    let duplicated_total: usize = duplicated.values().sum();
-
     let project = ProjectMetrics {
         total_loc,
         program_count: count_kind(graph, EntityKind::Program),
         macro_count: count_kind(graph, EntityKind::Macro),
-        dataset_count: count_kind(graph, EntityKind::Dataset),
-        // Findings are Phase 6; these stay empty rather than being invented.
-        // klew-report fills them in once the rules have run.
-        findings_by_severity: Default::default(),
-        findings_by_category: Default::default(),
-        open_problem_count: 0,
-        accepted_count: 0,
-        limitation_count: 0,
-        duplication_ratio: ratio_of(duplicated_total, total_tokens),
         resolution_coverage: graph.resolution_coverage().unwrap_or(0.0),
         permanent_dataset_count: count_datasets(graph, true),
         work_dataset_count: count_datasets(graph, false),

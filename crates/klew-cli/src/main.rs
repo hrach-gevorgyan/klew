@@ -534,12 +534,13 @@ fn report_summary(audit: &klew_model::AuditResult, include_snippets: bool) {
         "\n{} read, {} in libraries, {} in WORK",
         plural(metrics.program_count, "program"),
         plural(permanent, "dataset"),
-        metrics.dataset_count.saturating_sub(permanent)
+        metrics.work_dataset_count
     );
     eprintln!("{} to fix", plural(problems.len() as u32, "thing"));
 
-    // Counted here rather than read from `findings_by_severity`, which counts
-    // limitations too — and a limitation is not a thing to fix.
+    // Counted from the findings themselves. A roll-up that counted
+    // limitations too would say a study has more to fix than it does, and a
+    // limitation is not a thing to fix.
     for severity in [
         Severity::Critical,
         Severity::High,

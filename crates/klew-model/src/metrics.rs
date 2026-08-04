@@ -2,8 +2,6 @@ use std::collections::BTreeMap;
 
 use serde::{Deserialize, Serialize};
 
-use crate::finding::{FindingCategory, Severity};
-
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
 pub struct EntityMetrics {
     pub loc: u32,
@@ -44,28 +42,18 @@ pub struct RiskComponent {
 
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
 pub struct ProjectMetrics {
+    // Seven fields were removed here (D042): dataset_count, findings_by_severity,
+    // findings_by_category, open_problem_count, accepted_count, limitation_count
+    // and duplication_ratio.
+    //
+    // Five were computed as zero and never populated. dataset_count counted
+    // WORK and permanent together, which made 231 the headline number for a
+    // study with 43 datasets in it. duplication_ratio was a decimal nobody can
+    // act on -- the duplicated blocks are reported with their line ranges,
+    // which is the same fact in a form somebody can open.
     pub total_loc: u32,
     pub program_count: u32,
     pub macro_count: u32,
-    pub dataset_count: u32,
-    /// Every finding, whatever its kind or status. Kept whole so a consumer
-    /// can still see the full picture — but it is **not** the number the
-    /// report leads with, and on its own it will not reconcile with one.
-    /// Use `open_problem_count` for that.
-    pub findings_by_severity: BTreeMap<Severity, u32>,
-    pub findings_by_category: BTreeMap<FindingCategory, u32>,
-    /// Findings that are problems and not accepted — the "things to fix"
-    /// headline. Present because `audit.json` is a public contract, and a
-    /// machine reading it was getting 59 where the report said 41.
-    #[serde(default)]
-    pub open_problem_count: u32,
-    /// Reviewed and accepted in `klew-baseline.toml`.
-    #[serde(default)]
-    pub accepted_count: u32,
-    /// Things Klew could not follow. Not defects.
-    #[serde(default)]
-    pub limitation_count: u32,
-    pub duplication_ratio: f32,
     /// Share of references that are `Literal` or `ResolvedMacroVar` — the
     /// headline honesty metric.
     pub resolution_coverage: f32,

@@ -81,23 +81,10 @@ pub fn build(input: ReportInput) -> AuditResult {
         })
         .collect();
 
-    let mut metrics: ProjectMetrics = input.analysis.project.clone();
-    metrics.findings_by_severity = klew_findings::count_by_severity(&findings);
-    metrics.findings_by_category = klew_findings::count_by_category(&findings);
-    // Cost of the work still outstanding. Counting accepted findings would
-    // mean a team's estimate never falls as they review, which makes the
-    // number useless for planning.
-    let open: Vec<Finding> = findings
-        .iter()
-        .filter(|f| f.kind != klew_model::FindingKind::Limitation && !f.is_accepted())
-        .cloned()
-        .collect();
-    metrics.open_problem_count = open.len() as u32;
-    metrics.accepted_count = findings.iter().filter(|f| f.is_accepted()).count() as u32;
-    metrics.limitation_count = findings
-        .iter()
-        .filter(|f| f.kind == klew_model::FindingKind::Limitation)
-        .count() as u32;
+    // The findings are in the report; counting them into the metrics as well
+    // gave a machine reading audit.json one number and a reader another, and
+    // nothing consumed either (D042).
+    let metrics: ProjectMetrics = input.analysis.project.clone();
 
     AuditResult {
         checks: input.checks,
