@@ -213,9 +213,23 @@ function run(path) {
   // technical-detail expander, where a reader only lands on purpose.
   const BARE_ID = /"_text":"(?:DEAD|RISK|SAFE|TRACE|DUP|HARD|MAINT|DOC|FMT|LOG|RUN|QC|GPP|EFF)[0-9]{3}"/g;
   for (const [screen, text] of rendered) {
+    // One screen publishes the identifiers on purpose: the rule list in Run
+    // details exists so somebody can name a rule in klew.toml. Everywhere else
+    // a rule number is a thing a reader would have to learn before they could
+    // read a finding, which is the whole reason for this assertion.
+    if (text.includes("Every rule Klew has")) continue;
     const bare = text.match(BARE_ID);
     if (bare) failures.push(`${screen}: a rule identifier is on screen: ${bare[0]}`);
   }
+
+  // And the exemption is not a hole: that screen must actually carry them, so
+  // a rule list that quietly stopped rendering would fail here rather than
+  // pass by being empty.
+  const ruleList = rendered.find(([, text]) => text.includes("Every rule Klew has"));
+  if (ruleList && !BARE_ID.test(ruleList[1])) {
+    failures.push("the rule list renders no rule identifiers");
+  }
+
   // The wording is the product here, and it is the one thing no assertion can
   // check. KLEW_SMOKE_TEXT=1 prints what a reader actually sees on each
   // screen, so the sentences can be read against a real project rather than

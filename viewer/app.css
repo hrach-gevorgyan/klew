@@ -914,6 +914,112 @@ p {
 }
 
 
+/* ------------------------------------------------------------- the checklist */
+
+/* One band per importance. The heading carries the level and says what the
+   level means, so no row underneath needs a severity badge — repeating it
+   forty-five times is what made the old page unreadable. */
+.level {
+  margin-bottom: 30px;
+}
+
+.level-head {
+  display: flex;
+  align-items: baseline;
+  gap: 12px;
+  flex-wrap: wrap;
+  padding-bottom: 8px;
+  border-bottom: 1px solid var(--line);
+  margin-bottom: 4px;
+}
+
+.level-title {
+  margin: 0;
+  font-size: 15px;
+  font-weight: 640;
+  letter-spacing: 0.04em;
+  text-transform: uppercase;
+}
+
+.level-critical .level-title {
+  color: var(--bad);
+}
+
+.level-high .level-title {
+  color: var(--warn);
+}
+
+.level-count {
+  font-size: 12px;
+  font-variant-numeric: tabular-nums;
+  color: var(--ink-3);
+}
+
+.level-what {
+  font-size: 12.5px;
+  color: var(--ink-3);
+}
+
+/* One check. Three columns: what it is called, what it looks for, what it
+   found. The middle column is the reason a reader can judge a pass — without
+   it, "pass" is a word with nothing behind it. */
+.check {
+  border-bottom: 1px solid var(--line-2);
+}
+
+.check-head {
+  display: grid;
+  grid-template-columns: minmax(0, 280px) minmax(0, 1fr) 120px;
+  align-items: baseline;
+  gap: 18px;
+  padding: 7px 0;
+  cursor: pointer;
+  list-style: none;
+}
+
+.check-head::-webkit-details-marker {
+  display: none;
+}
+
+.check-head:hover .check-name {
+  color: var(--accent);
+}
+
+.check-name {
+  font-weight: 590;
+  font-size: 14px;
+}
+
+.check-what {
+  font-size: 12.5px;
+  color: var(--ink-3);
+}
+
+.check-status {
+  text-align: right;
+  font-size: 12.5px;
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+}
+
+.check-found > .check-head .check-name {
+  color: var(--ink);
+}
+
+.check-empty {
+  margin: 0 0 10px;
+  padding-left: 2px;
+  font-size: 12.5px;
+  color: var(--ink-3);
+}
+
+/* The occurrences, when a check is opened. They keep the worklist card they
+   always had — evidence, the line of code, what it costs — because that part
+   was never the problem. */
+.check .work {
+  margin: 2px 0 14px;
+}
+
 /* ------------------------------------------------------------ code health */
 
 /* The number over its own bar. It was a figure in one column and a bar in the

@@ -739,92 +739,164 @@
    *
    * A reader should be able to work down this list and stop when they run out
    * of time, knowing that what they skipped matters less than what they did. */
+  /* The checklist. This is the report.
+   *
+   * It used to be a flat worklist of occurrences ranked by consequence, which
+   * answered "what do I do next" and nothing else. What an audit needs before
+   * that is the shape of the whole run: forty-five checks, what each one looks
+   * for, and what it found. A check that passed is a fact worth printing —
+   * "no dataset is written by two programs" is a claim somebody signs — and a
+   * list of only the failures cannot make it.
+   *
+   * Ordered by importance, and inside an importance by whether anything was
+   * found. So the first screen is every Critical check, the ones with findings
+   * at the top of that band, and a reader can stop reading at any line and
+   * know that everything below it matters less.
+   *
+   * Four statuses and no severity badges anywhere else on the row: the band
+   * heading already said how much this one matters, and repeating it per row
+   * is the thing that made the old page unreadable.
+   */
+  var LEVELS = [
+    {
+      key: "Critical",
+      title: "Critical",
+      what: "The deliverable is wrong, missing, or cannot be shown to be right.",
+    },
+    {
+      key: "High",
+      title: "High",
+      what: "Easy to miss while programming, and it reaches the output badly.",
+    },
+    {
+      key: "Medium",
+      title: "Medium",
+      what: "May reach the output. Checking and process findings sit here.",
+    },
+    {
+      key: "Low",
+      title: "Low",
+      what: "Worth fixing. Little or no reach into what ships.",
+    },
+    {
+      key: "Info",
+      title: "Worth a look",
+      what: "Nothing here reaches the output, and some of it will be a false positive.",
+    },
+  ];
+
   function viewFix(root) {
-    var items = worklist();
+    var checks = DATA.checks || [];
+    if (!checks.length) return;
+
+    var byRule = {};
+    worklist().forEach(function (item) {
+      (byRule[item.finding.rule] = byRule[item.finding.rule] || []).push(item);
+    });
+
+    var found = checks.filter(function (c) {
+      return c.ran && c.instances;
+    });
 
     root.appendChild(
       el("div", { class: "page-head" }, [
-        el("h1", { text: "What to fix" }),
+        el("h1", { text: "Every check, worst first" }),
         el("p", {
           class: "lede",
-          text: nowCount(items)
-            ? plural(nowCount(items), "thing") +
-              " to deal with before this study ships, worst first."
-            : "Nothing found that could change a number or lose an output.",
+          text:
+            plural(checks.length, "check") +
+            " ran over this study. " +
+            found.length +
+            " found something; the rest are printed too, because a check that passed is a claim somebody signs.",
         }),
       ])
     );
 
-    if (!items.length) {
-      root.appendChild(
-        el("p", {
-          class: "state ok-strong",
-          text:
-            "All " +
-            (DATA.checks || []).filter(function (c) {
-              return c.ran;
-            }).length +
-            " checks ran and none found anything.",
-        })
-      );
-      return;
-    }
+    LEVELS.forEach(function (level) {
+      var mine = checks.filter(function (c) {
+        return c.severity === level.key;
+      });
+      if (!mine.length) return;
 
-    /* Everything that can put a wrong number in an output, or lose one, is
-     * shown. The rest is real and it can wait, so it goes behind one click —
-     * a list of ninety-two is not a worklist, it is a backlog, and a reader
-     * who scrolls past ninety-two rows has read none of them. */
-    var now = items.filter(function (i) {
-      return i.rank <= 2;
+      mine.sort(function (a, b) {
+        return (b.instances || 0) - (a.instances || 0) || a.name.localeCompare(b.name);
+      });
+
+      var host = el("section", { class: "level level-" + level.key.toLowerCase() });
+      host.appendChild(
+        el("div", { class: "level-head" }, [
+          el("h2", { class: "level-title", text: level.title }),
+          el("span", {
+            class: "level-count",
+            text:
+              mine.filter(function (c) {
+                return c.instances;
+              }).length +
+              " of " +
+              mine.length,
+          }),
+          el("span", { class: "level-what", text: level.what }),
+        ])
+      );
+
+      mine.forEach(function (check) {
+        host.appendChild(checkRow(check, byRule[check.rule] || []));
+      });
+      root.appendChild(host);
     });
-    var later = items.filter(function (i) {
-      return i.rank > 2;
-    });
+  }
+
+  function checkRow(check, items) {
+    var open = items.length > 0;
+    var host = el("details", { class: "check" + (open ? " check-found" : "") });
+
+    host.appendChild(
+      el("summary", { class: "check-head" }, [
+        el("span", { class: "check-name", text: check.name || check.rule }),
+        el("span", { class: "check-what", text: check.looks_for || "" }),
+        el("span", { class: "check-status " + statusTone(check) }, [
+          el("span", { text: statusWord(check) }),
+        ]),
+      ])
+    );
+
+    if (!items.length) {
+      host.appendChild(
+        el("p", { class: "check-empty", text: passWords(check) })
+      );
+      return host;
+    }
 
     var list = el("ol", { class: "work" });
-    now.forEach(function (item) {
+    items.forEach(function (item) {
       list.appendChild(workRow(item));
     });
-    root.appendChild(list);
+    host.appendChild(list);
+    return host;
+  }
 
-    if (later.length) {
-      var rest = el("details", { class: "later" });
-      rest.appendChild(
-        el("summary", {
-          text:
-            plural(later.length, "other thing") +
-            " worth doing — nothing here changes a number that ships",
-        })
-      );
-      var restList = el("ol", { class: "work", start: String(now.length + 1) });
-      later.forEach(function (item) {
-        restList.appendChild(workRow(item));
-      });
-      rest.appendChild(restList);
-      root.appendChild(rest);
-    }
+  /* Four words, and each says something different about why a line is quiet.
+   * "Pass" is a result. "Not run" is an absence of one, and the two were the
+   * same colour and the same wording for as long as this page existed. */
+  function statusWord(check) {
+    if (!check.ran) return "not run";
+    if (check.accepted && !check.instances) return "accepted";
+    if (!check.instances) return "pass";
+    return plural(check.instances, "finding");
+  }
 
-    var clear = (DATA.checks || []).filter(function (c) {
-      return c.ran && c.instances === 0;
-    });
-    if (clear.length) {
-      var good = el("details", { class: "cleared" });
-      good.appendChild(
-        el("summary", {
-          text: clear.length + " checks ran and found nothing",
-        })
-      );
-      var inner = el("div", { class: "cleared-body" });
-      clear
-        .sort(function (a, b) {
-          return String(a.name).localeCompare(String(b.name));
-        })
-        .forEach(function (c) {
-          inner.appendChild(el("div", { class: "cleared-row", text: c.name || c.rule }));
-        });
-      good.appendChild(inner);
-      root.appendChild(good);
+  function statusTone(check) {
+    if (!check.ran) return "muted";
+    if (check.accepted && !check.instances) return "muted";
+    if (!check.instances) return "ok";
+    return "badish";
+  }
+
+  function passWords(check) {
+    if (!check.ran) {
+      return "This check was switched off in klew.toml, so nothing is known about it either way.";
     }
+    return "Klew looked and found none: " + (check.looks_for || check.name) + ".";
   }
 
   /* Rank. Four bands, and within a band the order the rules produced.
@@ -870,18 +942,6 @@
     return 4;
   }
 
-  var BAND_WORDS = {
-    1: "A number that ships may be wrong",
-    2: "Something that should ship is missing",
-    3: "A result cannot be traced to its source",
-    4: "Worth doing, and it can wait",
-  };
-
-  /* One row per occurrence, not one per rule.
-   *
-   * A card reading "11 macros nothing calls" is a category; eleven rows each
-   * naming a macro and its file is a morning's work. The aggregation that
-   * groups them was right for a findings list and wrong for a worklist. */
   function worklist() {
     var out = [];
 
@@ -921,19 +981,15 @@
     return out;
   }
 
-  function nowCount(items) {
-    return items.filter(function (i) {
-      return i.rank <= 2;
-    }).length;
-  }
+
 
   function workRow(item) {
     var f = item.finding;
     var host = el("li", { class: "work-row band-" + item.rank });
 
-    host.appendChild(
-      el("div", { class: "work-band", text: BAND_WORDS[item.rank] })
-    );
+    // No band word on the row. The importance heading above the check says
+    // it once for every occurrence under it, and saying it again on each was
+    // the thing that turned this page into forty rows of shouting.
     host.appendChild(el("div", { class: "work-title", text: item.label || item.title }));
 
     /* Where. A file and a line, always — a programmer must be able to open it
@@ -2870,6 +2926,71 @@
     return spent + "  ·  " + count(Math.round((lines * 1000) / ms)) + " lines a second";
   }
 
+/* The rule list, in Run details rather than on the checklist.
+   *
+   * The checklist answers "what did this study do". This answers "what does
+   * Klew look at", which is a different question and one asked once — when
+   * somebody is deciding whether to trust the tool, or writing the section of
+   * a validation plan that names what was checked. It carries the rule's
+   * identifier, which appears nowhere else in the report: a reader needs it to
+   * switch a rule off or override its level in klew.toml, and nowhere else.
+   */
+  function viewRuleList(root) {
+    var checks = (DATA.checks || []).slice();
+    if (!checks.length) return;
+
+    var order = { Critical: 0, High: 1, Medium: 2, Low: 3, Info: 4 };
+    checks.sort(function (a, b) {
+      return (
+        order[a.severity] - order[b.severity] ||
+        a.rule.localeCompare(b.rule)
+      );
+    });
+
+    var host = section(
+      "Every rule Klew has",
+      plural(checks.length, "check") +
+        ", with the identifier each is known by. Use it to change a level or switch one off in klew.toml — the identifiers appear nowhere else in this report, because a rule number is not something a reader should have to learn to read a finding."
+    );
+
+    var body = el("tbody");
+    checks.forEach(function (check) {
+      body.appendChild(
+        el("tr", {}, [
+          el("td", { class: "mono tight", text: check.rule }),
+          el("td", { class: "tight", text: check.name || "" }),
+          el("td", { class: "tight", text: check.looks_for || "" }),
+          el("td", { class: "tight " + levelTone(check.severity), text: check.severity }),
+          el("td", { class: "num tight " + statusTone(check), text: statusWord(check) }),
+          el("td", { class: "pad" }),
+        ])
+      );
+    });
+
+    host.appendChild(
+      el("table", { class: "grid grid-hug" }, [
+        el("thead", {}, [
+          el("tr", {}, [
+            el("th", { class: "tight", text: "Rule" }),
+            el("th", { class: "tight", text: "Check" }),
+            el("th", { class: "tight", text: "What it looks for" }),
+            el("th", { class: "tight", text: "Importance" }),
+            el("th", { class: "num tight", text: "Here" }),
+            el("th", { class: "pad" }),
+          ]),
+        ]),
+        body,
+      ])
+    );
+    root.appendChild(host);
+  }
+
+  function levelTone(severity) {
+    if (severity === "Critical") return "badish";
+    if (severity === "High") return "warnish";
+    return "muted";
+  }
+
   function viewAbout(root) {
     var config = DATA.config || {};
     var project = DATA.project || {};
@@ -3325,7 +3446,7 @@
     {
       id: "issues",
       title: "Issues & fixes",
-      lede: "What to do, in the order it matters.",
+      lede: "Every check that ran, worst first — what it looks for, and what it found here.",
       sections: [viewFix],
     },
     {
@@ -3362,7 +3483,7 @@
        * one click away, still reachable by search. */
       footerOnly: true,
       footerLabel: "Run details",
-      sections: [viewAbout],
+      sections: [viewAbout, viewRuleList],
     },
   ];
 
