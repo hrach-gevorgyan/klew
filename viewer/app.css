@@ -1,573 +1,1124 @@
-/* Klew report viewer.
+/* Klew report viewer — "Thread".
  *
  * Inlined into audit.html by klew-report. No external stylesheet, no webfont,
  * no CDN — the report must render from a file:// path with the network off
  * (CONSTRAINTS.md C7), and a font that silently falls back is a report that
  * looks broken on the one machine that matters.
  *
- * The brief, in one line: say the thing once, in the right place, and leave
- * the space around it alone. Rules of the house —
+ * THE IDEA
  *
- *   - One accent. Everything else is ink, muted ink, or a hairline.
- *   - No box unless the box means something. Sections are separated by space
- *     and at most one rule, never by cards inside cards.
- *   - Type carries the hierarchy: size and weight, not colour and borders.
- *   - Every number shows its denominator.
- *   - Nothing is behind a hover. Colour never carries meaning alone.
+ * A clew is Ariadne's thread: the thing you follow back out of the labyrinth.
+ * That is what this tool does and it is what the page is built from — a deep
+ * indigo ground with one luminous line of colour running through it. The rail
+ * is the thread's spool, the lineage lanes are the thread laid out, and the
+ * accent appears only where something is live or clear.
+ *
+ * Boldness is spent in exactly one place: the accent. Everything around it is
+ * quiet, because a page where everything is coloured is a page where colour
+ * means nothing.
+ *
+ * COLOUR, AND WHY THESE VALUES
+ *
+ * Validated with the dataviz palette checker rather than chosen by eye.
+ *
+ *   light  #0E9F8E · #D98324 · #D93A48   — all checks pass
+ *   dark   #2DD4BF · #E8A33D · #FF7080   — CVD ΔE 8.6, contrast passes
+ *
+ * The dark trio sits above the checker's lightness band on purpose: that band
+ * is calibrated for chart fills, and these are *text and icon* colours on a
+ * dark ground, where brighter is correct. The CVD margin is above the 6–8
+ * floor, and every semantic use on this page carries a word or a mark beside
+ * it — "not checked", "could make results wrong", ✓ / ! / — so identity is
+ * never colour alone.
+ *
+ * The accent doubles as "good". One hue for "this is live" and "this is
+ * clear" is deliberate: they are the two things a reader wants to see, and
+ * splitting them would need a fourth hue for no gain.
  */
 
+/* ------------------------------------------------------------------ tokens */
+
 :root {
-  color-scheme: light;
+  color-scheme: light dark;
 
-  --paper: #fbfbfa;
-  --surface: #ffffff;
-  --ink: #14171a;
-  --ink-2: #4b545c;
-  --muted: #79838c;
-  --hairline: #e4e7e9;
-  --hairline-2: #eef0f1;
+  /* Neutrals carry a faint indigo cast so the page reads as chosen rather
+     than defaulted. A pure grey next to this accent looks like an accident. */
+  --ink: #14162a;
+  --ink-2: #4b4f6b;
+  --ink-3: #7a7e99;
+  --line: #e2e2ee;
+  --line-2: #eeeef6;
+  --paper: #ffffff;
+  --paper-2: #f7f7fc;
 
-  /* One accent: the selected view, a meter fill, and nothing else. */
-  --accent: #1f6f78;
-  --warn: #9c3a24;
-  /* Passing is a state, not the absence of one. Muted grey made a clean
-     study look unexamined. */
-  --good: #2f7d55;
+  --accent: #0e9f8e;
+  --accent-soft: #e2f5f2;
+  --accent-ink: #0b7a6d;
 
-  /* Severity is an ordered scale, not five identities, so it is one
-     sequential ramp. Validated: monotonic lightness; the two palest steps sit
-     under 3:1 on this surface, which obliges the visible count and word that
-     every mark here carries. */
-  --sev-1: #e0b7ab;
-  --sev-2: #cf8a72;
-  --sev-3: #bb5f40;
-  --sev-4: #9c3a24;
-  --sev-5: #6d1f12;
+  --good: #0e9f8e;
+  --good-soft: #e2f5f2;
+  --warn: #d98324;
+  --warn-soft: #fdf1e0;
+  --bad: #d93a48;
+  --bad-soft: #fdebed;
 
-  --mono: ui-monospace, "Cascadia Mono", "SF Mono", Menlo, Consolas, monospace;
-  --sans: system-ui, -apple-system, "Segoe UI", Roboto, Helvetica, sans-serif;
+  /* The rail's spool. Deep indigo through violet — the one large area of
+     saturated colour on the page, and the reason it does not read as a
+     spreadsheet. */
+  --spool-a: #191a3c;
+  --spool-b: #2a1f4d;
+  --spool-ink: #e9e9f6;
+  --spool-ink-2: #a6a4c8;
+  --spool-line: rgba(255, 255, 255, 0.09);
 
-  --rail: 12rem;
-  --pad: 2rem;
-  --detail: 26rem;
+  --radius: 10px;
+  --measure: 68ch;
 }
 
 @media (prefers-color-scheme: dark) {
   :root {
-    color-scheme: dark;
-    --paper: #0e1112;
-    --surface: #15191b;
-    --ink: #e9ecec;
-    --ink-2: #b3bbbf;
-    --muted: #8b969b;
-    --hairline: #262c2f;
-    --hairline-2: #1d2225;
-    --accent: #5fb3ba;
-    --warn: #dd9a7d;
-    --good: #6dbd8c;
-    /* Stepped for the dark surface and validated against it, not inverted. */
-    --sev-1: #77645e;
-    --sev-2: #96685a;
-    --sev-3: #c07a5e;
-    --sev-4: #dd9a7d;
-    --sev-5: #f2bda6;
+    --ink: #ececf5;
+    --ink-2: #a8abc4;
+    --ink-3: #74788f;
+    --line: #272941;
+    --line-2: #1e2036;
+    --paper: #0e0f1c;
+    --paper-2: #16182b;
+
+    --accent: #2dd4bf;
+    --accent-soft: #10312f;
+    --accent-ink: #7bead9;
+
+    --good: #2dd4bf;
+    --good-soft: #10312f;
+    --warn: #e8a33d;
+    --warn-soft: #2e2415;
+    --bad: #ff7080;
+    --bad-soft: #331920;
+
+    --spool-a: #10112a;
+    --spool-b: #1c1638;
+    --spool-ink: #ececf5;
+    --spool-ink-2: #9c9ac0;
+    --spool-line: rgba(255, 255, 255, 0.07);
   }
 }
 
-* { box-sizing: border-box; }
-html { -webkit-text-size-adjust: 100%; }
+/* -------------------------------------------------------------------- base */
 
+* {
+  box-sizing: border-box;
+}
+
+html,
 body {
   margin: 0;
+  padding: 0;
+  height: 100%;
+}
+
+body {
   background: var(--paper);
   color: var(--ink);
-  font-family: var(--sans);
-  font-size: 15px;
-  line-height: 1.55;
-  letter-spacing: -0.006em;
+  font: 15px/1.62 -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, "Helvetica Neue",
+    Arial, sans-serif;
+  -webkit-font-smoothing: antialiased;
 }
 
-/* ------------------------------------------------------------------ header */
-
-header.top {
-  padding: 1.6rem var(--pad) 1.1rem;
-  border-bottom: 1px solid var(--hairline);
+/* A wash of the accent behind the content, barely there. It stops the large
+   pale area reading as a blank sheet without putting anything on it. */
+.main {
+  background-image: radial-gradient(
+    1100px 460px at 78% -12%,
+    color-mix(in srgb, var(--accent) 9%, transparent),
+    transparent 70%
+  );
 }
-header.top h1 { margin: 0; font-size: 1.35rem; font-weight: 600; letter-spacing: -0.02em; }
-header.top .sub { margin: 0.15rem 0 0; color: var(--muted); font-family: var(--mono); font-size: 0.78rem; }
 
-/* ------------------------------------------------------------------- shell */
+.mono,
+.where {
+  font-family: ui-monospace, SFMono-Regular, "SF Mono", Menlo, Consolas, monospace;
+  font-size: 0.86em;
+}
 
-.shell { display: flex; align-items: flex-start; }
-.content { flex: 1 1 auto; min-width: 0; padding: 1.6rem var(--pad) 4rem; }
+h2 {
+  margin: 0 0 6px;
+  font-size: 21px;
+  font-weight: 640;
+  letter-spacing: -0.015em;
+  text-wrap: balance;
+}
 
-nav.rail {
-  flex: 0 0 var(--rail);
+h3 {
+  margin: 22px 0 8px;
+  font-size: 12px;
+  font-weight: 680;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+  color: var(--ink-3);
+}
+
+p {
+  margin: 0 0 10px;
+}
+
+/* ------------------------------------------------------------------ shell */
+
+.shell {
+  display: grid;
+  grid-template-columns: 268px minmax(0, 1fr);
+  min-height: 100vh;
+}
+
+.rail {
+  background: linear-gradient(168deg, var(--spool-a), var(--spool-b));
+  color: var(--spool-ink);
+  padding: 28px 14px 40px;
   position: sticky;
   top: 0;
-  align-self: flex-start;
-  max-height: 100vh;
+  align-self: start;
+  height: 100vh;
   overflow-y: auto;
-  padding: 1.6rem 0.6rem 2rem 1rem;
 }
-nav.rail button {
-  appearance: none;
+
+.brand {
+  padding: 0 12px 24px;
+}
+
+/* The thread: a hairline of accent under the wordmark, and the only piece of
+   pure decoration on the page. */
+.brand-name {
+  font-size: 21px;
+  font-weight: 680;
+  letter-spacing: -0.02em;
+  display: inline-block;
+  padding-bottom: 5px;
+  border-bottom: 2px solid var(--accent);
+}
+
+.brand-sub {
+  font-size: 13px;
+  color: var(--spool-ink-2);
+  margin-top: 8px;
+}
+
+.rail-group {
+  font-size: 10px;
+  font-weight: 700;
+  letter-spacing: 0.14em;
+  text-transform: uppercase;
+  color: var(--spool-ink-2);
+  padding: 20px 12px 7px;
+  opacity: 0.75;
+}
+
+.rail-item {
   display: block;
   width: 100%;
   text-align: left;
-  border: 0;
   background: none;
-  color: var(--muted);
+  border: 0;
+  border-radius: 7px;
+  padding: 8px 12px;
   font: inherit;
-  font-size: 0.9rem;
-  padding: 0.4rem 0.7rem;
-  border-radius: 5px;
+  font-size: 14px;
+  color: var(--spool-ink-2);
   cursor: pointer;
-}
-nav.rail button:hover { color: var(--ink); }
-nav.rail button[aria-selected="true"] { color: var(--ink); background: var(--hairline-2); font-weight: 600; }
-nav.rail button:focus-visible { outline: 2px solid var(--accent); outline-offset: 1px; }
-
-@media (max-width: 62rem) {
-  .shell { display: block; }
-  nav.rail {
-    position: static;
-    max-height: none;
-    display: flex;
-    gap: 0.2rem;
-    overflow-x: auto;
-    padding: 0.5rem var(--pad);
-    border-bottom: 1px solid var(--hairline);
-  }
-  nav.rail button { width: auto; white-space: nowrap; }
-  .content { padding: 1.25rem var(--pad) 3rem; }
+  transition: background 120ms ease, color 120ms ease;
 }
 
-/* -------------------------------------------------------------- typography */
-
-h2 { margin: 0 0 1.1rem; font-size: 1.15rem; font-weight: 600; letter-spacing: -0.015em; }
-h3 {
-  margin: 2.2rem 0 0.8rem;
-  font-size: 0.7rem;
-  font-weight: 600;
-  letter-spacing: 0.1em;
-  text-transform: uppercase;
-  color: var(--muted);
+.rail-item:hover {
+  background: var(--spool-line);
+  color: var(--spool-ink);
 }
-h3:first-of-type { margin-top: 1.3rem; }
 
-p { margin: 0 0 0.7rem; max-width: 58rem; }
-.lede { color: var(--ink-2); }
-.note { color: var(--muted); font-size: 0.86rem; }
-.empty { color: var(--muted); }
-.key { font-family: var(--mono); font-size: 0.8rem; }
-.dim { color: var(--muted); }
-.where { font-family: var(--mono); font-size: 0.76rem; color: var(--muted); white-space: nowrap; }
+/* The active screen: the thread catching the light. */
+.rail-item.on {
+  background: rgba(255, 255, 255, 0.1);
+  color: #fff;
+  font-weight: 620;
+  box-shadow: inset 3px 0 0 var(--accent), 0 0 24px -6px color-mix(in srgb, var(--accent) 55%, transparent);
+}
 
-/* The opening judgement: first thing on the page, so it needs no box. */
-.verdict p { margin: 0 0 0.3rem; font-size: 1rem; }
-.verdict p:last-child { margin-bottom: 0; }
-.verdict .urgent { margin-top: 0.7rem; color: var(--ink-2); }
+.rail-item:focus-visible,
+.elink:focus-visible,
+.more:focus-visible,
+.picker:focus-visible,
+.detail-close:focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: 2px;
+}
 
-/* ------------------------------------------------------------------- table */
+.main {
+  padding: 44px 46px 90px;
+  max-width: 1200px;
+}
 
-table { width: 100%; border-collapse: collapse; font-size: 0.87rem; }
-th {
-  text-align: left;
-  padding: 0 1rem 0.45rem 0;
-  font-size: 0.68rem;
-  font-weight: 600;
-  letter-spacing: 0.09em;
-  text-transform: uppercase;
-  color: var(--muted);
-  border-bottom: 1px solid var(--hairline);
+.foot {
+  grid-column: 1 / -1;
+  border-top: 1px solid var(--line);
+  padding: 14px 46px;
+  font-size: 12px;
+  color: var(--ink-3);
+}
+
+/* ----------------------------------------------------------------- blocks */
+
+.block {
+  margin: 0 0 42px;
+}
+
+.blurb {
+  color: var(--ink-2);
+  max-width: var(--measure);
+  margin-bottom: 18px;
+}
+
+.note {
+  color: var(--ink-2);
+  font-size: 14px;
+  max-width: var(--measure);
+}
+
+.state {
+  padding: 12px 15px;
+  border-radius: var(--radius);
+  background: var(--paper-2);
+  color: var(--ink-2);
+  max-width: var(--measure);
+}
+
+.state.ok-strong {
+  background: var(--good-soft);
+  color: var(--accent-ink);
+}
+.state.warn {
+  background: var(--warn-soft);
+  color: var(--warn);
+}
+.state.bad {
+  background: var(--bad-soft);
+  color: var(--bad);
+}
+
+.ok-strong,
+.ok {
+  color: var(--good);
+}
+.warn-strong {
+  color: var(--warn);
+}
+.bad {
+  color: var(--bad);
+}
+.muted {
+  color: var(--ink-3);
+}
+
+/* --------------------------------------------------------------- overview */
+
+.study-line {
+  border-bottom: 1px solid var(--line);
+  padding-bottom: 24px;
+  margin-bottom: 36px;
+}
+
+.study-name {
+  font-size: 34px;
+  font-weight: 680;
+  letter-spacing: -0.03em;
+  line-height: 1.1;
+  background: linear-gradient(96deg, var(--ink) 30%, var(--accent));
+  -webkit-background-clip: text;
+  background-clip: text;
+  color: transparent;
+}
+
+.study-facts {
+  color: var(--ink-2);
+  margin-top: 9px;
+  font-variant-numeric: tabular-nums;
+}
+
+.health {
+  border: 1px solid var(--line);
+  border-radius: var(--radius);
+  overflow: hidden;
+  max-width: 840px;
+  background: var(--paper);
+}
+
+.health-row {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto auto;
+  gap: 20px;
+  align-items: center;
+  padding: 14px 18px;
+  border-bottom: 1px solid var(--line-2);
+}
+
+.health-row:last-child {
+  border-bottom: 0;
+}
+
+.health-n {
+  font-weight: 680;
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+  font-size: 15px;
+}
+
+.health-n.goodish {
+  color: var(--good);
+}
+.health-n.warnish {
+  color: var(--warn);
+}
+
+/* Decoration beside the fraction, never the only signal. The number is the
+   thing; the dots let the eye compare rows without reading them. */
+.dots {
+  display: inline-flex;
+  gap: 3px;
+}
+
+.dot {
+  width: 7px;
+  height: 7px;
+  border-radius: 50%;
+  background: var(--line);
+}
+
+.dot.on {
+  background: var(--accent);
+}
+
+.top-three {
+  counter-reset: t3;
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  max-width: 860px;
+}
+
+.top-three li {
+  counter-increment: t3;
+  position: relative;
+  padding: 18px 0 18px 48px;
+  border-bottom: 1px solid var(--line-2);
+}
+
+.top-three li::before {
+  content: counter(t3);
+  position: absolute;
+  left: 0;
+  top: 17px;
+  width: 28px;
+  height: 28px;
+  border-radius: 50%;
+  background: var(--accent);
+  color: #fff;
+  font-size: 13px;
+  font-weight: 700;
+  display: grid;
+  place-items: center;
+}
+
+.t3-title {
+  font-weight: 620;
+  margin-bottom: 4px;
+  font-size: 16px;
+}
+
+.t3-why {
+  color: var(--ink-2);
+  max-width: var(--measure);
+}
+
+.t3-where {
+  margin-top: 7px;
+  font-size: 13px;
+  color: var(--ink-3);
+}
+
+/* ------------------------------------------------------------------ tiles */
+
+.tiles {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(172px, 1fr));
+  gap: 12px;
+}
+
+.tile {
+  border: 1px solid var(--line);
+  border-radius: var(--radius);
+  padding: 16px 18px;
+  background: var(--paper);
+  position: relative;
+  overflow: hidden;
+}
+
+/* A short length of thread along the top edge of each tile. */
+.tile::before {
+  content: "";
+  position: absolute;
+  inset: 0 auto auto 0;
+  width: 34px;
+  height: 3px;
+  background: var(--accent);
+}
+
+.tile-n {
+  font-size: 28px;
+  font-weight: 680;
+  letter-spacing: -0.025em;
+  font-variant-numeric: tabular-nums;
+}
+
+.tile-what {
+  color: var(--ink-2);
+  font-size: 14px;
+  margin-top: 2px;
+}
+
+.tile-sub {
+  color: var(--ink-3);
+  font-size: 12px;
+  margin-top: 5px;
+}
+
+/* ----------------------------------------------------------------- tables */
+
+/* Wide content scrolls inside its own box so the page body never moves
+   sideways. */
+.grid {
+  width: 100%;
+  border-collapse: collapse;
+  display: block;
+  overflow-x: auto;
   white-space: nowrap;
 }
-td { padding: 0.5rem 1rem 0.5rem 0; border-bottom: 1px solid var(--hairline-2); vertical-align: top; }
-tr:last-child td { border-bottom: 0; }
-td.num { font-family: var(--mono); font-variant-numeric: tabular-nums; text-align: right; padding-right: 0; }
 
-/* A word, never a colour alone. The colour reinforces the word. */
-.state { font-size: 0.8rem; white-space: nowrap; }
-.state.ok { color: var(--muted); }
-.state.bad { color: var(--warn); font-weight: 600; }
+.grid th,
+.grid td {
+  text-align: left;
+  padding: 10px 16px 10px 0;
+  border-bottom: 1px solid var(--line-2);
+  vertical-align: top;
+}
 
-/* ------------------------------------------------------------------- meter */
+.grid th {
+  font-size: 11px;
+  font-weight: 680;
+  letter-spacing: 0.09em;
+  text-transform: uppercase;
+  color: var(--ink-3);
+  border-bottom: 1px solid var(--line);
+}
 
-.meters { display: grid; gap: 0.9rem; max-width: 52rem; }
-.meter { display: grid; grid-template-columns: 1fr auto; gap: 0.2rem 1rem; }
-.meter b { font-weight: 600; font-size: 0.9rem; }
-.meter .pct { font-family: var(--mono); font-size: 0.9rem; font-variant-numeric: tabular-nums; }
-.meter .track { grid-column: 1 / -1; height: 5px; border-radius: 3px; background: var(--hairline); overflow: hidden; }
-/* Block, or the width set on it does nothing at all: these are spans, and an
-   inline element ignores width. Every meter drew an empty track. */
-.meter .fill { display: block; height: 100%; background: var(--accent); border-radius: 3px; }
-.meter .fill.low { background: var(--warn); }
-.meter .of { grid-column: 1 / -1; font-size: 0.8rem; color: var(--muted); }
+.grid tr.dimmed td {
+  color: var(--ink-3);
+}
 
-/* -------------------------------------------------------------------- bars */
+.grid tr.flagged td {
+  background: var(--warn-soft);
+}
 
-.bars { display: grid; gap: 0.35rem; max-width: 52rem; }
-.bar { display: grid; grid-template-columns: 9.5rem 1fr 2.5rem; align-items: center; gap: 0.8rem; }
-.bar .lab { font-family: var(--mono); font-size: 0.78rem; color: var(--ink-2); }
-.bar .track { display: block; height: 0.6rem; }
-.bar .fill { display: block; height: 100%; background: var(--accent); opacity: 0.85; border-radius: 0 2px 2px 0; min-width: 2px; }
-.bar .val { font-family: var(--mono); font-size: 0.78rem; font-variant-numeric: tabular-nums; text-align: right; }
+.grid tr.flag-note td {
+  background: var(--warn-soft);
+  color: var(--warn);
+  font-size: 13px;
+  padding-top: 0;
+  white-space: normal;
+}
 
-/* ------------------------------------------------------------------ stages */
+/* ---------------------------------------------------------------- lineage */
 
-/* The pipeline as columns. This is the shape of a clinical study, and the
-   report is organised around it. */
-.flow { display: flex; overflow-x: auto; padding-bottom: 0.4rem; }
-.stage { flex: 1 1 0; min-width: 10.5rem; padding: 0 1.1rem; border-left: 1px solid var(--hairline); }
-.stage:first-child { padding-left: 0; border-left: 0; }
-.stage h4 {
-  margin: 0 0 0.5rem;
-  font-size: 0.68rem;
-  font-weight: 600;
+.big-fact {
+  font-size: 17px;
+  max-width: var(--measure);
+}
+
+.big-fact b {
+  font-size: 26px;
+  font-weight: 680;
+  font-variant-numeric: tabular-nums;
+  letter-spacing: -0.02em;
+}
+
+.broken {
+  border-left: 3px solid var(--bad);
+  background: var(--bad-soft);
+  border-radius: 0 var(--radius) var(--radius) 0;
+  padding: 13px 17px;
+  margin-bottom: 10px;
+  max-width: 860px;
+}
+
+.broken-name {
+  font-weight: 620;
+  margin-bottom: 4px;
+}
+
+.broken-why {
+  color: var(--ink-2);
+  font-size: 14px;
+}
+
+.chain {
+  border: 1px solid var(--line);
+  border-radius: var(--radius);
+  padding: 16px 18px;
+  margin-bottom: 12px;
+  background: var(--paper);
+}
+
+.chain-head {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  flex-wrap: wrap;
+  margin-bottom: 12px;
+}
+
+.chain-type {
+  color: var(--ink-3);
+  font-size: 13px;
+}
+
+.pill {
+  font-size: 10px;
+  font-weight: 700;
   letter-spacing: 0.1em;
   text-transform: uppercase;
-  color: var(--muted);
+  padding: 3px 9px;
+  border-radius: 999px;
 }
-.stage .n { font-family: var(--mono); font-size: 1.6rem; line-height: 1.05; display: block; }
-.stage .unit { font-size: 0.76rem; color: var(--muted); }
-.stage ul { margin: 0.6rem 0 0; padding: 0; list-style: none; }
-.stage li { font-family: var(--mono); font-size: 0.76rem; color: var(--ink-2); padding: 0.08rem 0; }
-.stage li.gap { color: var(--warn); }
 
-/* ------------------------------------------------------------------ chains */
-
-.chain { padding: 0.7rem 0; border-bottom: 1px solid var(--hairline-2); }
-.chain:last-child { border-bottom: 0; }
-.chain .name { font-family: var(--mono); font-size: 0.86rem; font-weight: 600; }
-.chain .path { margin-top: 0.25rem; font-family: var(--mono); font-size: 0.76rem; color: var(--muted); }
-.chain .arrow { color: var(--hairline); padding: 0 0.3rem; }
-.chain .stop { margin-top: 0.2rem; font-size: 0.78rem; color: var(--warn); }
-
-/* ----------------------------------------------------------------- finding */
-
-.finding { padding: 0.9rem 0; border-bottom: 1px solid var(--hairline-2); }
-.finding:last-child { border-bottom: 0; }
-.finding .top { display: flex; align-items: center; gap: 0.55rem; margin-bottom: 0.15rem; }
-.finding .id { font-family: var(--mono); font-size: 0.74rem; color: var(--muted); }
-.finding .title { font-weight: 600; font-size: 0.94rem; }
-.finding .why { color: var(--ink-2); font-size: 0.88rem; margin: 0.15rem 0 0; }
-.finding .fix { font-size: 0.88rem; margin: 0.35rem 0 0; }
-.finding .concl { font-size: 0.88rem; margin: 0.35rem 0 0; font-weight: 600; }
-.finding .rows { margin: 0.5rem 0 0; max-height: 15rem; overflow-y: auto; }
-.finding .row { display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: 1rem; font-size: 0.8rem; padding: 0.08rem 0; }
-.finding .row span:first-child { font-family: var(--mono); overflow-wrap: anywhere; }
-
-/* Severity: a dot at its step on the ramp, always next to the word. */
-.dot { width: 0.5rem; height: 0.5rem; border-radius: 50%; display: inline-block; flex: 0 0 auto; }
-.sev-word { font-size: 0.74rem; color: var(--muted); }
-
-.strip { display: flex; height: 0.4rem; border-radius: 2px; overflow: hidden; gap: 2px; max-width: 52rem; }
-.strip span { display: block; }
-.strip-key { display: flex; flex-wrap: wrap; gap: 0.3rem 1.1rem; margin-top: 0.55rem; font-size: 0.8rem; color: var(--ink-2); }
-.strip-key i { width: 0.5rem; height: 0.5rem; border-radius: 50%; display: inline-block; margin-right: 0.4rem; }
-
-/* -------------------------------------------------------------- disclosure */
-
-details { margin: 0.4rem 0; }
-summary {
-  cursor: pointer;
-  font-size: 0.86rem;
-  color: var(--muted);
-  padding: 0.25rem 0;
-  list-style: none;
+.pill.ok {
+  background: var(--good-soft);
+  color: var(--accent-ink);
 }
-summary::-webkit-details-marker { display: none; }
-summary::before { content: "\203A"; display: inline-block; width: 1em; }
-details[open] > summary::before { content: "\2304"; }
-summary:hover { color: var(--ink); }
 
-/* ------------------------------------------------------------------ subnav */
+.pill.bad {
+  background: var(--bad-soft);
+  color: var(--bad);
+}
 
-/* A view with parts gets one row of them. Never more than five. */
-.subnav { display: flex; gap: 0.15rem; margin: 0 0 1.4rem; flex-wrap: wrap; }
-.subnav button {
-  appearance: none;
-  border: 0;
-  background: none;
+/* One lane per stage, strung on a single line down the left — the thread,
+   drawn. Three or four lanes is a sentence a person can read; the thirteen
+   datasets they contain are not. */
+.lanes {
+  display: grid;
+  gap: 0;
+  position: relative;
+  padding-left: 14px;
+}
+
+.lane {
+  display: grid;
+  grid-template-columns: 186px minmax(0, 1fr);
+  gap: 16px;
+  align-items: start;
+  padding: 7px 0;
+  position: relative;
+}
+
+/* The node on the thread. */
+.lane::before {
+  content: "";
+  position: absolute;
+  left: -14px;
+  top: 15px;
+  width: 10px;
+  height: 10px;
+  border-radius: 50%;
+  background: var(--paper);
+  border: 2px solid var(--accent);
+  z-index: 1;
+}
+
+/* The thread between this node and the next.
+ *
+ * Drawn per lane rather than as one line down the whole box, so it stops at
+ * the last node instead of trailing past it — a thread that runs on past the
+ * end of the chain says the chain continues, which is the one thing this
+ * picture must not imply. */
+.lane:not(:last-child)::after {
+  content: "";
+  position: absolute;
+  left: -10px;
+  top: 22px;
+  bottom: -7px;
+  width: 2px;
+  background: var(--accent);
+  opacity: 0.45;
+}
+
+.lane-name {
+  font-size: 13px;
+  color: var(--ink-2);
+  padding-top: 6px;
+  font-weight: 560;
+}
+
+.lane-items {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+}
+
+/* --------------------------------------------------------------- run order */
+
+.band {
+  border: 1px solid var(--line);
+  border-radius: var(--radius);
+  padding: 15px 18px;
+  margin-bottom: 10px;
+  background: var(--paper-2);
+}
+
+.band-step {
+  background: var(--paper);
+  box-shadow: inset 3px 0 0 var(--accent);
+}
+
+.band-head {
+  display: flex;
+  justify-content: space-between;
+  align-items: baseline;
+  gap: 16px;
+  margin-bottom: 11px;
+}
+
+.band-title {
+  font-weight: 620;
+}
+
+.band-count {
+  color: var(--ink-3);
+  font-size: 13px;
+  white-space: nowrap;
+}
+
+.band-items {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+}
+
+.band-note {
+  margin-top: 11px;
+  color: var(--ink-3);
+  font-size: 13px;
+  max-width: var(--measure);
+}
+
+/* ----------------------------------------------------------------- impact */
+
+.picker {
   font: inherit;
-  font-size: 0.84rem;
-  color: var(--muted);
-  padding: 0.25rem 0.6rem;
-  border-radius: 4px;
-  cursor: pointer;
-}
-.subnav button:hover { color: var(--ink); }
-.subnav button[aria-selected="true"] { color: var(--ink); background: var(--hairline-2); font-weight: 600; }
-.subnav button:focus-visible { outline: 2px solid var(--accent); outline-offset: 1px; }
-
-/* -------------------------------------------------------------------- misc */
-
-pre {
-  font-family: var(--mono);
-  font-size: 0.76rem;
-  line-height: 1.5;
-  background: var(--hairline-2);
-  border-radius: 5px;
-  padding: 0.7rem 0.85rem;
-  margin: 0.5rem 0 0;
-  overflow-x: auto;
-}
-select, input[type="search"] {
-  font: inherit;
-  font-size: 0.84rem;
-  padding: 0.28rem 0.5rem;
-  border: 1px solid var(--hairline);
-  border-radius: 5px;
-  background: var(--surface);
+  padding: 9px 13px;
+  border: 1px solid var(--line);
+  border-radius: 8px;
+  background: var(--paper);
   color: var(--ink);
-}
-.controls { display: flex; gap: 0.7rem; align-items: center; margin: 0 0 1rem; flex-wrap: wrap; }
-
-section[hidden] { display: none; }
-
-footer {
-  padding: 1.2rem var(--pad) 2.5rem;
-  border-top: 1px solid var(--hairline);
-  color: var(--muted);
-  font-size: 0.76rem;
+  min-width: 300px;
 }
 
-.error { color: var(--warn); }
-
-@media (prefers-reduced-motion: reduce) { * { transition: none !important; } }
-
-/* --------------------------------------------------------------- graph */
-
-/* The pipeline as a layered DAG. Columns are stages, so left-to-right is
-   the direction data moves and position carries the stage — no node needs
-   a colour to say which column it is in.
-
-   Only one distinction is drawn: a link Klew could not verify is dashed and
-   in the warn ink, because that is the single thing on this picture a reader
-   has to act on. Everything else is one quiet weight. */
-.graph { overflow-x: auto; padding: 0.2rem 0 0.6rem; }
-.graph svg { display: block; }
-
-.g-head {
-  font-family: var(--sans);
-  font-size: 9px;
-  font-weight: 600;
-  letter-spacing: 0.12em;
-  fill: var(--muted);
+.impact-answer {
+  margin-top: 20px;
 }
-.g-node {
-  font-family: var(--mono);
-  font-size: 10.5px;
-  fill: var(--ink-2);
-}
-.g-node.broken { fill: var(--warn); }
-.g-link {
-  /* Recessive, but not invisible: the hairline token is tuned for a 1px
-     rule against a flat background, and a long curve at that weight reads as
-     nothing. */
-  stroke: var(--muted);
-  stroke-width: 1;
-  opacity: 0.35;
-}
-.g-link.broken {
-  stroke: var(--warn);
-  stroke-dasharray: 3 3;
-  stroke-width: 1.2;
-}
-/* Hovering a name lights its own lines. Everything the picture says is also
-   in the tables below — nothing lives only here — but which lines belong to
-   which name is exactly what a diagram is for, and it has to be answerable
-   without counting curves. */
-.g-group { cursor: pointer; }
-.g-group:hover .g-node,
-.g-group:focus .g-node,
-.g-group.lit .g-node { fill: var(--ink); font-weight: 600; }
-.g-group:focus { outline: none; }
-.g-group:focus .g-node { text-decoration: underline; }
-.g-group.dim .g-node { opacity: 0.28; }
 
-.g-link.lit { stroke: var(--accent); opacity: 1; stroke-width: 1.6; }
-.g-link.lit.broken { stroke: var(--warn); opacity: 1; }
-.g-link.dim { opacity: 0.08; }
+/* --------------------------------------------------------------- checklist */
+
+.checklist {
+  border: 1px solid var(--line);
+  border-radius: var(--radius);
+  overflow: hidden;
+  max-width: 860px;
+  background: var(--paper);
+}
+
+.check-row {
+  display: grid;
+  grid-template-columns: 24px auto minmax(0, 1fr);
+  gap: 12px;
+  align-items: center;
+  padding: 10px 16px;
+  border-bottom: 1px solid var(--line-2);
+}
+
+.check-row:last-child {
+  border-bottom: 0;
+}
+
+.mark {
+  width: 21px;
+  height: 21px;
+  border-radius: 50%;
+  display: grid;
+  place-items: center;
+  font-size: 12px;
+  font-weight: 700;
+}
+
+.mark.ok {
+  background: var(--good-soft);
+  color: var(--accent-ink);
+}
+.mark.warn {
+  background: var(--warn-soft);
+  color: var(--warn);
+}
+.mark.off {
+  background: var(--line-2);
+  color: var(--ink-3);
+}
+
+.check-by {
+  color: var(--ink-3);
+  font-size: 13px;
+}
+
+.clearlist {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(330px, 1fr));
+  gap: 4px 24px;
+  max-width: 1020px;
+}
+
+.clear-row {
+  display: grid;
+  grid-template-columns: 24px minmax(0, 1fr);
+  gap: 12px;
+  align-items: center;
+  padding: 6px 0;
+  color: var(--ink-2);
+  font-size: 14px;
+}
+
+/* --------------------------------------------------------------- problems */
+
+/* The stripe is the severity. There is no badge, because "could make results
+   wrong" is the heading above it and saying it twice adds nothing. */
+.problem {
+  border: 1px solid var(--line);
+  border-radius: var(--radius);
+  padding: 16px 18px;
+  margin-bottom: 11px;
+  max-width: 920px;
+  background: var(--paper);
+  box-shadow: inset 3px 0 0 var(--line);
+}
+
+.group-wrong .problem {
+  box-shadow: inset 3px 0 0 var(--bad);
+}
+.group-later .problem {
+  box-shadow: inset 3px 0 0 var(--warn);
+}
+.group-harder .problem {
+  box-shadow: inset 3px 0 0 var(--ink-3);
+}
+
+.problem-title {
+  font-weight: 620;
+  margin-bottom: 6px;
+  font-size: 16px;
+}
+
+.problem-detail {
+  color: var(--ink-2);
+  max-width: var(--measure);
+}
+
+.problem-summary {
+  margin-top: 10px;
+  padding: 9px 13px;
+  border-radius: 8px;
+  background: var(--accent-soft);
+  color: var(--accent-ink);
+  font-size: 14px;
+  max-width: var(--measure);
+}
+
+.problem-fix {
+  margin-top: 12px;
+  font-size: 14px;
+  max-width: var(--measure);
+}
+
+.problem-fix b {
+  display: block;
+  font-size: 10px;
+  font-weight: 700;
+  letter-spacing: 0.11em;
+  text-transform: uppercase;
+  color: var(--accent);
+  margin-bottom: 3px;
+}
+
+.problem-where {
+  margin-top: 13px;
+  display: grid;
+  gap: 3px;
+}
+
+/* A column for the location and a column for what was found there. Laid out
+   as a grid rather than a flex row so the labels line up down the page —
+   ragged, they read as unrelated lines rather than as a list. */
+.where-row {
+  display: grid;
+  grid-template-columns: minmax(0, 22ch) minmax(0, 1fr);
+  gap: 14px;
+  align-items: baseline;
+  font-size: 13px;
+  color: var(--ink-2);
+}
+
+.where-row > :first-child {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  text-align: right;
+}
+
+.more {
+  justify-self: start;
+  margin-top: 7px;
+  background: none;
+  border: 1px solid var(--line);
+  border-radius: 999px;
+  padding: 3px 13px;
+  font: inherit;
+  font-size: 12px;
+  color: var(--ink-2);
+  cursor: pointer;
+}
+
+.more:hover {
+  border-color: var(--accent);
+  color: var(--accent);
+}
+
+.tech {
+  margin-top: 13px;
+  font-size: 12px;
+  color: var(--ink-3);
+}
+
+.tech summary {
+  cursor: pointer;
+}
+
+.tech-body {
+  padding: 8px 0 0 14px;
+  display: grid;
+  gap: 2px;
+}
 
 /* ------------------------------------------------------------------ links */
 
-/* Every name in the report is a question you can ask. Styled as text rather
-   than as a button, because a page of buttons is a page nobody reads — the
-   underline appears on hover, and the cursor says the rest. */
+/* Every name is a link. Bordered rather than underlined, so a page of forty
+   names reads as a set of things rather than forty warnings. */
 .elink {
-  appearance: none;
-  border: 0;
-  background: none;
-  padding: 0;
+  background: var(--paper-2);
+  border: 1px solid var(--line);
+  border-radius: 6px;
+  padding: 3px 9px;
   font: inherit;
-  color: inherit;
+  font-size: 13px;
+  color: var(--ink);
   cursor: pointer;
-  text-align: left;
-  border-bottom: 1px solid transparent;
+  max-width: 100%;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  transition: border-color 110ms ease, color 110ms ease, background 110ms ease;
 }
-.elink:hover { border-bottom-color: var(--accent); color: var(--accent); }
-.elink:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
-td .elink, .linkrow .elink, .chain .elink { font-family: var(--mono); font-size: 0.8rem; }
-.where.elink { font-family: var(--mono); font-size: 0.76rem; color: var(--muted); }
-.where.elink:hover { color: var(--accent); }
-.linkrow { display: inline-flex; flex-wrap: wrap; gap: 0.15rem 0.7rem; }
-.linklist { display: flex; flex-wrap: wrap; gap: 0.2rem 0.9rem; }
 
-/* ------------------------------------------------------------------ green */
+.elink:hover {
+  border-color: var(--accent);
+  color: var(--accent);
+  background: var(--accent-soft);
+}
 
-/* What passed, said as plainly as what did not. */
-.ok-strong { color: var(--good); font-weight: 600; }
-.state.ok { color: var(--good); }
+.where.elink {
+  background: none;
+  border: 0;
+  padding: 0;
+  color: var(--ink-3);
+}
 
-.passed { display: flex; flex-wrap: wrap; gap: 0.3rem 1.4rem; max-width: 58rem; }
-.pass { display: inline-flex; align-items: baseline; gap: 0.35rem; font-size: 0.82rem; }
-.pass .tick { color: var(--good); font-size: 0.8rem; }
+.where.elink:hover {
+  color: var(--accent);
+  background: none;
+  text-decoration: underline;
+}
+
+.linklist {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+  max-width: 1020px;
+}
 
 /* ----------------------------------------------------------------- detail */
 
-/* The second view: what a name is, where it came from, what depends on it,
-   and what the checks said. A panel rather than a page, because the question
-   is always asked while reading something else. */
 .detail {
   position: fixed;
   top: 0;
   right: 0;
-  bottom: 0;
-  width: var(--detail);
-  max-width: 100vw;
+  width: min(540px, 92vw);
+  height: 100vh;
+  background: var(--paper);
+  border-left: 1px solid var(--line);
+  box-shadow: -24px 0 60px rgba(10, 10, 30, 0.22);
   overflow-y: auto;
-  background: var(--surface);
-  border-left: 1px solid var(--hairline);
-  padding: 1.4rem 1.5rem 3rem;
   z-index: 20;
 }
-.detail[hidden] { display: none; }
-body.has-detail .content { padding-right: calc(var(--detail) + 1.5rem); }
 
-.detail-head { display: flex; align-items: flex-start; justify-content: space-between; gap: 1rem; }
-.detail-head h2 { margin: 0.1rem 0 0; font-size: 1.05rem; font-family: var(--mono); overflow-wrap: anywhere; }
+.detail[hidden] {
+  display: none;
+}
+
+.detail-head {
+  display: flex;
+  justify-content: space-between;
+  align-items: start;
+  gap: 16px;
+  padding: 24px 26px 15px;
+  border-bottom: 1px solid var(--line);
+  position: sticky;
+  top: 0;
+  background: var(--paper);
+}
+
 .detail-kind {
-  font-size: 0.66rem;
-  font-weight: 600;
+  font-size: 11px;
   letter-spacing: 0.1em;
   text-transform: uppercase;
-  color: var(--muted);
+  color: var(--accent);
+  font-weight: 680;
 }
+
+.detail-head h2 {
+  margin: 4px 0 0;
+  font-size: 20px;
+}
+
 .detail-close {
-  appearance: none;
-  border: 0;
   background: none;
+  border: 1px solid var(--line);
+  border-radius: 7px;
+  padding: 5px 13px;
   font: inherit;
-  font-size: 0.8rem;
-  color: var(--muted);
+  font-size: 13px;
+  color: var(--ink-2);
   cursor: pointer;
-  padding: 0.2rem 0;
-  flex: 0 0 auto;
-}
-.detail-close:hover { color: var(--ink); }
-.detail-body h3 { margin: 1.4rem 0 0.5rem; }
-.detail-body p { max-width: none; }
-.detail-body table { font-size: 0.82rem; }
-
-.detail-finding { padding: 0.5rem 0; border-bottom: 1px solid var(--hairline-2); }
-.detail-finding:last-child { border-bottom: 0; }
-.detail-finding .top { display: flex; align-items: center; gap: 0.45rem; }
-.detail-finding .title { margin: 0.15rem 0 0; font-size: 0.86rem; font-weight: 600; }
-.detail-finding .why { margin: 0.2rem 0 0; font-size: 0.82rem; color: var(--ink-2); }
-
-@media (max-width: 62rem) {
-  .detail { width: 100vw; border-left: 0; }
-  body.has-detail .content { padding-right: var(--pad); }
 }
 
-/* ------------------------------------------------------------- dashboard */
+.detail-body {
+  padding: 4px 26px 70px;
+}
 
-/* Laid out across the width. Everything used to stack into one narrow
-   column, which reads as a list — and the question this view answers is not
-   a list. Scale carries the hierarchy: the figures that decide the answer are
-   large, their supporting fractions are small, and nothing is decorated to
-   look important. */
+.detail-body h3 {
+  margin-top: 22px;
+}
 
-.hero {
+.detail-finding {
+  border-left: 2px solid var(--accent);
+  padding: 2px 0 2px 13px;
+  margin-bottom: 14px;
+}
+
+.df-check {
+  font-size: 11px;
+  color: var(--accent);
+  font-weight: 620;
+  letter-spacing: 0.02em;
+}
+
+.df-title {
+  margin: 3px 0 4px;
+  font-weight: 620;
+}
+
+.df-why {
+  margin: 0;
+  color: var(--ink-2);
+  font-size: 14px;
+}
+
+.rows {
+  margin: 0;
   display: grid;
-  grid-template-columns: repeat(auto-fit, minmax(15rem, 1fr));
-  gap: 1.4rem 2.5rem;
-  padding: 0.4rem 0 1.6rem;
-  border-bottom: 1px solid var(--hairline);
-  margin-bottom: 0.4rem;
-}
-.hero-n {
-  /* Sans, not mono. A monospace "6 of 7" pads every character to the same
-     width and the words drift apart; tabular figures give the alignment
-     without the gaps. */
-  font-size: 2.6rem;
-  font-weight: 600;
-  line-height: 1.05;
-  letter-spacing: -0.035em;
-  font-variant-numeric: tabular-nums;
-}
-.hero-n.warnish { color: var(--warn); }
-.hero-n.goodish { color: var(--good); }
-.hero-what { margin-top: 0.3rem; font-size: 0.92rem; font-weight: 600; max-width: 22rem; }
-.hero-sub { margin-top: 0.15rem; font-size: 0.82rem; color: var(--muted); max-width: 24rem; }
-
-/* Health across the width instead of five stacked full-width bars. */
-.health {
-  display: grid;
-  grid-template-columns: repeat(auto-fit, minmax(17rem, 1fr));
-  gap: 1rem 2.5rem;
-  max-width: none;
+  grid-template-columns: auto minmax(0, 1fr);
+  gap: 5px 18px;
 }
 
-/* What a study is made of. A five-row table of counts was accurate and
-   looked like a receipt. */
-.kpis {
-  display: grid;
-  grid-template-columns: repeat(auto-fit, minmax(9.5rem, 1fr));
-  gap: 1.1rem 2rem;
+.rows dt {
+  color: var(--ink-3);
+  font-size: 13px;
 }
-.kpi-n {
-  font-size: 1.6rem;
-  font-weight: 600;
-  letter-spacing: -0.02em;
-  line-height: 1.1;
-  font-variant-numeric: tabular-nums;
-}
-.kpi-what { font-size: 0.84rem; font-weight: 600; margin-top: 0.1rem; }
-.kpi-sub { font-size: 0.78rem; color: var(--muted); }
 
-.found { max-width: 52rem; }
-.found .note { margin-top: 0.7rem; }
+.rows dd {
+  margin: 0;
+  font-size: 14px;
+}
 
-/* The few worth opening first. Severity, what it is, what to do, and the
-   rule id — one line of each, so four of them fit above the fold. */
-.top-findings { display: grid; gap: 0.1rem; }
-.top-find {
-  display: grid;
-  grid-template-columns: 7rem minmax(0, 1fr) 5rem;
-  gap: 1rem;
-  align-items: baseline;
-  padding: 0.55rem 0;
-  border-bottom: 1px solid var(--hairline-2);
-}
-.top-find:last-child { border-bottom: 0; }
-.top-sev { display: flex; align-items: center; gap: 0.4rem; }
-.top-title { font-weight: 600; font-size: 0.9rem; }
-.top-fix {
-  font-size: 0.82rem;
-  color: var(--muted);
-  margin-top: 0.1rem;
-  overflow: hidden;
-  display: -webkit-box;
-  -webkit-line-clamp: 1;
-  -webkit-box-orient: vertical;
-}
-.top-rule { font-family: var(--mono); font-size: 0.74rem; color: var(--muted); text-align: right; }
+/* ------------------------------------------------------------ narrow view */
 
-@media (max-width: 62rem) {
-  .top-find { grid-template-columns: 5.5rem minmax(0, 1fr); }
-  .top-rule { display: none; }
+@media (max-width: 900px) {
+  .shell {
+    grid-template-columns: 1fr;
+  }
+
+  .rail {
+    position: static;
+    height: auto;
+  }
+
+  .main {
+    padding: 28px 20px 60px;
+  }
+
+  .lane {
+    grid-template-columns: 1fr;
+    gap: 4px;
+  }
+
+  .health-row {
+    grid-template-columns: minmax(0, 1fr) auto;
+  }
+
+  .health-row .dots {
+    display: none;
+  }
+
+  .study-name {
+    font-size: 27px;
+  }
 }
-.hero-sub.warnish { color: var(--warn); }
+
+@media (prefers-reduced-motion: reduce) {
+  * {
+    transition: none !important;
+  }
+}
+
+@media print {
+  .rail,
+  .detail {
+    display: none;
+  }
+
+  .shell {
+    grid-template-columns: 1fr;
+  }
+
+  .main {
+    background-image: none;
+  }
+}

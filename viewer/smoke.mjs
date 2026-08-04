@@ -76,10 +76,10 @@ function element(tag) {
 function run(path) {
   const data = JSON.parse(readFileSync(path, "utf8"));
 
+  // The viewer mounts everything inside #app: a rail of buttons and a main
+  // panel. One slot is all the stub needs.
   const slots = new Map();
-  for (const id of ["klew-header", "klew-tabs", "klew-main", "klew-coverage"]) {
-    slots.set(id, element("div"));
-  }
+  slots.set("app", element("div"));
 
   globalThis.window = { KLEW_DATA: data };
   globalThis.getSelection = () => ({ removeAllRanges() {}, addRange() {} });
@@ -102,39 +102,48 @@ function run(path) {
     failures.push(`module body: ${error.message}`);
   }
 
-  const nav = slots.get("klew-tabs");
-  const main = slots.get("klew-main");
+  // Walk the mounted tree for the rail buttons and the main panel.
+  //
+  // Classes are read from `attributes.class`, not from `className`: the viewer
+  // sets them with setAttribute, and a stub property that is always undefined
+  // makes every check here quietly pass.
+  const classOf = (node) => String(node.attributes?.class ?? "");
+  const found = { rail: [], main: null };
+  const walk = (node) => {
+    const cls = classOf(node);
+    if (cls.split(" ").includes("rail-item")) found.rail.push(node);
+    if (cls === "main") found.main = node;
+    for (const child of node.children ?? []) walk(child);
+  };
+  walk(slots.get("app"));
 
-  if (nav.children.length === 0) {
-    failures.push("no tabs were created at all");
-  }
+  if (found.rail.length === 0) failures.push("no screens were created at all");
+  if (!found.main) failures.push("the main panel was never mounted");
 
-  // Only the first tab renders on load; the rest render on click. Without
-  // firing those, this test exercises one view out of nine and proves almost
-  // nothing — which is exactly what it did on its first run, reporting "ok"
+  // Only the first screen renders on load; the rest render on click. Without
+  // firing those, this exercises one view out of nine and proves almost
+  // nothing -- which is exactly what it did on its first run, reporting "ok"
   // against a deliberately broken renderer.
-  for (const button of nav.children) {
+  const rendered = [];
+  for (const button of found.rail) {
+    const screen = button.textContent;
     try {
       button.click();
     } catch (error) {
-      failures.push(`${button.textContent}: ${error.message}`);
+      failures.push(`${screen}: ${error.message}`);
+      continue;
     }
+    if (found.main) rendered.push([screen, JSON.stringify(found.main)]);
   }
 
-  // Both guards that swallow a throw into the page. A `try/catch` that turns a
+  // The guard that swallows a throw into the page. A try/catch turning a
   // crash into a polite message is right for the reader and invisible to a
   // test unless the test looks for the message — which is how the last bug
   // survived.
-  for (const panel of main.children) {
-    const text = JSON.stringify(panel);
-    if (text.includes("This view could not be drawn")) {
+  for (const [screen, text] of rendered) {
+    if (text.includes("could not be drawn")) {
       const detail = text.match(/"_text":"([^"]*(?:Error|error)[^"]*)"/);
-      failures.push(
-        `${panel.attributes.id ?? "?"} threw: ${detail ? detail[1] : "see report"}`
-      );
-    }
-    if (text.includes("This section could not be drawn")) {
-      failures.push(`${panel.attributes.id ?? "?"} has a section that threw`);
+      failures.push(`${screen} threw: ${detail ? detail[1] : "see report"}`);
     }
   }
 
@@ -142,33 +151,42 @@ function run(path) {
   // `raw_name` is what the programmer typed. Anywhere the uppercase form
   // reaches the page is a rendering that reached for the wrong field, and
   // checking it by reading the source missed one for months.
-  const rendered = JSON.stringify(main);
-  const shouted = [...new Set(rendered.match(/[A-Z0-9_]+\/[A-Z0-9_]+\.SAS/g) ?? [])];
-  if (shouted.length) {
-    failures.push(
-      `normalised names reached the page: ${shouted.slice(0, 3).join(", ")}`
-    );
-  }
-
-  // The header is the one thing every reader sees, and a count with a
-  // nonsense qualifier under it reads as broken. KLEW_SMOKE_HEADER=1 prints
-  // it so the wording can be checked against a real project.
-  if (process.env.KLEW_SMOKE_HEADER) {
-    // The verdict moved into Overview when the header stopped repeating it.
-    const walk = (n) => {
-      if (n.className === "verdict-box") {
-        for (const line of n.children) console.log("   " + line.textContent);
-        return;
-      }
-      for (const c of n.children ?? []) walk(c);
-    };
-    walk(main);
-    for (const node of slots.get("klew-coverage").children) {
-      console.log("   footer: " + (node.children[0]?.textContent ?? ""));
+  const SHOUTED = /[A-Z0-9_]+\/[A-Z0-9_]+\.SAS/g;
+  for (const [screen, text] of rendered) {
+    const shouted = [...new Set(text.match(SHOUTED) ?? [])];
+    if (shouted.length) {
+      failures.push(`${screen}: normalised names on screen: ${shouted.slice(0, 2).join(", ")}`);
     }
   }
 
-  return { path, tabs: nav.children.length, failures };
+  // No rule identifier may appear on screen. A check has a name; the ID is
+  // for filing a ticket and lives behind the technical-detail expander, where
+  // a reader only lands on purpose. This is the readability spec's first rule
+  // and the easiest one to break by accident.
+  const BARE_ID = /"_text":"(?:DEAD|RISK|SAFE|TRACE|DUP|HARD|MAINT|DOC|FMT|LOG|RUN|QC|GPP|EFF)[0-9]{3}"/g;
+  for (const [screen, text] of rendered) {
+    const bare = text.match(BARE_ID);
+    if (bare) failures.push(`${screen}: a rule identifier is on screen: ${bare[0]}`);
+  }
+  // The wording is the product here, and it is the one thing no assertion can
+  // check. KLEW_SMOKE_TEXT=1 prints what a reader actually sees on each
+  // screen, so the sentences can be read against a real project rather than
+  // reasoned about.
+  if (process.env.KLEW_SMOKE_TEXT) {
+    for (const button of found.rail) {
+      button.click();
+      console.log("\n=== " + button.textContent + " ===");
+      const say = (node, depth) => {
+        if (depth > 4) return;
+        const text = node._text;
+        if (text && String(text).trim()) console.log("  ".repeat(depth) + text);
+        for (const child of node.children ?? []) say(child, depth + 1);
+      };
+      for (const child of found.main.children ?? []) say(child, 0);
+    }
+  }
+
+  return { path, screens: found.rail.length, failures };
 }
 
 const paths = process.argv.slice(2);
@@ -185,7 +203,7 @@ for (const path of paths) {
     console.error(`FAIL ${result.path}`);
     for (const failure of result.failures) console.error(`       ${failure}`);
   } else {
-    console.log(`ok   ${result.path} — ${result.tabs} tabs rendered`);
+    console.log(`ok   ${result.path} — ${result.screens} screens rendered`);
   }
 }
 
