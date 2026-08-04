@@ -110,6 +110,12 @@ unresolvable_refs = 5
 # qc_libraries = ["qc", "val"]      # librefs a QC program writes to
 # qc_patterns  = ["qc_", "/validation/"]   # path fragments marking QC
 #
+# Which stages independent QC is expected on. A study that double-programmes
+# only ADaM should not be told its SDTM is unchecked; one that double-programmes
+# both should. Default is ["adam"].
+#
+# qc_scope     = ["adam", "sdtm"]
+#
 # Set a role by hand when the inference is wrong. This beats everything.
 #
 # [roles.overrides]
