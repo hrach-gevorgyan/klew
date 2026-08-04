@@ -511,6 +511,9 @@ fn audit_result() -> AuditResult {
         }],
         logs: Vec::new(),
         artifacts: Vec::new(),
+        clones: Vec::new(),
+        comparisons: Vec::new(),
+        independence: Vec::new(),
         diagnostics: vec![ParseDiagnostic {
             file: FileId(3),
             span: Some(span()),

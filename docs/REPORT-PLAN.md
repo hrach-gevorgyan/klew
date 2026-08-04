@@ -106,13 +106,20 @@ identity hash and the file list.
 
 Each is "already computed, not exported" rather than new analysis.
 
-1. **Macro signatures.** `BlockKind::MacroDef` carries `params`; only
-   `macro_param_count` reaches `audit.json`.
-2. **Format values.** Not extracted at all.
-3. **PROC COMPARE options per QC pair.** Read inside QC020, not exported.
-4. **QC independence share.** Computed inside QC010, not exported.
-5. **Clone pairs.** DUP001 carries every span; which matches which is lost.
+1. ~~**Macro signatures.**~~ Closed. `Entity.params` carries them as written:
+   `%bign(ds=, where=, trtvar=, out=)`. A trailing `=` marks a keyword
+   parameter and its absence a positional one.
+2. ~~**Format values.**~~ Closed. `Entity.value_count`, counted as `=` signs in
+   the `value` statement.
+3. ~~**PROC COMPARE options per QC pair.**~~ Closed. `comparisons[]`, with an
+   `exact` flag — `listall` and `allobs` change what is printed, never what
+   counts as equal, so they do not make a comparison inexact.
+4. ~~**QC independence share.**~~ Closed. `independence[]`, exported for every
+   pair rather than only those over QC010's threshold: a table showing 74%
+   beside one program and nothing beside the others reads as though the others
+   were never measured.
+5. ~~**Clone pairs.**~~ Closed. `clones[]`, every span with the line count.
 6. **The dependency diagram.** Exists as `klew graph`, not inlined in the HTML.
 
-Order: close 1–5, build the menus, then 6 — the diagram is the only genuinely
-new piece and the rest is already written.
+Order: 1–5 are done. Build the menus next, then 6 — the diagram is the only
+genuinely new piece and the rest is already written.

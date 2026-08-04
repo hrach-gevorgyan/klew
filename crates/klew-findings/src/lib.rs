@@ -9,11 +9,13 @@
 //! Adding a check means adding a `Rule`. Nothing else changes.
 
 mod context;
+mod evidence;
 mod registry;
 mod rule;
 mod rules;
 
 pub use context::{AnalysisContext, ProgramView, Thresholds};
+pub use evidence::{comparisons, independence};
 pub use registry::{
     all_rules, count_by_category, count_by_severity, evaluate, evaluate_with_checks,
 };

@@ -186,6 +186,8 @@ pub fn run(
         now: options.now,
     };
     let (mut findings, checks) = klew_findings::evaluate_with_checks(&context);
+    let comparisons = klew_findings::comparisons(&context);
+    let independence = klew_findings::independence(&context);
 
     // Identity, acceptance and comparison all key off the file table, so it is
     // built before the findings are annotated rather than after.
@@ -260,6 +262,8 @@ pub fn run(
         checks,
         logs,
         artifacts,
+        comparisons,
+        independence,
         extra_diagnostics: stale
             .iter()
             .map(|key| klew_model::ParseDiagnostic {

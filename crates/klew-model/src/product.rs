@@ -129,3 +129,55 @@ pub struct Impact {
     /// Datasets that would be rebuilt.
     pub downstream_datasets: Vec<EntityId>,
 }
+
+/// A block of code that appears in more than one place.
+///
+/// Reported as the pair it is, with both line ranges, rather than as a count.
+/// "6 blocks of duplicated code" is a category; `m_dateutil.sas:15-36 =
+/// m_dates.sas:38-59, 21 lines` is a decision somebody can make in a minute —
+/// and when one copy is corrected and the other is not, it is the line ranges
+/// that say which two files will start disagreeing.
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
+pub struct CloneGroup {
+    pub id: u32,
+    /// Where the same block appears, in file order. Always at least two.
+    pub occurrences: Vec<SourceSpan>,
+    /// Lines in the longest occurrence. Occurrences can differ by a line where
+    /// formatting differs, so this is the size to quote.
+    pub lines: u32,
+}
+
+/// A `PROC COMPARE` this study runs, and how strict it is.
+///
+/// The options are the finding. A comparison with `criterion=` can pass while
+/// the two implementations genuinely disagree, and without `listall` the log
+/// summarises rather than showing what differed — so what a reader needs is
+/// not "QC ran" but the arguments it ran with.
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
+pub struct Comparison {
+    /// The program running it.
+    pub program: EntityId,
+    pub base: String,
+    pub compare: String,
+    /// The options as written: `criterion=1e-8`, `listall`, `method=absolute`.
+    /// Empty means a bare `proc compare base= compare=`, which is exact.
+    pub options: Vec<String>,
+    /// True when nothing in the options loosens the match.
+    pub exact: bool,
+    pub at: crate::span::SourceSpan,
+}
+
+/// How much a QC program resembles the program it checks.
+///
+/// A check only proves something if the second program was written from
+/// scratch. If it was copied from the first, the comparison always passes and
+/// proves nothing — so this is the number that says whether the QC is worth
+/// anything, and no other tool in this space reports it.
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
+pub struct Independence {
+    pub qc_program: EntityId,
+    pub production_program: EntityId,
+    /// 0.0 – 1.0. Jaccard similarity over normalised token shingles, the same
+    /// measure QC010 thresholds on.
+    pub similarity: f32,
+}

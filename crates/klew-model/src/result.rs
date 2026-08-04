@@ -57,6 +57,15 @@ pub struct AuditResult {
     /// not the same as a study that produced nothing.
     #[serde(default)]
     pub artifacts: Vec<crate::RunArtifact>,
+    /// Blocks of code appearing in more than one place, with every line range.
+    #[serde(default)]
+    pub clones: Vec<crate::CloneGroup>,
+    /// Every `PROC COMPARE` and the options it ran with.
+    #[serde(default)]
+    pub comparisons: Vec<crate::Comparison>,
+    /// How much each QC program resembles what it checks.
+    #[serde(default)]
+    pub independence: Vec<crate::Independence>,
     pub diagnostics: Vec<ParseDiagnostic>,
     /// Embedded deliberately: a report must be reproducible six months later,
     /// including which weights produced its scores.
@@ -149,32 +158,11 @@ pub struct ProjectMeta {
     pub hash_algorithm: String,
 }
 
-/// What changed since a previous run.
-///
-/// The question a lead actually has on the second run is "did it get better?".
-/// A report that cannot answer it is a snapshot, and a snapshot gets opened
-/// once.
-#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
-pub struct Comparison {
-    /// `generated_at` of the report compared against.
-    pub previous_generated_at: i64,
-    pub previous_code_identity: String,
-    /// Findings present before and gone now. Carried in full because "what did
-    /// we fix" is evidence in its own right, and the previous report may not
-    /// be to hand.
-    pub fixed: Vec<FixedFinding>,
-    pub new_count: u32,
-    pub persisting_count: u32,
-}
-
-/// A finding that was in the previous run and is not in this one.
-#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
-pub struct FixedFinding {
-    pub key: String,
-    pub rule: String,
-    pub title: String,
-    pub severity: Severity,
-}
+// `Comparison` and `FixedFinding` lived here: "what changed since a previous
+// run". Nothing ever produced them. Klew has no memory of previous runs by
+// design -- one run, one report (D041) -- and they went with the rest of that
+// machinery. The name is now used by the PROC COMPARE record in product.rs,
+// which is a different thing entirely.
 
 /// The configuration actually used for this run.
 ///

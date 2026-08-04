@@ -25,11 +25,14 @@ pub use finding::{
 pub use ids::{EntityId, FileId, FindingId, RuleId};
 pub use layout::{Area, Layout};
 pub use metrics::{EntityMetrics, ProjectMetrics, RiskComponent, RiskScore};
-pub use product::{BreakReason, ChainLink, ChainStep, Deliverable, Impact, QcCoverage};
+pub use product::{
+    BreakReason, ChainLink, ChainStep, CloneGroup, Comparison, Deliverable, Impact, Independence,
+    QcCoverage,
+};
 pub use resolution::{Resolution, UnresolvableReason};
 pub use result::{
-    AuditResult, CheckSummary, Comparison, ConfigSnapshot, FileEntry, FixedFinding, LogEntry,
-    LogLevel, LogSummary, ProjectMeta, RunBand, RunOrder, SCHEMA_VERSION,
+    AuditResult, CheckSummary, ConfigSnapshot, FileEntry, LogEntry, LogLevel, LogSummary,
+    ProjectMeta, RunBand, RunOrder, SCHEMA_VERSION,
 };
 pub use span::SourceSpan;
 pub use stage::DataStage;

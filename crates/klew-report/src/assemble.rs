@@ -38,6 +38,8 @@ pub struct ReportInput<'a> {
     /// Empty unless Klew was pointed at a log directory.
     pub logs: Vec<klew_model::LogSummary>,
     pub artifacts: Vec<klew_model::RunArtifact>,
+    pub comparisons: Vec<klew_model::Comparison>,
+    pub independence: Vec<klew_model::Independence>,
     pub config: ConfigSnapshot,
     /// Decoded source per file, for snippets.
     pub sources: HashMap<FileId, String>,
@@ -90,6 +92,23 @@ pub fn build(input: ReportInput) -> AuditResult {
         checks: input.checks,
         logs: input.logs,
         artifacts: input.artifacts,
+        comparisons: input.comparisons,
+        independence: input.independence,
+        clones: input
+            .analysis
+            .clones
+            .iter()
+            .map(|group| klew_model::CloneGroup {
+                id: group.id,
+                lines: group
+                    .occurrences
+                    .iter()
+                    .map(|o| o.span.line_end.saturating_sub(o.span.line_start) + 1)
+                    .max()
+                    .unwrap_or(0),
+                occurrences: group.occurrences.iter().map(|o| o.span).collect(),
+            })
+            .collect(),
         schema_version: SCHEMA_VERSION.to_string(),
         klew_version: env!("CARGO_PKG_VERSION").to_string(),
         generated_at: input.generated_at,

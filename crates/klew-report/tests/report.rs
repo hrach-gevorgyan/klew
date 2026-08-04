@@ -103,6 +103,8 @@ fn audit_of(files: &[(&str, &str)], include_snippets: bool) -> AuditResult {
         checks: Vec::new(),
         logs: Vec::new(),
         artifacts: Vec::new(),
+        comparisons: Vec::new(),
+        independence: Vec::new(),
         extra_diagnostics: Vec::new(),
         files: file_entries,
         graph: &graph,

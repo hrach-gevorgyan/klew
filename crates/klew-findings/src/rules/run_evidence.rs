@@ -93,7 +93,7 @@ fn has_executable_steps(program: &ProgramView) -> bool {
 /// the same thing in every organisation, and a rule keyed on convention fires
 /// on the studies that happen to share Klew's guess and stays silent on the
 /// rest.
-fn runs_proc_compare(program: &ProgramView) -> bool {
+pub(crate) fn runs_proc_compare(program: &ProgramView) -> bool {
     program.parsed.blocks.iter().any(
         |block| matches!(&block.kind, klew_sas::BlockKind::ProcStep { name } if name == "COMPARE"),
     )
