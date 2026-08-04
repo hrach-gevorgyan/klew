@@ -84,7 +84,14 @@ function run(path) {
   const slots = new Map();
   slots.set("app", element("div"));
 
-  globalThis.window = { KLEW_DATA: data, scrollTo() {} };
+  globalThis.window = {
+    KLEW_DATA: data,
+    scrollTo() {},
+    // The print hook binds these; without them the module throws before a
+    // single menu is built, which is a failure the browser does not have.
+    addEventListener() {},
+    matchMedia: () => ({ matches: false, addEventListener() {} }),
+  };
   globalThis.getSelection = () => ({ removeAllRanges() {}, addRange() {} });
   globalThis.document = {
     createElement: element,

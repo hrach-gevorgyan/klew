@@ -244,11 +244,42 @@
     ]);
   }
 
+  /* A section, foldable.
+   *
+   * Native `<details>` rather than a click handler: it is keyboard-operable
+   * and screen-reader-correct for free, and the open state lives in the DOM
+   * where the search can reach it. Callers append into it exactly as before.
+   *
+   * The long ones close themselves once built — see `fold` — because a menu
+   * that opens on fifty-one rows of table has buried whatever came after it. */
   function section(title, blurb) {
-    var host = el("section", { class: "block" });
-    if (title) host.appendChild(el("h2", { text: title }));
+    var host = el("details", { class: "block", open: "" });
+    var head = el("summary", {}, [
+      el("h2", { text: title || "" }),
+      el("span", { class: "block-count" }),
+    ]);
+    host.appendChild(head);
     if (blurb) host.appendChild(el("p", { class: "blurb", text: blurb }));
     return host;
+  }
+
+  /* How many rows a built section holds, and whether it should start closed.
+   *
+   * Twelve is the line: a table a reader can take in without scrolling stays
+   * open, and anything longer folds with its count on the header so they can
+   * see it is there and decide. Issues stays open whatever its length — it is
+   * the one section somebody came to read. */
+  var FOLD_OVER = 12;
+
+  function fold(panel, alwaysOpen) {
+    var blocks = panel.querySelectorAll(".block");
+    for (var i = 0; i < blocks.length; i += 1) {
+      var block = blocks[i];
+      var rows = block.querySelectorAll(FILTER_UNITS).length;
+      var counter = block.querySelector(".block-count");
+      if (counter && rows) counter.textContent = String(rows);
+      if (!alwaysOpen && rows > FOLD_OVER) block.removeAttribute("open");
+    }
   }
 
   function bigFact(strong, rest, tone) {
@@ -2676,6 +2707,19 @@
     hideEmpty(root, ".block", query);
     hideEmpty(root, ".sheet", query);
 
+    /* A folded section holding matches is a search that found nothing as far
+     * as the reader can tell, so a query opens what it filtered into and
+     * closing up again is left to them — reverting the fold on clear would
+     * shut a section somebody had just opened by hand. */
+    if (query) {
+      var blocks = root.querySelectorAll(".block");
+      for (var b = 0; b < blocks.length; b += 1) {
+        if (!blocks[b].classList.contains("filtered-out")) {
+          blocks[b].setAttribute("open", "");
+        }
+      }
+    }
+
     dimDiagram(root, query);
     return hits;
   }
@@ -2757,6 +2801,21 @@
       spellcheck: "false",
     });
 
+    /* Compact by default. This is a reference document read by somebody
+     * looking for one thing, and forty rows on screen beats twenty-five —
+     * but a lead reading it end to end wants the air back, so it is one
+     * click either way rather than a decision made for them. */
+    var density = el("button", {
+      type: "button",
+      class: "density",
+      title: "Row height",
+      text: "Roomy",
+    });
+    density.addEventListener("click", function () {
+      var roomy = document.body.classList.toggle("roomy");
+      density.textContent = roomy ? "Compact" : "Roomy";
+    });
+
     top.appendChild(
       el("div", { class: "top-line" }, [
         el("div", { class: "top-id" }, [
@@ -2776,7 +2835,7 @@
               readOn(),
           }),
         ]),
-        search,
+        el("div", { class: "top-tools" }, [density, search]),
       ])
     );
 
@@ -2810,6 +2869,10 @@
         safely(build, host);
         panel.appendChild(host);
       });
+      // Issues stays open whatever its length: it is the one menu somebody
+      // came to read, and folding it would hide the answer behind a click.
+      fold(panel, menu.id === "issues");
+
       panel.appendChild(
         el("p", { class: "no-hits", text: "Nothing in this menu matches." })
       );
@@ -2899,6 +2962,25 @@
     var seconds = Number(DATA.generated_at || 0);
     if (!seconds) return "";
     return "  ·  read " + new Date(seconds * 1000).toISOString().slice(0, 10);
+  }
+
+  /* Everything opens for print. A folded section is a reading convenience,
+   * and a printed report that omits half its content is a different document
+   * — which, for something that goes in a validation file, matters. CSS
+   * cannot do this: a closed <details> hides its children whatever it is told
+   * to display. */
+  if (window.matchMedia) {
+    var printing = window.matchMedia("print");
+    var openAll = function () {
+      var blocks = document.querySelectorAll(".block");
+      for (var i = 0; i < blocks.length; i += 1) blocks[i].setAttribute("open", "");
+    };
+    if (printing.addEventListener) {
+      printing.addEventListener("change", function (event) {
+        if (event.matches) openAll();
+      });
+    }
+    window.addEventListener("beforeprint", openAll);
   }
 
   if (document.readyState === "loading") {

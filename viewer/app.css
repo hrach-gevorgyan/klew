@@ -1351,3 +1351,204 @@ p {
 body.searching .sheet {
   scroll-margin-top: 120px;
 }
+
+/* =====================================================================
+   COMPACT AND FOLDABLE
+
+   The base is compact. This is a reference document read by somebody
+   looking for one thing, and forty rows on screen beats twenty-five.
+   `body.roomy` puts the air back in one click for a lead reading it end
+   to end — one control, both ways, rather than a decision made for them.
+   ===================================================================== */
+
+.sheet {
+  padding: 18px 20px;
+  margin-bottom: 12px;
+}
+
+.block {
+  margin: 0 0 22px;
+}
+
+/* The fold handle. The whole line is the target, and the marker sits where
+   every disclosure marker sits so nobody has to learn it. */
+.block > summary {
+  display: flex;
+  align-items: baseline;
+  gap: 10px;
+  cursor: pointer;
+  list-style: none;
+  padding: 2px 0 4px;
+  border-radius: 6px;
+}
+
+.block > summary::-webkit-details-marker {
+  display: none;
+}
+
+.block > summary::before {
+  content: "";
+  flex: 0 0 auto;
+  width: 0;
+  height: 0;
+  margin-right: 2px;
+  border-left: 5px solid var(--ink-3);
+  border-top: 4px solid transparent;
+  border-bottom: 4px solid transparent;
+  transform: translateY(-1px);
+  transition: transform 120ms ease;
+}
+
+.block[open] > summary::before {
+  transform: rotate(90deg) translateX(-1px);
+}
+
+.block > summary:hover h2 {
+  color: var(--accent);
+}
+
+.block > summary h2 {
+  display: inline;
+  margin: 0;
+}
+
+/* The count on a folded header. It is what lets a reader leave a section
+   closed and still know what is in it. */
+.block-count {
+  font-size: 11px;
+  font-weight: 600;
+  font-variant-numeric: tabular-nums;
+  padding: 1px 7px;
+  border-radius: 999px;
+  background: var(--line-2);
+  color: var(--ink-3);
+}
+
+.block-count:empty {
+  display: none;
+}
+
+.block > .blurb {
+  margin-top: 6px;
+}
+
+/* Rows, tightened. */
+.grid th,
+.grid td {
+  padding: 6px 20px 6px 0;
+}
+
+.grid th {
+  padding-bottom: 6px;
+}
+
+.check-row {
+  padding: 7px 14px;
+}
+
+.band {
+  padding: 12px 15px;
+  margin-bottom: 6px;
+}
+
+.chain {
+  padding: 13px 15px;
+  margin-bottom: 8px;
+}
+
+.step {
+  padding: 4px 8px;
+}
+
+.work-row {
+  padding: 16px 0 18px 50px;
+}
+
+.tile {
+  padding: 12px 14px;
+}
+
+/* ------------------------------------------------------------ roomy mode */
+
+body.roomy .sheet {
+  padding: 26px 28px;
+  margin-bottom: 16px;
+}
+
+body.roomy .block {
+  margin-bottom: 34px;
+}
+
+body.roomy .grid th,
+body.roomy .grid td {
+  padding: 10px 20px 10px 0;
+}
+
+body.roomy .check-row {
+  padding: 10px 16px;
+}
+
+body.roomy .band {
+  padding: 15px 18px;
+  margin-bottom: 8px;
+}
+
+body.roomy .chain {
+  padding: 16px 18px;
+  margin-bottom: 10px;
+}
+
+body.roomy .step {
+  padding: 6px 8px;
+}
+
+body.roomy .work-row {
+  padding: 22px 0 24px 54px;
+}
+
+body.roomy .tile {
+  padding: 15px 17px;
+}
+
+.top-tools {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  flex: 0 0 auto;
+}
+
+.density {
+  font: inherit;
+  font-size: 12.5px;
+  padding: 6px 13px;
+  border: 1px solid var(--line);
+  border-radius: 999px;
+  background: var(--paper);
+  color: var(--ink-2);
+  cursor: pointer;
+  white-space: nowrap;
+}
+
+.density:hover {
+  border-color: var(--accent);
+  color: var(--accent);
+}
+
+/* Everything opens for print. A folded section is a reading convenience and
+   a printed report that omits half its content is a different document. */
+@media print {
+  /* `display: block` is not enough — a closed <details> hides its children
+     regardless. The attribute is forced in JS before printing. */
+  .block > summary::before {
+    display: none;
+  }
+
+  .block > summary {
+    list-style: none;
+  }
+
+  .density,
+  .search {
+    display: none;
+  }
+}
