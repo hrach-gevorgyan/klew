@@ -2801,42 +2801,6 @@
       spellcheck: "false",
     });
 
-    /* Row spacing. Compact by default: this is a reference document read by
-     * somebody looking for one thing, and forty rows on screen beats
-     * twenty-five. A lead reading it end to end wants the air back.
-     *
-     * Both options are shown with the current one marked, rather than one
-     * button whose label flips. A toggle reading "Roomy" cannot tell you
-     * whether that is what you have or what you would get, and the first
-     * person who saw it asked exactly that. */
-    var density = el("div", {
-      class: "density",
-      role: "group",
-      "aria-label": "Row spacing",
-    });
-
-    [
-      { id: "compact", label: "Compact" },
-      { id: "roomy", label: "Roomy" },
-    ].forEach(function (option) {
-      var button = el("button", {
-        type: "button",
-        class: "density-option" + (option.id === "compact" ? " on" : ""),
-        text: option.label,
-      });
-      button.addEventListener("click", function () {
-        document.body.classList.toggle("roomy", option.id === "roomy");
-        var all = density.querySelectorAll(".density-option");
-        for (var i = 0; i < all.length; i += 1) {
-          all[i].setAttribute(
-            "class",
-            "density-option" + (all[i] === button ? " on" : "")
-          );
-        }
-      });
-      density.appendChild(button);
-    });
-
     top.appendChild(
       el("div", { class: "top-line" }, [
         el("div", { class: "top-id" }, [
@@ -2856,7 +2820,7 @@
               readOn(),
           }),
         ]),
-        el("div", { class: "top-tools" }, [density, search]),
+        el("div", { class: "top-tools" }, [search]),
       ])
     );
 
