@@ -379,35 +379,179 @@
     return rows;
   }
 
+  /* The dashboard.
+   *
+   * Everything here is laid out across the width rather than stacked, because
+   * a page of full-width rows reads as a list and the question this view
+   * answers is not a list — it is "should I worry, and about what".
+   *
+   * Scale carries the hierarchy: the two numbers that decide the answer are
+   * set large, the supporting fractions are small, and nothing is decorated
+   * to make it look important. */
   function viewOverview(root) {
-    root.appendChild(verdict());
+    root.appendChild(heroRow());
 
     root.appendChild(el("h3", { text: "Health" }));
     root.appendChild(
-      el("div", { class: "meters" }, health().map(function (r) { return meter(r[0], r[1], r[2]); }))
-    );
-
-    var strip = severityStrip(PROBLEMS);
-    if (strip) {
-      root.appendChild(el("h3", { text: "What the checks found" }));
-      root.appendChild(strip);
-    }
-
-    root.appendChild(el("h3", { text: "This study" }));
-    var m = DATA.metrics || {};
-    // No header row: two blank cells above a two-column list is a rule with
-    // nothing above it, which reads as a mistake.
-    root.appendChild(
-      plainRows(
-        [
-          ["Programs", el("span", { class: "key", text: m.program_count + " · " + m.total_loc + " lines" })],
-          ["Macros", el("span", { class: "key", text: m.macro_count + " in " + plural(entitiesOf("Program").filter(function (e) { return e.role === "MacroLibrary"; }).length, "file") })],
-          ["Datasets", el("span", { class: "key", text: m.permanent_dataset_count + " in libraries · " + m.work_dataset_count + " in WORK" })],
-          ["Outputs", el("span", { class: "key", text: String(entitiesOf("Output").length) })],
-          ["Formats", el("span", { class: "key", text: String(entitiesOf("Format").length) })],
-        ]
+      el(
+        "div",
+        { class: "health" },
+        health().map(function (r) { return meter(r[0], r[1], r[2]); })
       )
     );
+
+    var problems = PROBLEMS.slice().sort(function (a, b) {
+      return SEV_STEP[b.severity] - SEV_STEP[a.severity];
+    });
+    if (problems.length) {
+      root.appendChild(el("h3", { text: "Worth doing first" }));
+      root.appendChild(topFindings(problems.slice(0, 4)));
+    }
+
+    root.appendChild(el("h3", { text: "What the checks found" }));
+    root.appendChild(foundRow());
+
+    root.appendChild(el("h3", { text: "This study" }));
+    root.appendChild(kpiRow());
+  }
+
+  /* The two figures that answer the question, side by side and large. */
+  function heroRow() {
+    var shipped = DATA.deliverables || [];
+    var traced = shipped.filter(function (d) { return d.traceable; }).length;
+    var serious = PROBLEMS.filter(function (f) {
+      return f.severity === "Critical" || f.severity === "High";
+    });
+
+    var host = el("div", { class: "hero" });
+
+    host.appendChild(
+      el("div", { class: "hero-cell" }, [
+        // Ink unless it is actually bad. Colouring "6 of 7" red because it
+        // is not 7 of 7 overstates the news; the line naming what broke is
+        // where the warning belongs.
+        el("div", {
+          class: "hero-n" + (traced === shipped.length ? " goodish" : ""),
+          text: traced + " of " + shipped.length,
+        }),
+        el("div", { class: "hero-what", text: "things this study produces trace cleanly to raw data" }),
+        el("div", {
+          class: "hero-sub" + (traced < shipped.length ? " warnish" : ""),
+          text: brokenLine(shipped),
+        }),
+      ])
+    );
+
+    host.appendChild(
+      el("div", { class: "hero-cell" }, [
+        el("div", {
+          class: "hero-n" + (serious.length ? " warnish" : " goodish"),
+          text: String(serious.length),
+        }),
+        el("div", {
+          class: "hero-what",
+          text: serious.length === 1 ? "serious problem" : "serious problems",
+        }),
+        el("div", {
+          class: "hero-sub",
+          text: serious.length
+            ? serious[0].rule + " — " + serious[0].title
+            : "nothing at Critical or High",
+        }),
+      ])
+    );
+
+    var m = DATA.metrics || {};
+    host.appendChild(
+      el("div", { class: "hero-cell" }, [
+        el("div", {
+          class: "hero-n",
+          text: Math.round((m.resolution_coverage || 0) * 100) + "%",
+        }),
+        el("div", { class: "hero-what", text: "of dataset references Klew could verify" }),
+        el("div", {
+          class: "hero-sub",
+          text: plural(LIMITS.length, "limit") + " on what it could see",
+        }),
+      ])
+    );
+
+    return host;
+  }
+
+  function brokenLine(shipped) {
+    var broken = shipped.filter(function (d) { return !d.traceable; });
+    if (!broken.length) return "every chain resolved end to end";
+    return broken
+      .map(function (d) { return label(byId[d.output]); })
+      .sort()
+      .join(", ") + " does not";
+  }
+
+  /* The severity split, as a strip with its counts beside it rather than
+   * beneath. Colour repeats what each word already says. */
+  function foundRow() {
+    var host = el("div", { class: "found" });
+    var strip = severityStrip(PROBLEMS);
+    host.appendChild(strip || el("p", { class: "state ok-strong", text: "Nothing was found." }));
+
+    var ran = (DATA.checks || []).filter(function (c) { return c.ran; });
+    var clear = ran.filter(function (c) { return c.instances === 0; }).length;
+    host.appendChild(
+      el("p", { class: "note" }, [
+        el("b", { class: "ok-strong", text: clear + " of " + ran.length + " checks passed" }),
+        el("span", { text: "  ·  " + plural(LIMITS.length, "thing") + " Klew could not follow" }),
+      ])
+    );
+    return host;
+  }
+
+  /* What the study is made of, as tiles. A five-row two-column table was
+   * accurate and looked like a receipt. */
+  function kpiRow() {
+    var m = DATA.metrics || {};
+    var libs = entitiesOf("Program").filter(function (e) { return e.role === "MacroLibrary"; }).length;
+
+    var tiles = [
+      [m.program_count || 0, "programs", plural(m.total_loc || 0, "line")],
+      [m.macro_count || 0, "macros", "in " + plural(libs, "file")],
+      [m.permanent_dataset_count || 0, "datasets", m.work_dataset_count + " more in WORK"],
+      [entitiesOf("Output").length, "outputs", "tables, listings, transfers"],
+      [entitiesOf("Format").length, "formats", "defined here"],
+      [entitiesOf("Library").length, "libraries", "assigned by libname"],
+    ];
+
+    return el(
+      "div",
+      { class: "kpis" },
+      tiles.map(function (t) {
+        return el("div", { class: "kpi" }, [
+          el("div", { class: "kpi-n", text: String(t[0]) }),
+          el("div", { class: "kpi-what", text: t[1] }),
+          el("div", { class: "kpi-sub", text: t[2] }),
+        ]);
+      })
+    );
+  }
+
+  /* The handful worth opening first, each one a link into its own detail. */
+  function topFindings(list) {
+    var host = el("div", { class: "top-findings" });
+    list.forEach(function (f) {
+      var row = el("div", { class: "top-find" }, [
+        el("div", { class: "top-sev" }, [
+          severityDot(f.severity),
+          el("span", { class: "sev-word", text: f.severity.toLowerCase() }),
+        ]),
+        el("div", {}, [
+          el("div", { class: "top-title", text: f.title }),
+          el("div", { class: "top-fix", text: f.remedy || f.detail }),
+        ]),
+        el("div", { class: "top-rule", text: f.rule }),
+      ]);
+      host.appendChild(row);
+    });
+    return host;
   }
 
   // -------------------------------------------------------------- pipeline

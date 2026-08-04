@@ -198,8 +198,10 @@ td.num { font-family: var(--mono); font-variant-numeric: tabular-nums; text-alig
 .meter { display: grid; grid-template-columns: 1fr auto; gap: 0.2rem 1rem; }
 .meter b { font-weight: 600; font-size: 0.9rem; }
 .meter .pct { font-family: var(--mono); font-size: 0.9rem; font-variant-numeric: tabular-nums; }
-.meter .track { grid-column: 1 / -1; height: 3px; border-radius: 2px; background: var(--hairline); overflow: hidden; }
-.meter .fill { height: 100%; background: var(--accent); border-radius: 2px; }
+.meter .track { grid-column: 1 / -1; height: 5px; border-radius: 3px; background: var(--hairline); overflow: hidden; }
+/* Block, or the width set on it does nothing at all: these are spans, and an
+   inline element ignores width. Every meter drew an empty track. */
+.meter .fill { display: block; height: 100%; background: var(--accent); border-radius: 3px; }
 .meter .fill.low { background: var(--warn); }
 .meter .of { grid-column: 1 / -1; font-size: 0.8rem; color: var(--muted); }
 
@@ -208,8 +210,8 @@ td.num { font-family: var(--mono); font-variant-numeric: tabular-nums; text-alig
 .bars { display: grid; gap: 0.35rem; max-width: 52rem; }
 .bar { display: grid; grid-template-columns: 9.5rem 1fr 2.5rem; align-items: center; gap: 0.8rem; }
 .bar .lab { font-family: var(--mono); font-size: 0.78rem; color: var(--ink-2); }
-.bar .track { height: 0.6rem; }
-.bar .fill { height: 100%; background: var(--accent); opacity: 0.85; border-radius: 0 2px 2px 0; min-width: 2px; }
+.bar .track { display: block; height: 0.6rem; }
+.bar .fill { display: block; height: 100%; background: var(--accent); opacity: 0.85; border-radius: 0 2px 2px 0; min-width: 2px; }
 .bar .val { font-family: var(--mono); font-size: 0.78rem; font-variant-numeric: tabular-nums; text-align: right; }
 
 /* ------------------------------------------------------------------ stages */
@@ -479,3 +481,93 @@ body.has-detail .content { padding-right: calc(var(--detail) + 1.5rem); }
   .detail { width: 100vw; border-left: 0; }
   body.has-detail .content { padding-right: var(--pad); }
 }
+
+/* ------------------------------------------------------------- dashboard */
+
+/* Laid out across the width. Everything used to stack into one narrow
+   column, which reads as a list — and the question this view answers is not
+   a list. Scale carries the hierarchy: the figures that decide the answer are
+   large, their supporting fractions are small, and nothing is decorated to
+   look important. */
+
+.hero {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(15rem, 1fr));
+  gap: 1.4rem 2.5rem;
+  padding: 0.4rem 0 1.6rem;
+  border-bottom: 1px solid var(--hairline);
+  margin-bottom: 0.4rem;
+}
+.hero-n {
+  /* Sans, not mono. A monospace "6 of 7" pads every character to the same
+     width and the words drift apart; tabular figures give the alignment
+     without the gaps. */
+  font-size: 2.6rem;
+  font-weight: 600;
+  line-height: 1.05;
+  letter-spacing: -0.035em;
+  font-variant-numeric: tabular-nums;
+}
+.hero-n.warnish { color: var(--warn); }
+.hero-n.goodish { color: var(--good); }
+.hero-what { margin-top: 0.3rem; font-size: 0.92rem; font-weight: 600; max-width: 22rem; }
+.hero-sub { margin-top: 0.15rem; font-size: 0.82rem; color: var(--muted); max-width: 24rem; }
+
+/* Health across the width instead of five stacked full-width bars. */
+.health {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(17rem, 1fr));
+  gap: 1rem 2.5rem;
+  max-width: none;
+}
+
+/* What a study is made of. A five-row table of counts was accurate and
+   looked like a receipt. */
+.kpis {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(9.5rem, 1fr));
+  gap: 1.1rem 2rem;
+}
+.kpi-n {
+  font-size: 1.6rem;
+  font-weight: 600;
+  letter-spacing: -0.02em;
+  line-height: 1.1;
+  font-variant-numeric: tabular-nums;
+}
+.kpi-what { font-size: 0.84rem; font-weight: 600; margin-top: 0.1rem; }
+.kpi-sub { font-size: 0.78rem; color: var(--muted); }
+
+.found { max-width: 52rem; }
+.found .note { margin-top: 0.7rem; }
+
+/* The few worth opening first. Severity, what it is, what to do, and the
+   rule id — one line of each, so four of them fit above the fold. */
+.top-findings { display: grid; gap: 0.1rem; }
+.top-find {
+  display: grid;
+  grid-template-columns: 7rem minmax(0, 1fr) 5rem;
+  gap: 1rem;
+  align-items: baseline;
+  padding: 0.55rem 0;
+  border-bottom: 1px solid var(--hairline-2);
+}
+.top-find:last-child { border-bottom: 0; }
+.top-sev { display: flex; align-items: center; gap: 0.4rem; }
+.top-title { font-weight: 600; font-size: 0.9rem; }
+.top-fix {
+  font-size: 0.82rem;
+  color: var(--muted);
+  margin-top: 0.1rem;
+  overflow: hidden;
+  display: -webkit-box;
+  -webkit-line-clamp: 1;
+  -webkit-box-orient: vertical;
+}
+.top-rule { font-family: var(--mono); font-size: 0.74rem; color: var(--muted); text-align: right; }
+
+@media (max-width: 62rem) {
+  .top-find { grid-template-columns: 5.5rem minmax(0, 1fr); }
+  .top-rule { display: none; }
+}
+.hero-sub.warnish { color: var(--warn); }
