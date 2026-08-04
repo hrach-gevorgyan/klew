@@ -369,7 +369,6 @@ fn finding() -> Finding {
         id: FindingId(1),
         rule: RuleId::new("TRACE001"),
         kind: klew_model::FindingKind::Limitation,
-        status: klew_model::FindingStatus::Accepted,
         acceptance: Some(klew_model::Acceptance {
             reason: "The name comes from the transfer spec, not this code.".to_string(),
             who: "A. Lead".to_string(),

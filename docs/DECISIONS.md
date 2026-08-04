@@ -1647,6 +1647,58 @@ dataset is a fact in the graph.
 
 ---
 
+## D041 — One run, one report: the last of the cross-run machinery is gone
+**Status:** accepted
+**Date:** 2026-08-04
+
+**Context:** Klew is a one-shot tool. Somebody points it at a folder, runs it,
+reads the report, and does the same thing again next month against a fresh
+copy. There is no server, no database, no history. The changelog feature was
+removed for exactly this reason and `compare.rs` went with it.
+
+`FindingStatus` survived that removal:
+
+```rust
+pub enum FindingStatus { New, Persisting, Accepted }
+```
+
+`Persisting` means "present in the previous run too". **Nothing ever set it.**
+Every finding in every report was `New` or `Accepted`, and `New` is a lie by
+omission — it reads as "this appeared since last time" in a tool that has no
+last time.
+
+**Decision:** `FindingStatus` is deleted. Acceptance is the one piece of state
+that survives a run, and `acceptance: Option<Acceptance>` already carries it;
+`Finding::is_accepted()` replaces the comparison. Two fields that had to agree
+about the same fact are one field.
+
+**Consequences:** the model stops implying a history it does not have.
+
+**What is *not* history, and stays:**
+
+* **`klew-baseline.toml`.** Not a memory of a previous run — a decision the
+  team wrote down and put in version control. "Reviewed, accepted, because X,
+  by Y, on Z" is the artifact an inspector asks for, and it is worth more than
+  the finding it dismisses.
+* **`Finding::key`.** Exists to match a finding against that file, not to
+  diff two runs.
+* **`ConfigSnapshot`.** The settings *this* run used, embedded in *this*
+  report, so it explains its own numbers six months later. It is a snapshot of
+  the configuration, not of a previous report. Badly named given the next
+  point, and the name is kept because renaming a serialised field is a schema
+  change for no reader's benefit.
+* **`insta` snapshot tests** under `crates/*/tests/snapshots/`. Developer
+  tooling, never shipped, never seen by a user. They hold the exact finding
+  text for four fixture projects so that a change in wording or count shows up
+  as a diff in review instead of being discovered by a user. They are the
+  reason a claim like "TRACE001 went from 23 findings to 1" can be
+  demonstrated rather than asserted.
+
+The word "snapshot" doing three jobs in one repository is a documentation
+problem, not a design one. This entry is where the distinction is written down.
+
+---
+
 ## Template for new entries
 
 ```

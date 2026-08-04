@@ -217,7 +217,6 @@ pub fn run(
 
         if let Some(acceptance) = options.baseline.acceptance_of(&finding.key) {
             finding.acceptance = Some(acceptance.clone());
-            finding.status = klew_model::FindingStatus::Accepted;
         }
     }
 

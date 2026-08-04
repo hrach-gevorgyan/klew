@@ -211,7 +211,6 @@ pub(crate) fn finalize(
         kind,
         // Status, key and acceptance need the file table, which rules do not
         // have. The CLI fills them in once the report is being assembled.
-        status: klew_model::FindingStatus::default(),
         acceptance: None,
         key: String::new(),
         severity: draft.severity.unwrap_or(severity),

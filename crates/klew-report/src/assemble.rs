@@ -89,17 +89,11 @@ pub fn build(input: ReportInput) -> AuditResult {
     // number useless for planning.
     let open: Vec<Finding> = findings
         .iter()
-        .filter(|f| {
-            f.kind != klew_model::FindingKind::Limitation
-                && f.status != klew_model::FindingStatus::Accepted
-        })
+        .filter(|f| f.kind != klew_model::FindingKind::Limitation && !f.is_accepted())
         .cloned()
         .collect();
     metrics.open_problem_count = open.len() as u32;
-    metrics.accepted_count = findings
-        .iter()
-        .filter(|f| f.status == klew_model::FindingStatus::Accepted)
-        .count() as u32;
+    metrics.accepted_count = findings.iter().filter(|f| f.is_accepted()).count() as u32;
     metrics.limitation_count = findings
         .iter()
         .filter(|f| f.kind == klew_model::FindingKind::Limitation)

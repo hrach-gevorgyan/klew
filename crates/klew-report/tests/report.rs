@@ -129,7 +129,6 @@ fn sample_findings() -> Vec<klew_model::Finding> {
         id: FindingId(0),
         rule: RuleId::new("HARD001"),
         kind: FindingKind::Problem,
-        status: klew_model::FindingStatus::New,
         acceptance: None,
         key: "HARD001|a.sas|Hardcoded path".to_string(),
         severity: Severity::Medium,

@@ -553,11 +553,7 @@ fn report_summary(audit: &klew_model::AuditResult, include_snippets: bool) {
         }
     }
 
-    let accepted = audit
-        .findings
-        .iter()
-        .filter(|f| f.status == klew_model::FindingStatus::Accepted)
-        .count();
+    let accepted = audit.findings.iter().filter(|f| f.is_accepted()).count();
     if accepted > 0 {
         eprintln!("{accepted} finding(s) reviewed and accepted in the baseline");
     }
