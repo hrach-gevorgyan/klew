@@ -36,7 +36,7 @@ problem rather than one occurrence, because the card may stand for fourteen.
 
 ### TRACE001 — Unresolvable dataset reference
 **Kind:** Limitation
-**Severity:** Info
+**Severity:** High
 **Detects:** A dataset name that could not be statically resolved, so lineage through it cannot be verified.
 **Evidence:** raw text, `UnresolvableReason`, span
 **Why it matters:** If a regulator asks how a deliverable was derived and part of the chain is dynamic, that gap should be known in advance, not discovered during inspection.
@@ -63,7 +63,7 @@ problem rather than one occurrence, because the card may stand for fourteen.
 
 ### TRACE005 — A program that writes the code it runs
 **Kind:** Limitation
-**Severity:** Medium
+**Severity:** High
 **Detects:** `call execute(...)` or `dosubl(...)`.
 **Evidence:** the program, which form, how many occurrences
 **Why it matters:** The steps run are assembled from data while the program
@@ -85,7 +85,7 @@ followed by `execute`.
 ## Risk
 
 ### RISK001 — Single point of failure
-**Severity:** High (scales with fan-in)
+**Severity:** Medium
 **Detects:** A macro or dataset with fan-in above threshold (default 10).
 **Evidence:** dependent entity list, fan-in count
 **Why it matters:** The clearest translation of engineering structure into business risk. "If this one macro is wrong, 23 programs produce wrong output."
@@ -95,25 +95,25 @@ followed by `execute`.
 Fan-in relative to the project's own distribution was considered instead of a fixed threshold and rejected: on `abc001_study` it selects the same entities, and it would make a finding appear or vanish because an unrelated program was added to the folder.
 
 ### RISK002 — Complexity hotspot
-**Severity:** Medium–High
+**Severity:** Low
 **Detects:** Cyclomatic complexity above threshold (default 20) combined with comment ratio below threshold (default 0.05).
 **Why it matters:** Complex and undocumented together is the combination that makes code unmaintainable and unhandoverable. Either alone is usually fine.
 
 ### RISK003 — Circular dependency
-**Severity:** High
+**Severity:** Medium
 **Detects:** A strongly connected component of size > 1 in the call or include graph.
 **Evidence:** the cycle as an ordered entity list
 **Why it matters:** Makes execution order undefined and refactoring hazardous.
 
 ### RISK004 — Bus factor risk
-**Severity:** Medium
+**Severity:** Low
 **Detects:** High complexity + no documentation + not modified in over N months (default 12).
 **Requires:** file mtime, optionally git.
 **Note:** Never attribute to an author. Per D010 this reports on the *program*, not the person. The finding says "this program is complex, undocumented, and untouched," never "X wrote this."
 
 ### RISK005 — Unparseable program
 **Kind:** Limitation
-**Severity:** Medium
+**Severity:** High
 **Detects:** A file that produced parse diagnostics severe enough that facts could not be reliably extracted.
 **Why it matters:** Honest reporting of Klew's own coverage. A user must know which parts of their project weren't analysed — a program with no findings because it was never read must not look like a clean one.
 **Remedy:** Points the reader at the fork that matters: if SAS runs the file happily then Klew has the bug, and if SAS complains too there is an unclosed quote or comment worth fixing.
@@ -131,14 +131,14 @@ Fan-in relative to the project's own distribution was considered instead of a fi
 ## Maintainability
 
 ### DUP001 — Duplicated code block
-**Severity:** Medium–High (scales with size × occurrences)
+**Severity:** Medium
 **Detects:** Normalized token sequences of ≥ N tokens (default 50) appearing in more than one location.
 **Evidence:** clone group ID, token count, all occurrence spans
 **Size in the title:** the block's line count, because "the same ~23 lines" is recognisable in a list where "the same 187 tokens" is not.
 **Tuning note:** clinical SAS has heavy boilerplate headers. Normalization must strip comments, and the threshold needs calibration against real fixtures or this rule will produce nothing but noise.
 
 ### DEAD001 — Macro defined but never called
-**Severity:** Low–Medium (scales with size)
+**Severity:** Low
 **Detects:** A macro definition with zero incoming `Calls` edges.
 **Caveat:** may be called dynamically or from outside the project. Detail text should acknowledge this rather than asserting it's certainly dead.
 
@@ -155,7 +155,7 @@ Fan-in relative to the project's own distribution was considered instead of a fi
 **Caveat, and why this is Low:** a program can legitimately be run by hand, and a driver built on `call execute` generates its calls at run time so Klew cannot see them at all. The text says so rather than asserting the program is dead.
 
 ### HARD001 — Hardcoded path
-**Severity:** Medium
+**Severity:** High
 **Detects:** Absolute filesystem paths in `libname`, `filename`, or `%include` (`C:\`, `/home/`, `\\server\`).
 **Why it matters:** The single most common reason a study won't run on another machine, which directly impairs reproducibility.
 
@@ -164,7 +164,7 @@ Fan-in relative to the project's own distribution was considered instead of a fi
 **Detects:** Macro with more than N parameters (default 10).
 
 ### MAINT002 — Deep nesting
-**Severity:** Low–Medium
+**Severity:** Medium
 **Detects:** Nesting depth above threshold (default 5).
 
 ---
@@ -172,7 +172,7 @@ Fan-in relative to the project's own distribution was considered instead of a fi
 ## Efficiency
 
 ### EFF001 — Redundant sort
-**Severity:** Low–Medium
+**Severity:** Info
 **Detects:** The same dataset sorted twice by the same BY variables with no intervening write.
 **Evidence:** dataset, both spans
 **Why it matters:** Sorting is often the dominant cost in clinical SAS runtimes; this is a concrete, defensible saving.
@@ -182,7 +182,7 @@ Fan-in relative to the project's own distribution was considered instead of a fi
 ## Documentation
 
 ### DOC001 — Missing program header
-**Severity:** Low
+**Severity:** Medium
 **Detects:** A program file with no comment block in its first N lines (default 20).
 
 ### DOC002 — Undocumented macro
@@ -190,7 +190,7 @@ Fan-in relative to the project's own distribution was considered instead of a fi
 **Detects:** A macro definition with no preceding or leading comment.
 
 ### DOC003 — Low comment ratio
-**Severity:** Info
+**Severity:** Low
 **Detects:** Comment ratio below threshold on a program above a minimum size.
 
 ---
@@ -204,7 +204,7 @@ Fan-in relative to the project's own distribution was considered instead of a fi
 Deliberately narrower than "options set outside setup". Klew cannot tell a setup program from any other during rule evaluation — roles are attached when the report is assembled — and guessing from the filename would fire on half of every study. A *disagreement* needs no such guess: it is wrong whichever program is the setup one.
 
 ### GPP021 — Logging switched off
-**Severity:** High
+**Severity:** Critical
 **Detects:** `NONOTES`, `NOSOURCE`, `NOSOURCE2`, or `ERRORS=0`.
 **Why it matters:** The log is what proves a run happened and what it did. In a regulated setting it is the artefact an inspector asks for, and these remove part of it. `NODATE` and `NONUMBER` change page furniture rather than evidence, and do not fire — that is the near-miss.
 
@@ -221,13 +221,13 @@ Groups already reported by DUP001 are excluded, so duplication is never counted 
 Operations where the code compiles, the log is clean, and the result is wrong or unrecoverable. That is why these outrank style.
 
 ### SAFE001 — Source dataset overwritten
-**Severity:** High
+**Severity:** Critical
 **Detects:** A step that reads a permanent dataset and writes the same name.
 **Evidence:** the dataset
 **Why it matters:** `data sdtm.ae; set sdtm.ae;` destroys its own input. There is no prior version to compare against and no way back short of re-running everything upstream — which in a locked study can mean asking for a data transfer again.
 
 ### SAFE002 — Permanent dataset written by more than one program
-**Severity:** High
+**Severity:** Critical
 **Detects:** Two or more programs writing the same permanent dataset.
 **Evidence:** the dataset and every writer
 **Why it matters:** Which version survives depends on which program ran last, and nothing in either file says so. A rerun in a different order silently changes what ships.
@@ -238,7 +238,7 @@ Operations where the code compiles, the log is clean, and the result is wrong or
 **Why it matters:** SAS then joins record 1 to record 1, record 2 to record 2. Correct only if both inputs are already sorted identically and have exactly the same rows, and nothing checks that.
 
 ### QC010 — QC program resembles the code it checks
-**Severity:** High above the review threshold, Medium above the notable one
+**Severity:** High
 **Detects:** A program running `PROC COMPARE` whose code is substantially the same as a program producing a dataset it reads.
 **Evidence:** both program paths and the similarity ratio
 **Method:** Jaccard overlap of normalised 5-token shingles. Normalised, so renaming a variable or changing a threshold does not disguise a copy; shingles rather than a token bag, so two programs with the same vocabulary in a different order do not look alike.
@@ -248,7 +248,7 @@ Operations where the code compiles, the log is clean, and the result is wrong or
 **Always phrased as "review", never as an accusation.** Shared boilerplate is real: a house header, a libname block, the same `%include` list. The finding is a prompt to look at what the shared code actually is.
 
 ### SAFE020 — Step relies on `_LAST_`
-**Severity:** Medium
+**Severity:** High
 **Detects:** `set;` with no dataset, `proc sort;` with no `data=`, or an explicit `_LAST_`.
 **Why it matters:** SAS gives the step whichever dataset the one before it created. That works until someone inserts a step above, and then it reads something else with no error. It is also what makes lineage unfollowable — Klew cannot trace a reference the code does not make.
 
@@ -261,7 +261,7 @@ Built on the diagnostics the extractor already emits for this, so the finding an
 **Why it matters:** The read gets whatever the previous run left behind. The first run fails or reads nothing; every run after that reads the last run's numbers, which is worse because it succeeds. One step doing both is SAFE001, not this.
 
 ### QC020 — Comparison that tolerates differences
-**Severity:** High where a `criterion=` is set, Medium otherwise
+**Severity:** High
 **Detects:** `PROC COMPARE` with `criterion=`, with `method=absolute`, or with neither `listall` nor `allobs`.
 **Why it matters:** A comparison that tolerates differences is not a validation. It passes on data the two implementations genuinely disagree about, and says so in a log line nobody reads.
 
@@ -275,7 +275,7 @@ Rounding to a published precision is legitimate; a criterion added to make a fai
 `&SYSINFO` anywhere in the file counts. Requiring it within N lines of the compare would fire on the ordinary habit of checking several comparisons together at the end.
 
 ### SAFE011 — MERGE where no contributor carries IN=
-**Severity:** Info
+**Severity:** Medium
 **Detects:** A `MERGE` with `BY` where *no* contributor carries `IN=`.
 **Why it matters:** A subject present in only one input still produces a row, with the other side's variables missing, and nothing in the step says whether that was intended.
 **Why Info, and why not "fewer than all":** It used to fire whenever any contributor lacked `IN=`, which reported `merge a(in=x) b;` — the idiomatic form, where the flag goes on the side whose absence means something and the other side does not need one. That is most of the merges in any study. Whether an absent record matters is a question about the data that only the author can answer, so this is a note, not a defect.
@@ -283,13 +283,13 @@ Rounding to a published precision is legitimate; a criterion added to make a fai
 ## Formats
 
 ### FMT001 — Format defined more than once
-**Severity:** High
+**Severity:** Medium
 **Detects:** One format name with more than one `PROC FORMAT` definition anywhere in the project.
 **Evidence:** the name, and every definition site
 **Why it matters:** Whichever definition runs last decides what a table says, so the output depends on run order rather than on the spec. Each file reads correctly on its own, which is what makes this hard to find by reading — only the pair is wrong. If the value lists differ, outputs built with each are labelled differently.
 
 ### FMT002 — Format used but not defined here
-**Severity:** Info · reported as a **limitation**, not a defect
+**Severity:** Info
 **Detects:** A format applied in a `FORMAT` statement with no definition in the scanned code.
 **Why it matters:** It comes from a site-wide catalog or an autoexec, which is normal. It is reported so the dependency is stated: whoever owns that catalog can change what this study's outputs say without touching this code.
 
@@ -312,7 +312,7 @@ uninitialized variable is a `NOTE:` and it means a number is wrong; a missing
 style sheet is a `WARNING:` and means nothing.
 
 ### LOG001 — The run did not do what the code says
-**Severity:** High
+**Severity:** Critical
 **Detects:** `ERROR`, `WARNING`, `ATTN:`, and fourteen `NOTE:` patterns — a
 variable read before it was set, a many-to-many merge, the same variable
 defined two ways, a division by zero, invalid data or arguments, a type
@@ -420,7 +420,7 @@ draft included `.lst` and fired on every table listing in the study;
 `RUN003_nearmiss/output/t_14_3_1_ae.lst` is there so it cannot come back.
 
 ### RUN004 — A file that exists and holds nothing
-**Severity:** High
+**Severity:** Critical
 **Detects:** Any log, listing or output of zero bytes.
 **Why it matters:** That is the shape a step leaves when it dies before
 writing: the file is present, so every check that the file exists passes, and
@@ -440,7 +440,7 @@ every statement in it does something, so it parses to blocks and is not
 reported.
 
 ### RUN006 — A deliverable the code produces, with no file to show for it
-**Severity:** High
+**Severity:** Critical
 **Detects:** An output entity whose name matches no file in the output folder.
 **Why it matters:** A program in this study writes it and it is not there.
 Either the program did not run, or it ran and wrote somewhere else, and the

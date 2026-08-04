@@ -46,7 +46,7 @@ impl Rule for UnresolvableReference {
         FindingKind::Limitation
     }
     fn default_severity(&self) -> Severity {
-        Severity::Info
+        Severity::High
     }
 
     fn evaluate(&self, context: &AnalysisContext) -> Vec<Draft> {
@@ -460,7 +460,7 @@ impl Rule for GeneratedCode {
         FindingKind::Limitation
     }
     fn default_severity(&self) -> Severity {
-        Severity::Medium
+        Severity::High
     }
 
     fn evaluate(&self, context: &AnalysisContext) -> Vec<Draft> {

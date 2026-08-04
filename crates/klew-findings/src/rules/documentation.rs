@@ -33,7 +33,7 @@ impl Rule for MissingHeader {
         FindingCategory::Documentation
     }
     fn default_severity(&self) -> Severity {
-        Severity::Low
+        Severity::Medium
     }
 
     fn evaluate(&self, context: &AnalysisContext) -> Vec<Draft> {
@@ -207,7 +207,7 @@ impl Rule for LowCommentRatio {
         FindingCategory::Documentation
     }
     fn default_severity(&self) -> Severity {
-        Severity::Info
+        Severity::Low
     }
 
     fn evaluate(&self, context: &AnalysisContext) -> Vec<Draft> {

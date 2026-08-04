@@ -1,18 +1,11 @@
 ---
 source: crates/klew-findings/tests/snapshots.rs
+assertion_line: 73
 expression: "render(\"messy_study\")"
 ---
 14 findings
 
-[Problem/High] RISK003 macros/mstd_setup.sas and macros/mstd_util.sas depend on each other in a loop @ 9:1
-  macros/mstd_setup.sas needs macros/mstd_util.sas needs macros/mstd_setup.sas. Whichever runs first sees the other half-defined, so this works today only by accident of call order.
-  do: Find the one link that closes the loop and break it. Usually that means moving the shared thing — the %let block, the format, the lookup dataset — into its own file that both sides include, so neither has to reach into the other.
-
-[Problem/Medium] DUP001 The same ~23 lines of code appear in 2 places @ 15:36
-  When a spec changes, every copy has to be edited. The one that gets missed is the most common source of two outputs that disagree.
-  do: Pull the block into one macro and call it from each place. If the copies already differ slightly, the differences are the parameters.
-
-[Problem/Medium] HARD001 10 hardcoded paths @ 14:17
+[Problem/High] HARD001 10 hardcoded paths @ 14:17
   On another machine, on the validation server, or after a folder move, these fail — or worse, silently point at the wrong data.
   do: Set the root once in a %let at the top of the study (or in the autoexec) and build this path from it, so moving the study means changing one line.
   - \\fileserver\studies\abc001\raw @ macros/mstd_setup.sas:14
@@ -26,9 +19,30 @@ expression: "render(\"messy_study\")"
   - /data/study/abc001/sdtm @ programs/18_import_external.sas:8
   - \\fileserver\studies\abc001\raw\deviations.csv @ programs/18_import_external.sas:19
 
+[Problem/Medium] DOC001 9 programs with no header comment @ 1:1
+  There is no comment in the first 20 lines. Anyone opening this file — including you in a year — has to read the whole thing to work out what it produces and what it needs to run.
+  do: Four lines at the top is enough: what it produces, what it reads, which spec or SAP section it implements, and anything surprising about how it does it.
+  - macros/m_check_dup.sas @ macros/m_check_dup.sas:1
+  - programs/02_sdtm_ae.sas @ programs/02_sdtm_ae.sas:1
+  - programs/03_sdtm_vs.sas @ programs/03_sdtm_vs.sas:1
+  - programs/04_sdtm_lb.sas @ programs/04_sdtm_lb.sas:1
+  - programs/10_tlf_demographics.sas @ programs/10_tlf_demographics.sas:1
+  - programs/11_tlf_ae_summary.sas @ programs/11_tlf_ae_summary.sas:1
+  - programs/12_tlf_vs_shift.sas @ programs/12_tlf_vs_shift.sas:1
+  - programs/13_listing_ae.sas @ programs/13_listing_ae.sas:1
+  - programs/16_adhoc_20240115.sas @ programs/16_adhoc_20240115.sas:1
+
+[Problem/Medium] DUP001 The same ~23 lines of code appear in 2 places @ 15:36
+  When a spec changes, every copy has to be edited. The one that gets missed is the most common source of two outputs that disagree.
+  do: Pull the block into one macro and call it from each place. If the copies already differ slightly, the differences are the parameters.
+
 [Problem/Medium] QC021 programs/14_qc_adsl.sas runs a comparison and never reads the result @ 34:1
   PROC COMPARE reports through &SYSINFO. Where nothing reads it, the outcome exists only in the log — so an unattended run finishes green whether the datasets matched or not.
   do: Read &SYSINFO straight after the compare and act on it: write it to a summary dataset, or %put a line the run can be searched for. A comparison nobody checks is a comparison nobody ran.
+
+[Problem/Medium] RISK003 macros/mstd_setup.sas and macros/mstd_util.sas depend on each other in a loop @ 9:1
+  macros/mstd_setup.sas needs macros/mstd_util.sas needs macros/mstd_setup.sas. Whichever runs first sees the other half-defined, so this works today only by accident of call order.
+  do: Find the one link that closes the loop and break it. Usually that means moving the shared thing — the %let block, the format, the lookup dataset — into its own file that both sides include, so neither has to reach into the other.
 
 [Problem/Medium] TRACE002 This study runs code from outside it: "\\fileserver\global\macros\archive_outputs.sas" @ 25:1
   Line 25 of programs/15_run_all.sas pulls in `"\\fileserver\global\macros\archive_outputs.sas"`, which lives outside the folder being audited. Whoever owns that file can change it without touching this study, and a rerun a year from now may not do what it does today.
@@ -49,28 +63,9 @@ expression: "render(\"messy_study\")"
   - programs/17_driver_call_execute.sas @ programs/17_driver_call_execute.sas:1
   - programs/18_import_external.sas @ programs/18_import_external.sas:1
 
-[Problem/Low] DOC001 9 programs with no header comment @ 1:1
-  There is no comment in the first 20 lines. Anyone opening this file — including you in a year — has to read the whole thing to work out what it produces and what it needs to run.
-  do: Four lines at the top is enough: what it produces, what it reads, which spec or SAP section it implements, and anything surprising about how it does it.
-  - macros/m_check_dup.sas @ macros/m_check_dup.sas:1
-  - programs/02_sdtm_ae.sas @ programs/02_sdtm_ae.sas:1
-  - programs/03_sdtm_vs.sas @ programs/03_sdtm_vs.sas:1
-  - programs/04_sdtm_lb.sas @ programs/04_sdtm_lb.sas:1
-  - programs/10_tlf_demographics.sas @ programs/10_tlf_demographics.sas:1
-  - programs/11_tlf_ae_summary.sas @ programs/11_tlf_ae_summary.sas:1
-  - programs/12_tlf_vs_shift.sas @ programs/12_tlf_vs_shift.sas:1
-  - programs/13_listing_ae.sas @ programs/13_listing_ae.sas:1
-  - programs/16_adhoc_20240115.sas @ programs/16_adhoc_20240115.sas:1
-
 [Problem/Low] DOC002 %CHECK_DUP has no comment explaining it @ 1:1
   15 lines with nothing saying what it does or what to pass it. Every caller has to read the body to find out.
   do: One line for what it does, and one line per parameter saying what a valid value looks like.
-
-[Problem/Low] EFF001 2 redundant sorts @ 33:1
-  Sorted by `usubjid aestdtc` at line 33, then by the same variables again at line 37, and nothing changes the dataset in between. The second sort does no work. On a large dataset that is real run time for nothing.
-  do: Delete the sort at line 37.
-  - SDTM.AE @ programs/02_sdtm_ae.sas:33
-  - WORK.AE_LISTING @ programs/13_listing_ae.sas:9
 
 [Problem/Info] DEAD002 4 datasets created but nothing uses @ 7:9
   Created here and read by nothing else. Normally a final deliverable, a QC or debug dataset, or something the next study area picks up — all fine.
@@ -80,15 +75,21 @@ expression: "render(\"messy_study\")"
   - WORK.ENROLLMENT @ programs/18_import_external.sas:10
   - WORK.DEV_FLAGGED @ programs/18_import_external.sas:27
 
-[Limitation/Medium] TRACE005 programs/17_driver_call_execute.sas builds the code it runs, with call execute @ 14:4
-  The steps this program runs are assembled from data while it runs, so what it reads and writes is not in the source and cannot be. Everything shown for this program is what Klew could see around the generated part, not the whole of it.
-  do: Nothing to fix — this is a technique, not a mistake. If the lineage through here has to be shown to somebody, the control table that drives it is the document that answers them, and a log from a real run is the only thing that proves what ran.
+[Problem/Info] EFF001 2 redundant sorts @ 33:1
+  Sorted by `usubjid aestdtc` at line 33, then by the same variables again at line 37, and nothing changes the dataset in between. The second sort does no work. On a large dataset that is real run time for nothing.
+  do: Delete the sort at line 37.
+  - SDTM.AE @ programs/02_sdtm_ae.sas:33
+  - WORK.AE_LISTING @ programs/13_listing_ae.sas:9
 
-[Limitation/Info] TRACE001 2 dataset names that could not be followed @ 15:8
+[Limitation/High] TRACE001 2 dataset names that could not be followed @ 15:8
   The name is only known while the job runs. Lineage stops here: the flow is real, it just cannot be traced from the source.
   do: Nothing to fix. If someone needs the lineage here proven, the answer is a log from a real run — static analysis cannot supply it.
   - &evtsrc — set by call symput @ programs/09_adam_adtte.sas:15
   - &ttelib..&ttends — set by call symput @ programs/09_adam_adtte.sas:26
+
+[Limitation/High] TRACE005 programs/17_driver_call_execute.sas builds the code it runs, with call execute @ 14:4
+  The steps this program runs are assembled from data while it runs, so what it reads and writes is not in the source and cannot be. Everything shown for this program is what Klew could see around the generated part, not the whole of it.
+  do: Nothing to fix — this is a technique, not a mistake. If the lineage through here has to be shown to somebody, the control table that drives it is the document that answers them, and a log from a real run is the only thing that proves what ran.
 
 [Limitation/Info] TRACE004 12 starting inputs to this study @ 11:16
   Read by this study and created somewhere else — raw data, a transfer, another study area, or a library set up before this code runs.

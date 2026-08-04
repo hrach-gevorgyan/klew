@@ -38,7 +38,7 @@ impl Rule for SuppressedLogging {
         FindingCategory::Risk
     }
     fn default_severity(&self) -> Severity {
-        Severity::High
+        Severity::Critical
     }
 
     fn evaluate(&self, context: &AnalysisContext) -> Vec<Draft> {
@@ -121,7 +121,7 @@ impl Rule for ImplicitDatasetReference {
         FindingCategory::Risk
     }
     fn default_severity(&self) -> Severity {
-        Severity::Medium
+        Severity::High
     }
 
     fn evaluate(&self, context: &AnalysisContext) -> Vec<Draft> {

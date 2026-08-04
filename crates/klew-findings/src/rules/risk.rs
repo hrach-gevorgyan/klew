@@ -27,7 +27,7 @@ impl Rule for SinglePointOfFailure {
         FindingCategory::Risk
     }
     fn default_severity(&self) -> Severity {
-        Severity::High
+        Severity::Medium
     }
 
     fn evaluate(&self, context: &AnalysisContext) -> Vec<Draft> {
@@ -162,7 +162,7 @@ impl Rule for ComplexityHotspot {
         FindingCategory::Risk
     }
     fn default_severity(&self) -> Severity {
-        Severity::Medium
+        Severity::Low
     }
 
     fn evaluate(&self, context: &AnalysisContext) -> Vec<Draft> {
@@ -243,7 +243,7 @@ impl Rule for CircularDependency {
         FindingCategory::Risk
     }
     fn default_severity(&self) -> Severity {
-        Severity::High
+        Severity::Medium
     }
 
     fn evaluate(&self, context: &AnalysisContext) -> Vec<Draft> {
@@ -333,7 +333,7 @@ impl Rule for StaleComplexProgram {
         FindingCategory::Risk
     }
     fn default_severity(&self) -> Severity {
-        Severity::Medium
+        Severity::Low
     }
 
     fn evaluate(&self, context: &AnalysisContext) -> Vec<Draft> {
@@ -420,7 +420,7 @@ impl Rule for UnparseableProgram {
         klew_model::FindingKind::Limitation
     }
     fn default_severity(&self) -> Severity {
-        Severity::Medium
+        Severity::High
     }
 
     fn evaluate(&self, context: &AnalysisContext) -> Vec<Draft> {

@@ -377,7 +377,7 @@ impl Rule for EmptyArtifact {
         FindingCategory::Traceability
     }
     fn default_severity(&self) -> Severity {
-        Severity::High
+        Severity::Critical
     }
 
     fn evaluate(&self, context: &AnalysisContext) -> Vec<Draft> {
@@ -551,7 +551,7 @@ impl Rule for MissingDeliverable {
         FindingCategory::Traceability
     }
     fn default_severity(&self) -> Severity {
-        Severity::High
+        Severity::Critical
     }
 
     fn evaluate(&self, context: &AnalysisContext) -> Vec<Draft> {

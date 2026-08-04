@@ -350,7 +350,7 @@ impl Rule for HardcodedPath {
         FindingCategory::Maintainability
     }
     fn default_severity(&self) -> Severity {
-        Severity::Medium
+        Severity::High
     }
 
     fn evaluate(&self, context: &AnalysisContext) -> Vec<Draft> {
@@ -506,7 +506,7 @@ impl Rule for DeepNesting {
         FindingCategory::Maintainability
     }
     fn default_severity(&self) -> Severity {
-        Severity::Low
+        Severity::Medium
     }
 
     fn evaluate(&self, context: &AnalysisContext) -> Vec<Draft> {

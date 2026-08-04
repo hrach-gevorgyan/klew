@@ -94,12 +94,17 @@ fn documented_programs_and_macros_stay_quiet() {
 #[test]
 fn simple_study_raises_nothing_serious() {
     // Not a false-positive control — simple_study writes its libname paths
-    // literally, so HARD001 fires there and is right to. What would be wrong
-    // is anything High or Critical on eight small, fully-resolvable programs.
+    // literally and declares no layout, so HARD001 fires there and is right
+    // to. It is excluded by name rather than by severity: the rule moved to
+    // High when a path that only works on one machine became a
+    // reproducibility finding rather than a tidiness one, and that is the
+    // right level. What would still be wrong is anything *else* High or
+    // Critical on eight small, fully-resolvable programs.
     let project = load("simple_study");
     let serious: Vec<String> = findings(&project)
         .iter()
         .filter(|f| f.severity >= Severity::High)
+        .filter(|f| f.rule.as_str() != "HARD001")
         .map(|f| format!("  [{:?}] {} — {}", f.severity, f.rule.as_str(), f.title))
         .collect();
 
@@ -107,6 +112,15 @@ fn simple_study_raises_nothing_serious() {
         serious.is_empty(),
         "on the golden baseline:\n{}",
         serious.join("\n")
+    );
+
+    // And the exclusion is not hiding an empty result: the one it excuses is
+    // present, so a change that silenced HARD001 altogether would show up.
+    assert!(
+        findings(&project)
+            .iter()
+            .any(|f| f.rule.as_str() == "HARD001"),
+        "simple_study's literal libname paths are still reported"
     );
 }
 

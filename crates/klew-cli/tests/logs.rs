@@ -53,10 +53,12 @@ fn logs_produce_findings() {
         .iter()
         .find(|f| f.rule.as_str() == "LOG001")
         .expect("LOG001 fires on a log with errors");
-    // High, not Critical: the split the domain expert set is two tiers, and
-    // a third invented here would rank one line above the rest for no reason
-    // anybody asked for.
-    assert_eq!(errors.severity, klew_model::Severity::High);
+    // Critical. The two-tier split inside the log scanner is unchanged — 17
+    // patterns mean something is wrong and 4 are worth a look — but where the
+    // first tier lands among the other rules is a different question, and the
+    // answer is that a wrong number reaching an output outranks everything.
+    // An uninitialised variable that finished green is exactly that.
+    assert_eq!(errors.severity, klew_model::Severity::Critical);
 
     // The point of reading logs at all: every line Klew ranks highest in
     // 13_adam_adlb.log is one SAS calls a NOTE. Not one of them is an ERROR:.

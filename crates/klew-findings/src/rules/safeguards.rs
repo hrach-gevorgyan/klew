@@ -40,7 +40,7 @@ impl Rule for SourceOverwritten {
         FindingCategory::Risk
     }
     fn default_severity(&self) -> Severity {
-        Severity::High
+        Severity::Critical
     }
 
     fn evaluate(&self, context: &AnalysisContext) -> Vec<Draft> {
@@ -146,7 +146,7 @@ impl Rule for MultipleWriters {
         FindingCategory::Risk
     }
     fn default_severity(&self) -> Severity {
-        Severity::High
+        Severity::Critical
     }
 
     fn evaluate(&self, context: &AnalysisContext) -> Vec<Draft> {
@@ -310,7 +310,7 @@ impl Rule for MergeWithoutIn {
         // A note, not a defect. Whether the absence of a record means anything
         // is a question about the data, and only the person who wrote the step
         // can answer it.
-        Severity::Info
+        Severity::Medium
     }
 
     fn evaluate(&self, context: &AnalysisContext) -> Vec<Draft> {

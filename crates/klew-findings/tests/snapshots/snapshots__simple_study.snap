@@ -1,10 +1,11 @@
 ---
 source: crates/klew-findings/tests/snapshots.rs
+assertion_line: 68
 expression: "render(\"simple_study\")"
 ---
 2 findings
 
-[Problem/Medium] HARD001 5 hardcoded paths @ 10:14
+[Problem/High] HARD001 5 hardcoded paths @ 10:14
   On another machine, on the validation server, or after a folder move, these fail — or worse, silently point at the wrong data.
   do: Set the root once in a %let at the top of the study (or in the autoexec) and build this path from it, so moving the study means changing one line.
   - /data/study/raw @ programs/01_setup.sas:10

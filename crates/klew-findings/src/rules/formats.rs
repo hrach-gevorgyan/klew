@@ -37,7 +37,7 @@ impl Rule for DuplicateFormat {
         FindingCategory::Maintainability
     }
     fn default_severity(&self) -> Severity {
-        Severity::High
+        Severity::Medium
     }
 
     fn evaluate(&self, context: &AnalysisContext) -> Vec<Draft> {

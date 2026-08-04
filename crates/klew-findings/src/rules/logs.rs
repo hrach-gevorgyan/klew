@@ -92,7 +92,7 @@ impl Rule for LogErrors {
         // High, not Critical. The domain expert's split is two tiers, and a
         // third invented here would put a line nobody asked to rank above
         // the rest of them.
-        Severity::High
+        Severity::Critical
     }
 
     fn evaluate(&self, context: &AnalysisContext) -> Vec<Draft> {

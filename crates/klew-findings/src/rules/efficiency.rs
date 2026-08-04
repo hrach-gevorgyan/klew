@@ -44,7 +44,7 @@ impl Rule for RedundantSort {
         FindingCategory::Efficiency
     }
     fn default_severity(&self) -> Severity {
-        Severity::Low
+        Severity::Info
     }
 
     fn evaluate(&self, context: &AnalysisContext) -> Vec<Draft> {
