@@ -1699,6 +1699,72 @@ problem, not a design one. This entry is where the distinction is written down.
 
 ---
 
+## D042 — Chains become steps, deliverables become files, and schema 0.4.0
+**Status:** accepted
+**Date:** 2026-08-04
+
+**Schema:** 0.3.0 → 0.4.0 (breaking — fields removed, `chain` superseded)
+
+This entry is written late. Ten source comments referenced D042 before it
+existed, and the schema was bumped without one at all — which CLAUDE.md rule 8
+exists to prevent. The rule is right: a version number that changes with no
+recorded reason is a version number nobody can reason about six months later.
+
+**Context:** the precision spec's first line was that a chain is a set, not a
+path.
+
+```json
+"chain": ["ADAM.ADSL", "SDTM.DM", "SDTM.AE", "SDTM.EX", ...11 more]
+```
+
+Every dataset reachable upstream, unordered, with no programs and no
+direction. It cannot answer "from where, to what, through which program"
+because that information is not in a set — and that is the only question the
+traceability view exists to answer.
+
+**Decisions**
+
+1. **Chains are ordered steps.** `ChainStep { inputs, program, output, broken }`,
+   source first. `WORK` is walked through and never named, but the *program*
+   survives when a `WORK` dataset was its only link — losing it would break the
+   chain in the picture while the data flows fine in the study. A step never
+   lists its own output as an input: a `proc sort` over what the program just
+   wrote is not provenance, and leaving it in made steps read as though they
+   produced themselves.
+
+2. **The break is carried on the step where it happens**, with the raw text,
+   the line and what stopped Klew. Reported anywhere else it is a fact about
+   the study; on the step it is a place to open.
+
+3. **Deliverables are `EntityKind::Output` only.** A terminal ADaM dataset
+   ships and is still not a deliverable: listing `adam.advs` under "what this
+   study produces" beside `t_14_3_1_ae.rtf` invites a reader to count it as a
+   table. Terminal datasets are reported as datasets.
+
+4. **Seven metrics fields removed** — `dataset_count`,
+   `findings_by_severity`, `findings_by_category`, `open_problem_count`,
+   `accepted_count`, `limitation_count`, `duplication_ratio`. Five were
+   computed as zero and never populated. `dataset_count` counted `WORK` and
+   permanent together, which made 231 the headline for a study with 43
+   datasets in it. `duplication_ratio` was a decimal nobody can act on — the
+   duplicated blocks are reported with their line ranges, which is the same
+   fact in a form somebody can open.
+
+5. **Four arrays added** since 0.3.0: `checks`, `logs`, `artifacts`, and the
+   `bands` inside `run_order`; then `clones`, `comparisons` and `independence`
+   with the gap work. `Entity` gained `params`, `value_count` and `stage`.
+
+**Consequences:** a consumer written against 0.3.0 breaks. That is the point of
+a major-minor bump, and the viewer refuses a report whose minor exceeds the one
+it was written against rather than rendering it and looking authoritative.
+
+**On the late entry:** the rule is not paperwork. Ten comments pointed at a
+decision that did not exist, which is worse than no reference — a reader
+following one finds nothing and concludes the reasoning was never written down.
+Write the entry when the code lands, not when somebody notices.
+
+---
+
 ## Template for new entries
 
 ```
