@@ -309,10 +309,12 @@
        * count towards folding. A three-line summary with sixty files behind a
        * "list all of them" expander is a short section, and folding it because
        * of what is hidden inside it hides the summary too. */
-      if (alwaysOpen) continue;
-      var nested = block.querySelectorAll(".tech " + FILTER_UNITS.split(", ").join(", .tech "))
-        .length;
-      if (rows - nested > FOLD_OVER) block.removeAttribute("open");
+      // Closed, whatever the length. A menu that opens as six headings can be
+      // read in a second and steered from; one that opens as four hundred rows
+      // has to be scrolled past before the reader knows what is in it. The
+      // worklist is the exception, because it is the answer rather than the
+      // index — nobody opens it to choose.
+      if (!alwaysOpen) block.removeAttribute("open");
     }
   }
 
@@ -352,12 +354,6 @@
     });
   }
 
-  function producedFiles() {
-    return (DATA.artifacts || []).filter(function (a) {
-      return a.kind === "output";
-    });
-  }
-
   function qcByDataset() {
     var map = {};
     (DATA.qc_coverage || []).forEach(function (q) {
@@ -366,33 +362,36 @@
     return map;
   }
 
-  function checkedResults() {
-    // Usually zero, and saying so is the point: it is the gap most reviewers
-    // assume is covered.
-    var qcPrograms = programsOf("QC").map(function (p) {
-      return p.id;
-    });
-    return results().filter(function (d) {
-      return (edgesTo[d.entity.id] || []).some(function (e) {
-        return qcPrograms.indexOf(e.from) > -1;
-      });
-    }).length;
-  }
-
-  function stemOf(path) {
-    var name = String(path).split("/").pop();
-    var dot = name.lastIndexOf(".");
-    return (dot > 0 ? name.slice(0, dot) : name).toUpperCase();
-  }
-
   // ==================================================== What's in this study
 
+  /* Where each libname points, and where it was assigned.
+   *
+   * A libname is the join between a name in the code and a folder on a disk,
+   * and the report only ever showed one half of it. "Which program assigns
+   * SDTM" is the first question anybody asks when the path is wrong, and the
+   * answer was in the graph the whole time — the AssignsLibref edge carries
+   * the program and the line.
+   *
+   * A libname assigned in more than one place is called out. Klew cannot yet
+   * say whether the two assignments point at different folders — the entity
+   * registry keys on the name and keeps the first path it sees, so the second
+   * one is gone by the time anything can compare them. Saying "assigned in two
+   * places, check them" is the true statement available; saying nothing would
+   * hide the one case where this matters.
+   */
   function libraryTable() {
     var libs = entitiesOf("Library");
     if (!libs.length) return el("p", { class: "state", text: "No data folders were found." });
 
+    var assignments = {};
+    (DATA.edges || []).forEach(function (edge) {
+      if (edge.kind !== "AssignsLibref") return;
+      (assignments[edge.to] = assignments[edge.to] || []).push(edge);
+    });
+
     var body = el("tbody");
     libs
+      .slice()
       .sort(function (a, b) {
         return a.name.localeCompare(b.name);
       })
@@ -403,87 +402,59 @@
 
         var path = pathOf(lib.raw_name);
         var personal = /^[A-Za-z]:\\Users\\|\/home\/|\/Users\//.test(path);
+        var where = assignments[lib.id] || [];
 
         body.appendChild(
           el("tr", { class: personal ? "flagged" : "" }, [
-            el("td", {}, [entityLink(lib, lib.name.toLowerCase())]),
-            el("td", { class: "mono", text: path || "—" }),
-            el("td", {
-              text: datasets ? String(datasets) : "none",
-            }),
+            el("td", { class: "tight" }, [entityLink(lib, lib.name.toLowerCase())]),
+            el("td", { class: "mono tight" }, [
+              el("span", { text: path || "—" }),
+              personal
+                ? el("span", {
+                    class: "muted note-inline",
+                    text: "on one person's computer",
+                  })
+                : null,
+            ]),
+            el("td", { class: "tight" }, [el("div", { class: "stack" }, assignedIn(where))]),
+            el("td", { class: "num tight", text: datasets ? String(datasets) : "none" }),
+            el("td", { class: "pad" }),
           ])
         );
-
-        if (personal) {
-          body.appendChild(
-            el("tr", { class: "flag-note" }, [
-              el("td", { colspan: "3" }, [
-                el("span", {
-                  text:
-                    "This folder is on one person's computer. If they leave, or their machine changes, this study will not run.",
-                }),
-              ]),
-            ])
-          );
-        }
       });
 
-    return el("table", { class: "grid" }, [
+    return el("table", { class: "grid grid-hug" }, [
       el("thead", {}, [
         el("tr", {}, [
-          el("th", { text: "libname" }),
-          el("th", { text: "Path" }),
-          el("th", { text: "Datasets" }),
+          el("th", { class: "tight", text: "libname" }),
+          el("th", { class: "tight", text: "Points at" }),
+          el("th", { class: "tight", text: "Assigned in" }),
+          el("th", { class: "num tight", text: "Datasets" }),
+          el("th", { class: "pad" }),
         ]),
       ]),
       body,
     ]);
   }
 
-  function resultTable() {
-    var present = {};
-    producedFiles().forEach(function (a) {
-      present[stemOf(a.path)] = a.path;
+  function assignedIn(edges) {
+    if (!edges.length) return [el("span", { class: "muted", text: "not assigned here" })];
+
+    // Stacked, one site per line. Side by side, two file:line links and a
+    // caveat made this cell wider than the other four together and pushed the
+    // table into a horizontal scroll.
+    var out = edges.map(function (edge) {
+      return whereLink(edge.at);
     });
-
-    var body = el("tbody");
-    deliverableRows()
-      .sort(function (a, b) {
-        return a.name.localeCompare(b.name);
-      })
-      .forEach(function (d) {
-        var madeBy = (d.programs || [])
-          .map(function (id) {
-            return label(byId[id]);
-          })
-          .join(", ");
-        var file = present[stemOf(d.name)];
-        var isDataset = d.type === "analysis dataset";
-
-        body.appendChild(
-          el("tr", {}, [
-            el("td", {}, [entityLink(d.entity, d.name)]),
-            el("td", { text: d.type }),
-            el("td", { text: madeBy || "—" }),
-            el("td", {
-              class: file ? "ok" : isDataset ? "" : "bad",
-              text: file ? "found" : isDataset ? "kept as data" : "missing",
-            }),
-          ])
-        );
-      });
-
-    return el("table", { class: "grid" }, [
-      el("thead", {}, [
-        el("tr", {}, [
-          el("th", { text: "Result" }),
-          el("th", { text: "Type" }),
-          el("th", { text: "Made by" }),
-          el("th", { text: "In the folder" }),
-        ]),
-      ]),
-      body,
-    ]);
+    if (edges.length > 1) {
+      out.push(
+        el("span", {
+          class: "warnish",
+          text: "assigned " + edges.length + " times — check they agree",
+        })
+      );
+    }
+    return out;
   }
 
   /* What the study is made of, in words rather than procedure names. A PM does
@@ -1776,11 +1747,20 @@
    * "work.dm, sdtm.dm, +1 built at run time" is honest about both halves,
    * where listing the fabricated identity would put Klew's internals on the
    * page and dropping it silently would overstate what is known. */
+  /* "+1 built at run time" was Klew talking to itself. It means a dataset is
+   * written here whose name is assembled from macro variables, so Klew knows
+   * that a write happened and not what was written. Said plainly it is a fact
+   * about this program that a reader can act on; in four words it was a
+   * riddle. */
   function writesText(names, unresolved) {
     var parts = names.slice(0, 3);
     if (names.length > 3) parts.push("+" + (names.length - 3) + " more");
-    if (unresolved) parts.push("+" + unresolved + " built at run time");
-    return parts.join(", ") || "—";
+    if (unresolved) {
+      parts.push(
+        "+" + plural(unresolved, "dataset") + " whose name is built while it runs"
+      );
+    }
+    return parts.join(", ") || "nothing that outlives the run";
   }
 
   function callersOf(entity) {
@@ -1924,6 +1904,17 @@
         // Synthetic entities are identities Klew fabricated for a name it
         // could not resolve, like `&out@macros/m_core.sas:42`. They belong in
         // the graph and in no list a person reads.
+        /* What survives the run.
+         *
+         * WORK held 188 of this study's 250 datasets and filled this column
+         * with scratch nobody can act on. A WORK dataset is how a program gets
+         * from one step to the next; what belongs here is what it leaves
+         * behind — an SDTM or ADaM dataset, or a file in the output folder.
+         *
+         * An unqualified name counts as WORK, which is what SAS does: a bare
+         * "data adsl;" writes WORK.ADSL. Filtering on "did the programmer
+         * write a library prefix" instead would be wrong for exactly the
+         * studies that use both spellings in one file. */
         var writes = (edgesFrom[p.id] || [])
           .filter(function (e) {
             return e.kind === "Writes";
@@ -1932,7 +1923,9 @@
             return byId[e.to];
           })
           .filter(function (target) {
-            return target && !target.is_synthetic;
+            if (!target || target.is_synthetic) return false;
+            if (target.kind === "Output") return true;
+            return String(target.name).split(".")[0].toUpperCase() !== "WORK";
           })
           .map(dsName);
         var unresolved = (edgesFrom[p.id] || []).filter(function (e) {
@@ -3277,20 +3270,22 @@
   /* Split out of the old "what's in this study" screen so each menu gets the
    * part that belongs to it: the library table is inventory, the step census
    * is a health measure. */
+  /* Libraries only.
+   *
+   * "What this study produces" used to be appended here — a second section
+   * inside the libraries card, which is why collapsing the card left it
+   * standing. It has gone rather than moved: every deliverable it listed is
+   * named in the Writes column of the programs table above, and whether the
+   * file reached the folder is answered in Execution & evidence, where the
+   * rest of the run's files are. Two lists of the same sixteen outputs, in
+   * one report, is one list too many. */
   function viewLibraries(root) {
     var host = section(
       "Libraries",
-      "Every libname this study assigns, and how many datasets Klew found in each."
+      "Every libname this study assigns, where it is assigned, and how many datasets Klew found in it."
     );
     host.appendChild(libraryTable());
     root.appendChild(host);
-
-    var outs = section(
-      "What this study produces",
-      "Tables, listings, figures and transfers — and whether the file is in the output folder."
-    );
-    outs.appendChild(resultTable());
-    root.appendChild(outs);
   }
 
   function viewCensus(root) {

@@ -14,6 +14,7 @@
 // Exits non-zero on the first failure, listing every tab that threw.
 
 import { readFileSync } from "node:fs";
+import { queryAll } from "./smoke-select.mjs";
 
 function element(tag) {
   const node = {
@@ -56,11 +57,11 @@ function element(tag) {
     focus() {},
     select() {},
     blur() {},
-    querySelectorAll() {
-      return [];
+    querySelectorAll(selector) {
+      return queryAll(this, selector);
     },
-    querySelector() {
-      return null;
+    querySelector(selector) {
+      return queryAll(this, selector)[0] ?? null;
     },
     get textContent() {
       return this._text;
@@ -145,6 +146,29 @@ function run(path) {
   // nobody tests.
   if (found.footLinks.length < 1) {
     failures.push("the footer link to the small print is missing");
+  }
+
+  // Every card starts closed, so a menu opens as a list of headings a reader
+  // can steer from rather than four hundred rows they have to scroll past.
+  // The worklist is the exception: it is the answer, not the index.
+  const openBlocks = [];
+  const scanBlocks = (node) => {
+    const cls = classOf(node);
+    if (cls.split(" ").includes("block") && node.attributes.open !== undefined) {
+      openBlocks.push(node.querySelectorAll("h2")[0]?.textContent ?? "?");
+    }
+    for (const child of node.children ?? []) scanBlocks(child);
+  };
+  for (const panel of found.main?.children ?? []) {
+    // The worklist has no cards of its own, so anything found here belongs to
+    // one of the other menus whatever order they were built in.
+    if (!JSON.stringify(panel).includes("What to fix")) scanBlocks(panel);
+  }
+  if (openBlocks.length) {
+    const names = openBlocks.slice(0, 3).join(", ");
+    failures.push(
+      `${openBlocks.length} card(s) outside the worklist start open: ${names}`
+    );
   }
 
   // Every menu, not only the one that opens. Without clicking through, this

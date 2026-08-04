@@ -897,6 +897,23 @@ p {
 
 /* A row of counts above the drawings. The drawings answer "which ones"; this
    answers "how many, and is any of it bad" without reading one. */
+/* A caveat that belongs to the cell beside it rather than to a row of its
+   own. The personal-folder warning used to be a full-width banner under the
+   row in warn ink, which made one library shout louder than the finding that
+   names it. */
+.stack {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 0;
+  font-size: 13px;
+}
+
+.note-inline {
+  margin-left: 10px;
+  font-size: 12px;
+}
+
 .strip {
   display: flex;
   flex-wrap: wrap;

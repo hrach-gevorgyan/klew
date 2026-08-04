@@ -211,14 +211,28 @@ fn a_hardcoded_path_in_the_setup_folder_is_not_a_finding() {
     known.layout = Layout::new([(Area::Setup, "config".to_string())]);
     let after = only(&klew_findings::evaluate(&known), "HARD001");
 
-    // What survives is the one path outside setup: an ad-hoc program pointing
-    // at somebody's own Documents folder, which is exactly the case the rule
-    // exists for.
-    assert_eq!(after.len(), 1, "one path survives, in 91_adhoc_review.sas");
+    // What survives is outside setup, and all of it is in the ad-hoc program:
+    // one libname pointing at somebody's own Documents folder, and one
+    // re-pointing ADAM at a pre-lock archive. Both are exactly the case the
+    // rule exists for — a path written where the derivation logic lives, not
+    // where the study's configuration does.
+    // HARD001 aggregates per rule, so the two surviving paths arrive as one
+    // finding carrying both.
+    assert_eq!(after.len(), 1, "one aggregated finding");
+    let paths: Vec<&str> = after[0]
+        .instances
+        .iter()
+        .map(|i| i.label.as_str())
+        .collect();
+
+    assert_eq!(paths.len(), 2, "two paths survive: {paths:?}");
     assert!(
-        after[0].title.contains("jsmith"),
-        "the surviving path is the ad-hoc one: {}",
-        after[0].title
+        paths.iter().any(|p| p.contains("jsmith")),
+        "the personal folder survives: {paths:?}"
+    );
+    assert!(
+        paths.iter().any(|p| p.contains("archive")),
+        "the pre-lock archive libname survives: {paths:?}"
     );
 }
 

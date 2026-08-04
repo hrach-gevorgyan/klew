@@ -13,6 +13,24 @@
 
 libname adhoc "C:\Users\jsmith\Documents\abc001_review";
 
+/* The second assignment of ADAM in this study. study_setup.sas points it at
+   /prod/studies/abc001/adam; this points it at a copy taken before the
+   February database lock, so every number below is from the old cut. The two
+   lines are in different files and each reads correctly on its own. */
+libname adam "/prod/studies/abc001/archive/adam_2026_02_10";
+
+/* $TRTF is defined in config/study_formats.sas with three levels. This one
+   pools the two doses because the meeting asked for pooled counts, and it is
+   loaded after it, so it wins for the rest of the session. Any program run in
+   the same session after this one reports pooled treatment groups without
+   saying so. */
+proc format library = work;
+   value $trtf
+      "PBO"  = "Placebo"
+      "A50"  = "ABC123 (pooled)"
+      "A100" = "ABC123 (pooled)";
+run;
+
 data work.review;
    set adam.adae;
    where AESERFL = "Y" or ASEVN = 3;
