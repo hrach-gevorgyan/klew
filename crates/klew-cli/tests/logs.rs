@@ -48,14 +48,46 @@ fn logs_produce_findings() {
         .expect("LOG001 fires on a log with errors");
     assert_eq!(errors.severity, klew_model::Severity::Critical);
 
-    // The point of reading logs at all: three of the four things Klew calls
-    // errors in 13_adam_adlb.log are lines SAS calls notes.
+    // The point of reading logs at all: every line Klew ranks highest in
+    // 13_adam_adlb.log is one SAS calls a NOTE. Not one of them is an ERROR:.
     let adlb = audit
         .logs
         .iter()
         .find(|l| l.path.contains("13_adam_adlb"))
         .expect("the messy log");
-    assert_eq!(adlb.errors, 3, "merge repeats, uninitialized, conversion");
+    assert_eq!(
+        adlb.errors, 5,
+        "merge repeats, two uninitialized, division by zero, invalid argument"
+    );
+
+    // The counts are per pattern, not one total. Eleven problems in a log is
+    // a number nobody can act on; two of one kind and one of another is a
+    // morning's work with a place to start.
+    let card = audit
+        .findings
+        .iter()
+        .find(|f| f.rule.as_str() == "LOG001")
+        .expect("LOG001");
+    let row = card
+        .instances
+        .iter()
+        .find(|i| i.label.contains("13_adam_adlb"))
+        .map(|i| i.label.clone())
+        .unwrap_or_else(|| card.title.clone());
+    assert!(
+        row.contains("2 x a variable was read before it was set"),
+        "the repeated pattern carries its count: {row}"
+    );
+
+    // The line ODS writes on every run in some setups, excluded by name. One
+    // line that always appears is one line a reader learns to scroll past.
+    assert!(
+        !adlb
+            .entries
+            .iter()
+            .any(|e| e.text.contains("style reference")),
+        "the style-reference warning must not be reported"
+    );
 }
 
 #[test]

@@ -5,7 +5,13 @@
 
 NOTE: MERGE statement has more than one data set with repeats of BY values.
 NOTE: Variable BASE is uninitialized.
+NOTE: Variable CHG is uninitialized.
+NOTE: Division by zero detected at line 51 column 18.
+NOTE: Invalid argument to function INPUT at line 63 column 9.
 NOTE: Numeric values have been converted to character values at line 42.
 WARNING: Apparent symbolic reference CUTOFF not resolved.
+WARNING: Could not locate style reference RTF.
 NOTE: Missing values were generated as a result of performing an operation.
 NOTE: The data set ADAM.ADLB has 0 observations and 24 variables.
+NOTE: Format LBSTRESU was not found or could not be loaded.
+NOTE: Character variables have defaulted to a length of 200.

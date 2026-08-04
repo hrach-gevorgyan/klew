@@ -276,21 +276,52 @@ Rounding to a published precision is legitimate; a criterion added to make a fai
 
 Only where Klew was given a log directory with `--logs`. Absent logs produce nothing at all — never "no errors found". A study that was not given logs has an unmeasured dimension, and Overview says so rather than showing a pass.
 
-### LOG001 — Errors in the log
+The scanner holds 21 patterns, taken from the list a working clinical
+programmer keeps in their own log-checking macro. Each pattern has a phrase,
+and the phrase is its identity: findings report **counts per pattern**, not one
+total. "Eleven problems in this log" is a number nobody can act on; "2 × a
+variable was read before it was set, 1 × a many-to-many merge" is a morning's
+work with a place to start.
+
+Which finding a line lands in is decided by **what it means, not what SAS
+called it**. An uninitialized variable is a `NOTE:` and it means a number is
+wrong; a missing style sheet is a `WARNING:` and it means nothing. Banding by
+SAS's own word would file the first beneath the second.
+
+### LOG001 — The run did not do what the code says
 **Severity:** Critical
-**Detects:** `ERROR` lines, plus four `NOTE:` patterns SAS does not call errors: a variable read before it was set, an implicit type conversion, a many-to-many merge, and a step that stopped.
-**Why it matters:** Those four are how a program produces a wrong answer while the run finishes green, which is worse than a failure. Every tool finds `ERROR`; these are the reason a log is worth reading.
+**Detects:** `ERROR`, `ATTN:`, and five `NOTE:` patterns SAS does not call
+errors — a variable read before it was set, a many-to-many merge, the same
+variable defined two ways, a division by zero, and invalid data or arguments.
+**Why it matters:** Those notes are how a program produces a wrong answer while
+the run finishes green, which is worse than a failure — a failure gets noticed.
+Every tool finds `ERROR`; these are the reason a log is worth reading.
 
-### LOG002 — Warnings in the log
+### LOG002 — The run finished and something is off
 **Severity:** Medium
-**Why it matters:** A warning is SAS saying it did something other than what was asked. An unresolved macro variable usually means a step ran against an empty name.
+**Detects:** `WARNING`, plus the patterns that usually mean a value moved
+without anybody deciding it should: a type conversion in either direction,
+missing values generated, a value overwritten by a later one, a character
+variable defaulted to length 200, a format that could not be loaded, arithmetic
+that could not be performed, a value that did not fit its `w.d` format,
+duplicate keys dropped by a sort, and a step that produced no rows.
+**Why it matters:** A warning is SAS saying it did something other than what was
+asked. A study whose logs carry the same warnings every run has no way to notice
+a new one.
 
-### LOG003 — Notes worth reading
+### LOG003 — Worth a look
 **Severity:** Info
-**Detects:** Missing values generated, division by zero, a format too small, a step producing zero observations, invalid data.
-**Why it matters:** Ordinary on their own, and also how a table comes out empty without anybody being told. Info deliberately — ranking these higher would train a reader to skim the family, including LOG001.
+**Detects:** An unequal comparison, and a point plotted outside its axis range.
+**Why it matters:** Neither is evidence of anything on its own. Info
+deliberately — ranking these higher would train a reader to skim the family,
+taking LOG001 with it.
 
-`ERROR` and `WARNING` count only at the start of a line, where SAS writes them. A title reading "Standard error of the mean" is not a failed step, and that is the near-miss the parser tests hold.
+**Two near-misses the tests hold.** `ERROR` and `WARNING` count only at the
+start of a line, where SAS writes them: a title reading "Standard error of the
+mean" is not a failed step. And `WARNING: Could not locate style reference` is
+excluded by name — ODS writes it on every run in some setups, and one line that
+always appears is one line a reader learns to scroll past. The habit does not
+stop at that line.
 
 ## Design rules for all findings
 

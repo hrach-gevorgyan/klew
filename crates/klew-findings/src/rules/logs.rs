@@ -77,7 +77,7 @@ impl Rule for LogErrors {
         crate::rule::Aggregation::PerRule
     }
     fn thing(&self) -> &'static str {
-        "logs with errors in them"
+        "logs recording something that makes the output wrong"
     }
     fn category(&self) -> FindingCategory {
         FindingCategory::Risk
@@ -91,8 +91,6 @@ impl Rule for LogErrors {
             .into_iter()
             .filter_map(|(path, program, entries)| {
                 let at = span_for(context, program.as_ref())?;
-                let what: Vec<String> = entries.iter().map(|e| e.what.clone()).collect();
-
                 Some(
                     DraftBuilder::at(
                         at,
@@ -106,7 +104,7 @@ impl Rule for LogErrors {
                         "{path} records {}",
                         plural_thing(entries.len(), "error", "errors")
                     ))
-                    .labelled(format!("{path} — {}", what.join(", ")))
+                    .labelled(format!("{path} — {}", tally(&entries)))
                     .detail(
                         "The run this log came from did not do what the code says. Some of \
                          these are lines SAS calls notes — a variable read before it was set, a \
@@ -163,7 +161,7 @@ impl Rule for LogWarnings {
                         "{path} records {}",
                         plural_thing(entries.len(), "warning", "warnings")
                     ))
-                    .labelled(path.clone())
+                    .labelled(format!("{path} — {}", tally(&entries)))
                     .detail(
                         "A warning is SAS saying it did something other than what was asked. \
                          An unresolved macro variable is the common one, and it usually means a \
@@ -195,7 +193,7 @@ impl Rule for LogNotes {
         crate::rule::Aggregation::PerRule
     }
     fn thing(&self) -> &'static str {
-        "logs with notes worth reading"
+        "logs with lines worth a look"
     }
     fn category(&self) -> FindingCategory {
         FindingCategory::Risk
@@ -209,8 +207,6 @@ impl Rule for LogNotes {
             .into_iter()
             .filter_map(|(path, program, entries)| {
                 let at = span_for(context, program.as_ref())?;
-                let what: Vec<String> = entries.iter().map(|e| e.what.clone()).collect();
-
                 Some(
                     DraftBuilder::at(
                         at,
@@ -224,7 +220,7 @@ impl Rule for LogNotes {
                         "{path} records {}",
                         plural_thing(entries.len(), "note worth reading", "notes worth reading")
                     ))
-                    .labelled(format!("{path} — {}", what.join(", ")))
+                    .labelled(format!("{path} — {}", tally(&entries)))
                     .detail(
                         "Missing values generated, a division by zero, a step that produced no \
                          rows. Each is ordinary on its own and each is also how a table comes \
@@ -239,6 +235,37 @@ impl Rule for LogNotes {
             })
             .collect()
     }
+}
+
+/// The per-pattern count for one log: "3 x uninitialized variable, 1 x
+/// many-to-many merge".
+///
+/// This is the shape a log check is read in. A card saying a log has eleven
+/// problems tells a lead nothing they can act on; eleven of one pattern and one
+/// of another are different mornings, and the second number is the one worth
+/// walking over to somebody's desk about.
+///
+/// Ordered by count, then by phrase, so the same log always reads the same way
+/// and the biggest number is first.
+fn tally(entries: &[klew_model::LogEntry]) -> String {
+    let mut counts: std::collections::BTreeMap<&str, usize> = std::collections::BTreeMap::new();
+    for entry in entries {
+        *counts.entry(entry.what.as_str()).or_default() += 1;
+    }
+
+    let mut rows: Vec<(&str, usize)> = counts.into_iter().collect();
+    rows.sort_by(|a, b| b.1.cmp(&a.1).then(a.0.cmp(b.0)));
+
+    rows.iter()
+        .map(|(what, n)| {
+            if *n == 1 {
+                (*what).to_string()
+            } else {
+                format!("{n} x {what}")
+            }
+        })
+        .collect::<Vec<_>>()
+        .join(", ")
 }
 
 /// English inflects the head noun, not the end of the phrase: "notes worth

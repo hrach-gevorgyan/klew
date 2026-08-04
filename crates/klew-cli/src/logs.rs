@@ -15,12 +15,23 @@ use klew_model::{LogEntry, LogLevel, LogSummary};
 
 /// What a log line has to contain to be worth reporting.
 ///
-/// The four `NOTE:` patterns are the point of this list. `ERROR` and `WARNING`
-/// are easy and every tool finds them; the notes below are how a SAS program
-/// produces a wrong answer while finishing cleanly, and they are the reason a
-/// log is worth reading at all.
+/// The list is the one a working clinical programmer keeps: the patterns their
+/// own log-checking macro scans for, in the order of how much trouble each one
+/// means. `ERROR` and `WARNING` are the easy half and every tool finds them.
+/// The rest are how a SAS program produces a wrong answer while the run
+/// finishes green, and they are the reason a log is worth reading at all.
+///
+/// The band decides which finding a line lands in, not what SAS called it. An
+/// uninitialized variable is a `NOTE:` and it means a number is wrong, so it
+/// outranks a `WARNING:` about a style sheet. Sorting by SAS's own word would
+/// put the dangerous ones underneath the harmless ones.
+///
+/// A pattern's phrase is its identity for counting — same phrase, same row in
+/// the per-pattern table. Do not reuse a phrase between two patterns.
 const PATTERNS: &[(LogLevel, &str, &str)] = &[
+    // ---- the run is wrong ------------------------------------------------
     (LogLevel::Error, "ERROR", "error"),
+    (LogLevel::Error, "ATTN:", "an attention line"),
     (
         LogLevel::Error,
         "uninitialized",
@@ -28,29 +39,92 @@ const PATTERNS: &[(LogLevel, &str, &str)] = &[
     ),
     (
         LogLevel::Error,
-        "have been converted to",
-        "a value changed type on its own",
-    ),
-    (
-        LogLevel::Error,
         "repeats of BY values",
         "a many-to-many merge",
     ),
+    (
+        LogLevel::Error,
+        "variables have conflicting",
+        "the same variable defined two ways",
+    ),
+    (
+        LogLevel::Error,
+        "Division by zero detected",
+        "division by zero",
+    ),
+    (LogLevel::Error, "NOTE: Invalid", "invalid data or argument"),
+    // ---- the run finished and something is off ---------------------------
     (LogLevel::Warning, "WARNING", "warning"),
     (
-        LogLevel::Note,
+        LogLevel::Warning,
+        "Character values have been converted to numeric",
+        "text read as a number",
+    ),
+    (
+        LogLevel::Warning,
+        "Numeric values have been converted to character",
+        "a number read as text",
+    ),
+    (
+        LogLevel::Warning,
         "Missing values were generated",
         "missing values were generated",
     ),
-    (LogLevel::Note, "Division by zero", "division by zero"),
     (
-        LogLevel::Note,
-        "format was too small",
+        LogLevel::Warning,
+        "will be overwritten by",
+        "a value overwritten by a later one",
+    ),
+    (
+        LogLevel::Warning,
+        "Character variables have defaulted to a length of 200",
+        "a character variable defaulted to length 200",
+    ),
+    (
+        LogLevel::Warning,
+        "was not found or could not be loaded",
+        "a format or catalogue entry was missing",
+    ),
+    (
+        LogLevel::Warning,
+        "Mathematical operations could not",
+        "arithmetic that could not be done",
+    ),
+    (
+        LogLevel::Warning,
+        "operations could not be performed",
+        "operations that could not be performed",
+    ),
+    (
+        LogLevel::Warning,
+        "W.D format",
         "a value did not fit its format",
     ),
-    (LogLevel::Note, "0 observations", "a step produced no rows"),
-    (LogLevel::Note, "Invalid", "invalid data"),
+    (
+        LogLevel::Warning,
+        "duplicate key values were deleted",
+        "duplicate keys dropped by a sort",
+    ),
+    (
+        LogLevel::Warning,
+        "has 0 observations",
+        "a step produced no rows",
+    ),
+    // ---- worth a look ----------------------------------------------------
+    (LogLevel::Note, "unequal", "an unequal comparison"),
+    (
+        LogLevel::Note,
+        "outside the axis range",
+        "a point plotted off the axis",
+    ),
 ];
+
+/// Lines that match a pattern and mean nothing.
+///
+/// `WARNING: Could not locate style reference` is written by ODS on every run
+/// in some setups. One line that always appears is one line a reader learns to
+/// scroll past, and the habit does not stop at that line.
+const IGNORED: &[&str] = &["Could not locate style reference"];
 
 /// Reads every `.log` under `root`, pairing each with the program it belongs
 /// to by file stem.
@@ -127,6 +201,9 @@ fn scan(text: &str) -> Vec<LogEntry> {
 
     for (index, line) in text.lines().enumerate() {
         let trimmed = line.trim_start();
+        if IGNORED.iter().any(|ignored| line.contains(ignored)) {
+            continue;
+        }
         for (level, pattern, what) in PATTERNS {
             // `ERROR` and `WARNING` only count at the start of a line. SAS
             // writes them there, and a title reading "Standard error of the
@@ -181,15 +258,81 @@ mod tests {
     use super::*;
 
     #[test]
-    fn the_four_dangerous_notes_are_errors_not_notes() {
-        // The whole reason to read a log. These finish cleanly and produce a
-        // wrong answer, so they outrank the WARNINGs everything else reports.
+    fn every_pattern_has_its_own_phrase() {
+        // The phrase is how the per-pattern count table is keyed. Two patterns
+        // sharing one would silently merge into a single row.
+        let mut seen = std::collections::BTreeSet::new();
+        for (_, pattern, what) in PATTERNS {
+            assert!(seen.insert(*what), "two patterns share the phrase {what:?}");
+            assert!(!pattern.is_empty());
+        }
+    }
+
+    #[test]
+    fn a_style_reference_warning_is_not_reported() {
+        // ODS writes this on every run in some setups. A line that always
+        // appears is a line a reader learns to scroll past.
+        let entries = scan(
+            "WARNING: Could not locate style reference RTF.
+",
+        );
+        assert!(entries.is_empty(), "{entries:?}");
+    }
+
+    #[test]
+    fn the_dangerous_notes_outrank_an_ordinary_warning() {
+        // The whole reason to read a log. Each of these is a `NOTE:` — SAS's
+        // mildest word — and each means a number came out wrong while the run
+        // finished green. Banding by SAS's own word would file them beneath a
+        // WARNING about a style sheet.
         let log = "NOTE: Variable AGEGR1 is uninitialized.\n\
-                   NOTE: Numeric values have been converted to character values.\n\
-                   NOTE: MERGE statement has more than one data set with repeats of BY values.\n";
+                   NOTE: MERGE statement has more than one data set with repeats of BY values.\n\
+                   NOTE: Division by zero detected at line 88.\n\
+                   NOTE: Invalid argument to function INPUT at line 12.\n\
+                   ATTN: check the derivation below.\n\
+                   WARNING: Variable AGE already exists on file WORK.X.\n";
         let entries = scan(log);
-        assert_eq!(entries.len(), 3);
-        assert!(entries.iter().all(|e| e.level == LogLevel::Error));
+
+        assert_eq!(entries.len(), 6, "{entries:?}");
+        assert_eq!(
+            entries
+                .iter()
+                .filter(|e| e.level == LogLevel::Error)
+                .count(),
+            5,
+            "the five that mean the data is wrong: {entries:?}"
+        );
+        assert_eq!(entries[5].level, LogLevel::Warning);
+    }
+
+    #[test]
+    fn a_type_conversion_is_reported_but_does_not_outrank_an_error() {
+        // Common, usually deliberate, occasionally the reason a numeric field
+        // sorts as text. Worth reporting, not worth ranking with the ones that
+        // mean a number is wrong.
+        let entries = scan(
+            "NOTE: Numeric values have been converted to character values at line 42.\n\
+             NOTE: Character values have been converted to numeric values at line 51.\n",
+        );
+        assert_eq!(entries.len(), 2);
+        assert!(entries.iter().all(|e| e.level == LogLevel::Warning));
+        assert_eq!(entries[0].what, "a number read as text");
+        assert_eq!(entries[1].what, "text read as a number");
+    }
+
+    #[test]
+    fn the_quieter_half_is_reported_as_notes() {
+        let entries = scan(
+            "NOTE: The data set WORK.EMPTY has 0 observations and 4 variables.\n\
+             WARNING: Data point 412 outside the axis range.\n\
+             NOTE: Values are unequal in 3 records.\n",
+        );
+        let levels: Vec<LogLevel> = entries.iter().map(|e| e.level).collect();
+        assert_eq!(
+            levels,
+            vec![LogLevel::Warning, LogLevel::Warning, LogLevel::Note],
+            "{entries:?}"
+        );
     }
 
     #[test]
