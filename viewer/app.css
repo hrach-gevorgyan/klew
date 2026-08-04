@@ -1132,3 +1132,352 @@ p {
     background-image: none;
   }
 }
+
+/* ====================================================================
+   TWO SCREENS
+
+   The sidebar is gone. Nine screens under four headings was nine places
+   to start, which is no place to start. There are two things a person
+   opens this report to do — fix something, or show somebody where a
+   number came from — and each gets one page.
+   ==================================================================== */
+
+.top {
+  display: flex;
+  justify-content: space-between;
+  align-items: flex-end;
+  gap: 24px;
+  flex-wrap: wrap;
+  padding: 26px 46px 0;
+  background: linear-gradient(168deg, var(--spool-a), var(--spool-b));
+  color: var(--spool-ink);
+}
+
+.study {
+  font-size: 26px;
+  font-weight: 680;
+  letter-spacing: -0.025em;
+}
+
+.top .study-facts {
+  color: var(--spool-ink-2);
+  margin-top: 5px;
+  font-variant-numeric: tabular-nums;
+  font-size: 13.5px;
+}
+
+.tabs {
+  display: flex;
+  gap: 4px;
+}
+
+.tab {
+  background: none;
+  border: 0;
+  border-bottom: 3px solid transparent;
+  padding: 10px 18px;
+  font: inherit;
+  font-size: 14.5px;
+  color: var(--spool-ink-2);
+  cursor: pointer;
+}
+
+.tab:hover {
+  color: var(--spool-ink);
+}
+
+.tab.on {
+  color: #fff;
+  font-weight: 620;
+  border-bottom-color: var(--accent);
+}
+
+.main {
+  padding: 34px 46px 90px;
+  max-width: 1000px;
+  background-image: none;
+}
+
+.page-head {
+  margin-bottom: 26px;
+}
+
+.page-head h1 {
+  margin: 0 0 6px;
+  font-size: 25px;
+  font-weight: 680;
+  letter-spacing: -0.025em;
+}
+
+.lede {
+  color: var(--ink-2);
+  max-width: var(--measure);
+  font-size: 15.5px;
+}
+
+/* --------------------------------------------------------- the worklist */
+
+/* One row per thing to do, numbered, worst first. A reader works down and
+   stops when they run out of time, knowing what they skipped matters less
+   than what they did. */
+.work {
+  counter-reset: job;
+  list-style: none;
+  margin: 0;
+  padding: 0;
+}
+
+.work-row {
+  counter-increment: job;
+  position: relative;
+  padding: 20px 0 22px 52px;
+  border-top: 1px solid var(--line);
+}
+
+.work-row::before {
+  content: counter(job);
+  position: absolute;
+  left: 0;
+  top: 22px;
+  width: 30px;
+  height: 30px;
+  border-radius: 8px;
+  display: grid;
+  place-items: center;
+  font-size: 13px;
+  font-weight: 700;
+  font-variant-numeric: tabular-nums;
+  color: #fff;
+  background: var(--ink-3);
+}
+
+/* The band colour is the consequence. There is no severity badge, because
+   the band label above the title already says it in words. */
+.work-row.band-1::before {
+  background: var(--bad);
+}
+.work-row.band-2::before {
+  background: var(--warn);
+}
+.work-row.band-3::before {
+  background: var(--accent);
+}
+
+.work-band {
+  font-size: 10.5px;
+  font-weight: 700;
+  letter-spacing: 0.1em;
+  text-transform: uppercase;
+  color: var(--ink-3);
+  margin-bottom: 4px;
+}
+
+.band-1 .work-band {
+  color: var(--bad);
+}
+.band-2 .work-band {
+  color: var(--warn);
+}
+.band-3 .work-band {
+  color: var(--accent);
+}
+
+.work-title {
+  font-size: 17px;
+  font-weight: 620;
+  letter-spacing: -0.01em;
+  margin-bottom: 5px;
+  word-break: break-word;
+}
+
+.work-at {
+  margin-bottom: 9px;
+}
+
+/* The evidence itself. A programmer fixing something should not have to open
+   the file to know what they are looking at. */
+.work-code {
+  margin: 0 0 11px;
+  padding: 11px 14px;
+  border-radius: 8px;
+  background: var(--paper-2);
+  border-left: 3px solid var(--line);
+  font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+  font-size: 12.5px;
+  line-height: 1.55;
+  color: var(--ink-2);
+  overflow-x: auto;
+  white-space: pre;
+}
+
+.work-what {
+  color: var(--ink-2);
+  max-width: var(--measure);
+  margin-bottom: 8px;
+}
+
+.work-cost {
+  font-size: 13px;
+  color: var(--ink-3);
+  font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+  margin-bottom: 9px;
+}
+
+.work-do {
+  max-width: var(--measure);
+  font-size: 14.5px;
+  padding: 10px 14px;
+  border-radius: 8px;
+  background: var(--accent-soft);
+  color: var(--accent-ink);
+}
+
+.work-do b {
+  display: block;
+  font-size: 10.5px;
+  font-weight: 700;
+  letter-spacing: 0.11em;
+  text-transform: uppercase;
+  margin-bottom: 2px;
+  opacity: 0.8;
+}
+
+.cleared {
+  margin-top: 34px;
+  border-top: 1px solid var(--line);
+  padding-top: 16px;
+  font-size: 14px;
+  color: var(--ink-3);
+}
+
+.cleared summary {
+  cursor: pointer;
+}
+
+.cleared-body {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(320px, 1fr));
+  gap: 2px 24px;
+  padding-top: 12px;
+}
+
+.cleared-row {
+  padding: 3px 0;
+}
+
+.cleared-row::before {
+  content: "✓  ";
+  color: var(--good);
+}
+
+.chain-broken {
+  border-color: color-mix(in srgb, var(--bad) 40%, var(--line));
+}
+
+@media (max-width: 780px) {
+  .top,
+  .main,
+  .foot {
+    padding-left: 20px;
+    padding-right: 20px;
+  }
+
+  .step {
+    grid-template-columns: 1fr;
+    gap: 2px;
+  }
+
+  .step-in {
+    text-align: left;
+  }
+}
+
+/* ====================================================================
+   ONE DOCUMENT
+
+   Nine screens behind a sidebar meant a reader had to decide where to go
+   before they had read anything, and the decision was the obstacle. This
+   is an audit report: sections, in the order an audit goes in, and it
+   scrolls. The strip at the top jumps; it does not hide.
+   ==================================================================== */
+
+.top-line {
+  padding-bottom: 14px;
+}
+
+.jump {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 2px;
+  margin: 0 -6px;
+}
+
+.jump-item {
+  padding: 8px 12px;
+  font-size: 13px;
+  color: var(--spool-ink-2);
+  text-decoration: none;
+  border-bottom: 2px solid transparent;
+  white-space: nowrap;
+}
+
+.jump-item:hover {
+  color: #fff;
+  border-bottom-color: var(--accent);
+}
+
+.sheet {
+  scroll-margin-top: 20px;
+  padding: 34px 0 8px;
+  border-top: 1px solid var(--line);
+}
+
+.sheet:first-child {
+  border-top: 0;
+  padding-top: 8px;
+}
+
+.main {
+  max-width: 1120px;
+}
+
+/* Numbers in a table line up and are read down the column. */
+.grid td.num,
+.grid th.num {
+  text-align: right;
+  font-variant-numeric: tabular-nums;
+  padding-right: 22px;
+}
+
+.grid td.num.thin {
+  color: var(--warn);
+}
+
+.grid td.num.bad {
+  color: var(--bad);
+  font-weight: 650;
+}
+
+.grid td.num.warnish {
+  color: var(--warn);
+}
+
+.metrics tbody tr:hover td {
+  background: var(--paper-2);
+}
+
+.later {
+  margin-top: 26px;
+  border-top: 1px solid var(--line);
+  padding-top: 16px;
+}
+
+.later summary {
+  cursor: pointer;
+  color: var(--ink-2);
+  font-size: 14.5px;
+}
+
+.later .work {
+  margin-top: 10px;
+}

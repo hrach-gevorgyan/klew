@@ -160,5 +160,18 @@ pub struct Entity {
     /// What this program is for. `None` for anything that is not a program.
     #[serde(default)]
     pub role: Option<ProgramRole>,
+    /// A macro's parameters as declared: `data=`, `out=`, `by` for a
+    /// positional one. Empty for everything that is not a macro.
+    ///
+    /// Carried because the first question anybody asks about a macro they did
+    /// not write is what to pass it, and a count of six answers nothing. Kept
+    /// as written rather than parsed further — a default value is part of the
+    /// signature and belongs in front of the reader.
+    #[serde(default)]
+    pub params: Vec<String>,
+    /// How many values a format maps. `None` for everything that is not a
+    /// format, and for a format Klew saw applied but never defined.
+    #[serde(default)]
+    pub value_count: Option<u32>,
     pub metrics: Option<EntityMetrics>,
 }

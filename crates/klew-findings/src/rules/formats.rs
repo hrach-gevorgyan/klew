@@ -46,7 +46,7 @@ impl Rule for DuplicateFormat {
         let mut sites: BTreeMap<String, Vec<SourceSpan>> = BTreeMap::new();
 
         for fact in context.programs.iter().flat_map(|p| p.parsed.facts.iter()) {
-            if let klew_sas::Fact::DefinesFormat { name, at } = fact {
+            if let klew_sas::Fact::DefinesFormat { name, at, .. } = fact {
                 sites
                     .entry(name.to_ascii_uppercase())
                     .or_default()

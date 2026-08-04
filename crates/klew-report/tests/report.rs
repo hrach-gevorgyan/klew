@@ -325,32 +325,35 @@ fn an_empty_project_still_produces_a_valid_report() {
 }
 
 #[test]
-fn no_group_in_the_rail_offers_more_than_five_choices() {
-    // A list longer than five gets scanned instead of read. The readability
-    // spec asks for nine screens and none of them can be dropped, so the rail
-    // is grouped: nine entries under four headings, and no single list past
-    // five. The rule is about what the eye takes in at once, not about how
-    // many screens exist.
+fn the_report_is_one_document_with_no_menu() {
+    // A sidebar meant a reader had to decide where to go before they had read
+    // anything, and the decision was the obstacle. This is an audit report:
+    // sections, in the order an audit goes in, all built at mount, and it
+    // scrolls. The strip at the top jumps; it does not hide.
     //
     // Normalised first: a checkout can restore the viewer with CRLF, and a
     // pattern written with a bare newline then matches nothing, so the test
-    // would pass by finding no menus at all.
-    let script = include_str!("../../../viewer/app.js").replace("\r\n", "\n");
+    // would pass by finding nothing at all.
+    let script = include_str!("../../../viewer/app.js").replace(
+        "
+", "
+",
+    );
 
-    // Each `group:` starts a list; each `build:` is one entry in it.
-    let groups: Vec<&str> = script.split("group: \"").skip(1).collect();
-    assert!(groups.len() >= 2, "the rail is grouped");
+    let sections = script.matches(", build: view").count();
+    assert!(
+        sections >= 9,
+        "an audit shows what it found; {sections} sections is not an audit"
+    );
 
-    let mut total = 0;
-    for group in &groups {
-        let name = group.split('"').next().unwrap_or("?");
-        let count = group.matches(", build: view").count();
-        assert!(
-            count <= 5,
-            "the {name} group offers {count} screens; five is the limit"
-        );
-        total += count;
-    }
-
-    assert_eq!(total, 9, "every screen in the spec is reachable");
+    // Nothing is behind a click. Every section is built when the page mounts,
+    // so a reader scrolls rather than choosing.
+    assert!(
+        script.contains("SECTIONS.forEach"),
+        "every section is built at mount"
+    );
+    assert!(
+        !script.contains("rail-item"),
+        "the sidebar was removed and must not come back"
+    );
 }

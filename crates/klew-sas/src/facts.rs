@@ -52,7 +52,10 @@ pub enum Fact {
     /// `%macro NAME(...)` — a definition, not a call.
     DefinesMacro {
         name: String,
-        param_count: u32,
+        /// The parameters as declared. Carried whole rather than counted: a
+        /// reader asking "what do I pass this?" needs the names, and the
+        /// count alone answered a question nobody had.
+        params: Vec<crate::block::MacroParam>,
         at: SourceSpan,
     },
     /// `%name(...)` — a call to a macro, wherever it is defined.
@@ -84,7 +87,19 @@ pub enum Fact {
         resolution: Resolution,
     },
     /// A format defined by `proc format`.
-    DefinesFormat { name: String, at: SourceSpan },
+    DefinesFormat {
+        name: String,
+        /// How many values the entry maps, counted as `=` signs in the
+        /// statement. A proxy, and an honest one: `1 - 5 = 'Low'` is one
+        /// mapping and reads as one.
+        ///
+        /// Carried because two definitions of one format differing in size is
+        /// the fact that makes FMT001 worth acting on -- `$AGEGRP` with six
+        /// values in one file and five in another is a real difference, and
+        /// the count is what shows it without opening both.
+        value_count: u32,
+        at: SourceSpan,
+    },
     /// A format applied in a `FORMAT` statement.
     ///
     /// Only user-defined names: SAS ships hundreds of formats, and reporting

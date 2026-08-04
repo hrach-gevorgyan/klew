@@ -81,7 +81,7 @@ function run(path) {
   const slots = new Map();
   slots.set("app", element("div"));
 
-  globalThis.window = { KLEW_DATA: data };
+  globalThis.window = { KLEW_DATA: data, scrollTo() {} };
   globalThis.getSelection = () => ({ removeAllRanges() {}, addRange() {} });
   globalThis.document = {
     createElement: element,
@@ -107,34 +107,27 @@ function run(path) {
   // Classes are read from `attributes.class`, not from `className`: the viewer
   // sets them with setAttribute, and a stub property that is always undefined
   // makes every check here quietly pass.
+  // The report is one scrolling document: every section is built at mount,
+  // so there is nothing to click and every section is exercised on load.
   const classOf = (node) => String(node.attributes?.class ?? "");
-  const found = { rail: [], main: null };
+  const found = { sheets: [], main: null };
   const walk = (node) => {
     const cls = classOf(node);
-    if (cls.split(" ").includes("rail-item")) found.rail.push(node);
+    if (cls === "sheet") found.sheets.push(node);
     if (cls === "main") found.main = node;
     for (const child of node.children ?? []) walk(child);
   };
   walk(slots.get("app"));
 
-  if (found.rail.length === 0) failures.push("no screens were created at all");
-  if (!found.main) failures.push("the main panel was never mounted");
-
-  // Only the first screen renders on load; the rest render on click. Without
-  // firing those, this exercises one view out of nine and proves almost
-  // nothing -- which is exactly what it did on its first run, reporting "ok"
-  // against a deliberately broken renderer.
-  const rendered = [];
-  for (const button of found.rail) {
-    const screen = button.textContent;
-    try {
-      button.click();
-    } catch (error) {
-      failures.push(`${screen}: ${error.message}`);
-      continue;
-    }
-    if (found.main) rendered.push([screen, JSON.stringify(found.main)]);
+  if (!found.main) failures.push("the document was never mounted");
+  if (found.sheets.length < 8) {
+    failures.push(`only ${found.sheets.length} sections were built`);
   }
+
+  const rendered = found.sheets.map((sheet) => [
+    String(sheet.attributes?.id ?? "?"),
+    JSON.stringify(sheet),
+  ]);
 
   // The guard that swallows a throw into the page. A try/catch turning a
   // crash into a polite message is right for the reader and invisible to a
@@ -149,8 +142,7 @@ function run(path) {
 
   // `name` is the normalised matching key — `PROGRAMS/01_SDTM_DM.SAS`.
   // `raw_name` is what the programmer typed. Anywhere the uppercase form
-  // reaches the page is a rendering that reached for the wrong field, and
-  // checking it by reading the source missed one for months.
+  // reaches the page is a rendering that reached for the wrong field.
   const SHOUTED = /[A-Z0-9_]+\/[A-Z0-9_]+\.SAS/g;
   for (const [screen, text] of rendered) {
     const shouted = [...new Set(text.match(SHOUTED) ?? [])];
@@ -159,10 +151,8 @@ function run(path) {
     }
   }
 
-  // No rule identifier may appear on screen. A check has a name; the ID is
-  // for filing a ticket and lives behind the technical-detail expander, where
-  // a reader only lands on purpose. This is the readability spec's first rule
-  // and the easiest one to break by accident.
+  // No rule identifier on screen. A check has a name; the ID lives behind the
+  // technical-detail expander, where a reader only lands on purpose.
   const BARE_ID = /"_text":"(?:DEAD|RISK|SAFE|TRACE|DUP|HARD|MAINT|DOC|FMT|LOG|RUN|QC|GPP|EFF)[0-9]{3}"/g;
   for (const [screen, text] of rendered) {
     const bare = text.match(BARE_ID);
@@ -182,11 +172,11 @@ function run(path) {
         if (text && String(text).trim()) console.log("  ".repeat(depth) + text);
         for (const child of node.children ?? []) say(child, depth + 1);
       };
-      for (const child of found.main.children ?? []) say(child, 0);
+      for (const child of sheet.children ?? []) say(child, 0);
     }
   }
 
-  return { path, screens: found.rail.length, failures };
+  return { path, screens: found.sheets.length, failures };
 }
 
 const paths = process.argv.slice(2);

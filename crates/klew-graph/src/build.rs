@@ -44,9 +44,25 @@ pub fn build(programs: &[ProgramInput]) -> ProjectGraph {
     // definition, in another file or in this one.
     for (program, program_id) in programs.iter().zip(&program_ids) {
         for fact in &program.parsed.facts {
-            if let Fact::DefinesMacro { name, at, .. } = fact {
+            if let Fact::DefinesMacro { name, params, at } = fact {
                 let macro_id = registry.intern(EntityKind::Macro, name, name, Resolution::Literal);
                 registry.set_defined_at(macro_id, *at);
+                registry.set_params(
+                    macro_id,
+                    params
+                        .iter()
+                        .map(|p| {
+                            //  reads as a keyword parameter at a glance;
+                            //  as a positional one. That distinction is
+                            // the whole difference at a call site.
+                            if p.default.is_some() {
+                                format!("{}=", p.name.to_lowercase())
+                            } else {
+                                p.name.to_lowercase()
+                            }
+                        })
+                        .collect(),
+                );
                 edges.push(Edge {
                     from: *program_id,
                     to: macro_id,
@@ -228,10 +244,15 @@ pub fn build(programs: &[ProgramInput]) -> ProjectGraph {
                     });
                 }
 
-                Fact::DefinesFormat { name, at } => {
+                Fact::DefinesFormat {
+                    name,
+                    value_count,
+                    at,
+                } => {
                     let format_id =
                         registry.intern(EntityKind::Format, name, name, Resolution::Literal);
                     registry.set_defined_at(format_id, *at);
+                    registry.set_value_count(format_id, *value_count);
                     edges.push(Edge {
                         from: *program_id,
                         to: format_id,

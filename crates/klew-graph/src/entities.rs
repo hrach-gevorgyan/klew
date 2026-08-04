@@ -69,6 +69,8 @@ impl EntityRegistry {
         let id = EntityId(self.entities.len() as u32);
         self.entities.push(Entity {
             role: None,
+            params: Vec::new(),
+            value_count: None,
             id,
             kind,
             name: name.to_string(),
@@ -86,6 +88,22 @@ impl EntityRegistry {
     pub fn set_defined_at(&mut self, id: EntityId, at: SourceSpan) {
         if let Some(entity) = self.entities.get_mut(id.0 as usize) {
             entity.defined_at = Some(at);
+        }
+    }
+
+    /// Records a macro's declared parameters, once, at its definition.
+    pub fn set_params(&mut self, id: EntityId, params: Vec<String>) {
+        if let Some(entity) = self.entities.get_mut(id.0 as usize) {
+            if entity.params.is_empty() {
+                entity.params = params;
+            }
+        }
+    }
+
+    /// Records how many values a format maps, at its definition.
+    pub fn set_value_count(&mut self, id: EntityId, values: u32) {
+        if let Some(entity) = self.entities.get_mut(id.0 as usize) {
+            entity.value_count = Some(values);
         }
     }
 

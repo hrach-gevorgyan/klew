@@ -300,7 +300,7 @@ impl<'a> Extractor<'a> {
                 // the caller actually passed.
                 self.facts.push(Fact::DefinesMacro {
                     name: name.clone(),
-                    param_count: params.len() as u32,
+                    params: params.clone(),
                     at: block.span,
                 });
                 for child in &block.children {
@@ -1019,8 +1019,15 @@ impl<'a> Extractor<'a> {
         if name.is_empty() || name == "$" {
             return;
         }
+        // Each mapping is one `=`. Counted over the statement rather than
+        // parsed, because the left-hand side of a format value can be a
+        // literal, a range, a list or `other`, and none of that changes how
+        // many values the entry has.
+        let value_count = (span_index..to).filter(|i| self.text_at(*i) == "=").count() as u32;
+
         self.facts.push(Fact::DefinesFormat {
             name: name.to_ascii_uppercase(),
+            value_count,
             at: self.span_of(span_index),
         });
     }

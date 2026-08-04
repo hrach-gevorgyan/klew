@@ -327,104 +327,6 @@
     return (dot > 0 ? name.slice(0, dot) : name).toUpperCase();
   }
 
-  // ================================================================ Overview
-
-  function viewOverview(root) {
-    var m = DATA.metrics || {};
-    var res = results();
-    var traced = res.filter(function (d) {
-      return d.traceable;
-    }).length;
-
-    var qc = qcByDataset();
-    var qcKeys = Object.keys(qc);
-    var qcDone = qcKeys.filter(function (k) {
-      return qc[k].length > 0;
-    }).length;
-
-    var ran = (DATA.checks || []).filter(function (c) {
-      return c.ran;
-    });
-    var clear = ran.filter(function (c) {
-      return c.instances === 0;
-    }).length;
-
-    root.appendChild(
-      el("div", { class: "study-line" }, [
-        el("div", { class: "study-name", text: (DATA.project || {}).name || "this study" }),
-        el("div", {
-          class: "study-facts",
-          text:
-            plural(m.program_count || 0, "program") +
-            "  ·  " +
-            count(m.total_loc || 0) +
-            " lines  ·  " +
-            plural(m.permanent_dataset_count || 0, "dataset") +
-            " kept  ·  " +
-            plural(res.length, "result") +
-            " produced",
-        }),
-      ])
-    );
-
-    var how = section("How this study is doing");
-    var rows = el("div", { class: "health" });
-    rows.appendChild(healthRow("Results you can trace back to source data", traced, res.length));
-    rows.appendChild(healthRow("Analysis datasets that have been double-checked", qcDone, qcKeys.length));
-    rows.appendChild(healthRow("Results that have been double-checked", checkedResults(), res.length));
-    rows.appendChild(healthRow("Checks that came back clear", clear, ran.length));
-    how.appendChild(rows);
-    how.appendChild(
-      el("p", {
-        class: "note",
-        text:
-          "Klew could follow " +
-          Math.round((m.resolution_coverage || 0) * 100) +
-          "% of the data through this study. What it could not follow is listed at the end.",
-      })
-    );
-    root.appendChild(how);
-
-    var first = section(
-      "Three things to look at first",
-      "Chosen by what each one does to the study, not by how loud it is."
-    );
-    first.appendChild(topThree());
-    root.appendChild(first);
-  }
-
-  /* Exactly three. A list of twenty things to look at first is a list of
-   * nothing to look at first. */
-  function topThree() {
-    var order = { wrong: 0, later: 1, harder: 2 };
-    var sev = { Critical: 0, High: 1, Medium: 2, Low: 3, Info: 4 };
-    var ranked = PROBLEMS.slice().sort(function (a, b) {
-      return order[groupOf(a)] - order[groupOf(b)] || sev[a.severity] - sev[b.severity];
-    });
-
-    var host = el("ol", { class: "top-three" });
-    if (!ranked.length) {
-      host.appendChild(
-        el("li", { class: "state ok-strong", text: "Nothing was found that needs attention." })
-      );
-      return host;
-    }
-
-    ranked.slice(0, 3).forEach(function (f) {
-      var wheres = (f.instances || []).slice(0, 3).map(function (i) {
-        return i.label;
-      });
-      host.appendChild(
-        el("li", {}, [
-          el("div", { class: "t3-title", text: f.title }),
-          el("div", { class: "t3-why", text: f.remedy || f.detail }),
-          wheres.length ? el("div", { class: "t3-where", text: wheres.join("   ·   ") }) : null,
-        ])
-      );
-    });
-    return host;
-  }
-
   // ==================================================== What's in this study
 
   function viewContents(root) {
@@ -586,152 +488,6 @@
     return host;
   }
 
-  // ================================================ Where results come from
-
-  /* Dataset and program names exactly as a programmer writes them.
-   *
-   * `sdtm.lb`, not "standardised data". `13_adam_adlb.sas`, not "the lab
-   * program". This is the working vocabulary of everybody who will read the
-   * report, the PM included — these names are in every spec, every SAP and
-   * every status meeting they already sit in. Only software-engineering
-   * jargon was ever the problem. */
-  function dsName(entity) {
-    if (!entity) return "?";
-    return String(entity.name).toLowerCase();
-  }
-
-  function progName(entity) {
-    if (!entity) return "?";
-    return String(entity.raw_name || entity.name).replace(/^.*\//, "");
-  }
-
-  function viewLineage(root) {
-    var res = results();
-    var traced = res.filter(function (d) {
-      return d.traceable;
-    });
-
-    var head = section(
-      "Where results come from",
-      "A regulator can ask this about any number in the submission. This is the answer, one step at a time: what went in, what ran, what came out."
-    );
-    head.appendChild(
-      bigFact(
-        traced.length + " of " + res.length,
-        "results trace all the way back to raw data.",
-        traced.length === res.length ? "ok-strong" : "warn-strong"
-      )
-    );
-    root.appendChild(head);
-
-    var unread = unreadInputs();
-    if (unread.length) {
-      var idle = section(
-        "Raw datasets nothing reads",
-        "In a library the study opens, and no program here reads them."
-      );
-      idle.appendChild(
-        el(
-          "div",
-          { class: "linklist" },
-          unread.map(function (e) {
-            return entityLink(e, dsName(e));
-          })
-        )
-      );
-      root.appendChild(idle);
-    }
-
-    var chains = section(
-      "The chain behind each result",
-      "WORK datasets are left out — they are how a program gets from one step to the next, not a step. Where a WORK dataset is the only link, the program is still shown."
-    );
-    res
-      .sort(function (a, b) {
-        return a.name.localeCompare(b.name);
-      })
-      .forEach(function (d) {
-        chains.appendChild(chainCard(d));
-      });
-    root.appendChild(chains);
-  }
-
-  /* Raw datasets in a library the study opens that no program reads. Named,
-   * because "2 collected datasets are never used" cannot be acted on and
-   * `raw.pe`, `raw.conmeds_old` can. */
-  function unreadInputs() {
-    return entitiesOf("Dataset").filter(function (e) {
-      var lib = String(e.name).split(".")[0].toUpperCase();
-      if (lib !== "RAW" && lib !== "SRC") return false;
-      var read = (edgesTo[e.id] || []).some(function (edge) {
-        return edge.kind === "Reads";
-      });
-      var written = (edgesTo[e.id] || []).some(function (edge) {
-        return edge.kind === "Writes";
-      });
-      return !read && !written;
-    });
-  }
-
-  function chainCard(d) {
-    var host = el("div", { class: "chain" });
-    host.appendChild(
-      el("div", { class: "chain-head" }, [
-        entityLink(d.entity, dsName(d.entity)),
-        el("span", { class: "chain-type", text: d.type }),
-        el("span", {
-          class: "pill " + (d.traceable ? "ok" : "bad"),
-          text: d.traceable ? "traced" : "chain breaks",
-        }),
-      ])
-    );
-
-    var steps = d.steps || [];
-    if (!steps.length) {
-      host.appendChild(
-        el("p", { class: "state", text: "No program in this study writes it." })
-      );
-      return host;
-    }
-
-    var table = el("div", { class: "steps" });
-    steps.forEach(function (step) {
-      var inputs = (step.inputs || [])
-        .map(function (id) {
-          return dsName(byId[id]);
-        })
-        .join(", ");
-
-      table.appendChild(
-        el("div", { class: "step" }, [
-          el("div", { class: "step-in", text: inputs || "—" }),
-          el("div", { class: "step-prog" }, [
-            entityLink(byId[step.program], progName(byId[step.program])),
-          ]),
-          el("div", { class: "step-arrow", text: "→" }),
-          el("div", { class: "step-out" }, [
-            entityLink(byId[step.output], dsName(byId[step.output])),
-          ]),
-        ])
-      );
-
-      /* The break is shown here, in the step where it happens, with the file
-       * and line. Reported anywhere else it is a fact about the study; here
-       * it is a place to go. */
-      if (step.broken) {
-        table.appendChild(
-          el("div", { class: "step-break" }, [
-            el("span", { class: "step-break-name", text: step.broken.raw_text }),
-            el("span", { text: " — " + step.broken.why }),
-            whereLink(step.broken.at),
-          ])
-        );
-      }
-    });
-
-    host.appendChild(table);
-    return host;
-  }
 
   // ==================================================== What runs, and when
 
@@ -1141,143 +897,55 @@
     ]);
   }
 
-  // ===================================================== Things worth fixing
-
-  function viewProblems(root) {
-    root.appendChild(
-      section("Things worth fixing", "Grouped by what each one does to the study.")
-    );
-
-    if (!PROBLEMS.length) {
-      root.appendChild(
-        el("p", { class: "state ok-strong", text: "Nothing was found that needs fixing." })
-      );
-    }
-
-    GROUPS.forEach(function (group) {
-      var mine = PROBLEMS.filter(function (f) {
-        return groupOf(f) === group.id;
-      });
-      if (!mine.length) return;
-
-      var host = section(group.title, group.blurb);
-      host.setAttribute("class", "block group-" + group.id);
-      mine.forEach(function (f) {
-        host.appendChild(problemCard(f));
-      });
-      root.appendChild(host);
-    });
-
-    var clear = (DATA.checks || []).filter(function (c) {
-      return c.ran && c.instances === 0;
-    });
-    if (clear.length) {
-      var good = section(
-        "What came back clear",
-        "Checked, and nothing found. These are here because a list of only problems tells you what is wrong and never what is right."
-      );
-      good.appendChild(
-        el(
-          "div",
-          { class: "clearlist" },
-          clear
-            .sort(function (a, b) {
-              return String(a.name).localeCompare(String(b.name));
-            })
-            .map(function (c) {
-              return el("div", { class: "clear-row" }, [
-                el("span", { class: "mark ok", text: "✓" }),
-                el("span", { text: c.name || c.rule }),
-              ]);
-            })
-        )
-      );
-      root.appendChild(good);
-    }
-  }
-
-  function problemCard(f) {
-    var host = el("div", { class: "problem" });
-    host.appendChild(el("div", { class: "problem-title", text: f.title }));
-    host.appendChild(el("div", { class: "problem-detail", text: f.detail }));
-    if (f.summary) host.appendChild(el("div", { class: "problem-summary", text: f.summary }));
-    if (f.remedy) {
-      host.appendChild(
-        el("div", { class: "problem-fix" }, [
-          el("b", { text: "What to do" }),
-          el("span", { text: f.remedy }),
-        ])
-      );
-    }
-
-    var instances = f.instances || [];
-    if (instances.length) {
-      var list = el("div", { class: "problem-where" });
-      var render = function (rows) {
-        rows.forEach(function (i) {
-          list.appendChild(
-            el("div", { class: "where-row" }, [whereLink(i.at), el("span", { text: i.label })])
-          );
-        });
-      };
-      render(instances.slice(0, 5));
-      if (instances.length > 5) {
-        var more = el("button", {
-          type: "button",
-          class: "more",
-          text: "show all " + instances.length,
-        });
-        more.addEventListener("click", function () {
-          list.textContent = "";
-          render(instances);
-        });
-        list.appendChild(more);
-      }
-      host.appendChild(list);
-    } else if ((f.locations || []).length) {
-      host.appendChild(el("div", { class: "problem-where" }, [whereLink(f.locations[0])]));
-    }
-
-    /* The identifier, for a programmer filing a ticket. Behind a summary so it
-     * is available and never in front of a reader who does not want it. */
-    var tech = el("details", { class: "tech" });
-    tech.appendChild(el("summary", { text: "Technical detail" }));
-    tech.appendChild(
-      el("div", { class: "tech-body" }, [
-        el("div", { text: "Check: " + checkName(f.rule) + "  (" + f.rule + ")" }),
-        el("div", { text: "Category: " + f.category + "   Severity: " + f.severity }),
-      ])
-    );
-    host.appendChild(tech);
-    return host;
-  }
 
   // ================================================== What Klew couldn't see
 
   function viewLimits(root) {
     var m = DATA.metrics || {};
     var head = section(
-      "What Klew couldn't see",
-      "No tool can read everything. This is what Klew could not, so you know what it did not check."
+      "What Klew could not follow",
+      "No tool reads everything. This is what Klew could not, so you know what it did not check."
     );
     head.appendChild(
       bigFact(
         Math.round((m.resolution_coverage || 0) * 100) + "%",
-        "of the data could be followed through this study."
+        "of dataset references could be followed to a name."
       )
     );
     root.appendChild(head);
 
-    if (!LIMITS.length) {
+    if (LIMITS.length) {
+      var host = section("Where it stopped");
+      var body = el("tbody");
+      LIMITS.forEach(function (f) {
+        var rows = f.instances && f.instances.length ? f.instances : [{ at: (f.locations || [])[0], label: f.title }];
+        rows.forEach(function (i) {
+          body.appendChild(
+            el("tr", {}, [
+              el("td", { text: i.label || f.title }),
+              el("td", {}, [whereLink(i.at)]),
+              el("td", { text: checkName(f.rule) }),
+            ])
+          );
+        });
+      });
+      host.appendChild(
+        el("table", { class: "grid" }, [
+          el("thead", {}, [
+            el("tr", {}, [
+              el("th", { text: "What" }),
+              el("th", { text: "Where" }),
+              el("th", { text: "Found by" }),
+            ]),
+          ]),
+          body,
+        ])
+      );
+      root.appendChild(host);
+    } else {
       root.appendChild(
         el("p", { class: "state ok-strong", text: "Klew followed everything in this study." })
       );
-    } else {
-      var host = section("Where it stopped");
-      LIMITS.forEach(function (f) {
-        host.appendChild(problemCard(f));
-      });
-      root.appendChild(host);
     }
 
     var notes = DATA.diagnostics || [];
@@ -1290,28 +958,599 @@
         "Notes from reading the files",
         "Constructs Klew met and did not fully understand. Each is a small gap rather than a failure."
       );
+      var dbody = el("tbody");
+      Object.keys(summary)
+        .sort()
+        .forEach(function (kind) {
+          dbody.appendChild(
+            el("tr", {}, [
+              el("td", { text: humanKind(kind) }),
+              el("td", { class: "num", text: String(summary[kind]) }),
+            ])
+          );
+        });
       d.appendChild(
-        el(
-          "div",
-          { class: "clearlist" },
-          Object.keys(summary)
-            .sort()
-            .map(function (kind) {
-              return el("div", { class: "clear-row" }, [
-                el("span", { class: "mark off", text: "·" }),
-                el("span", { text: plural(summary[kind], "place") + ": " + humanKind(kind) }),
-              ]);
-            })
-        )
+        el("table", { class: "grid" }, [
+          el("thead", {}, [
+            el("tr", {}, [el("th", { text: "Construct" }), el("th", { class: "num", text: "Places" })]),
+          ]),
+          dbody,
+        ])
       );
       root.appendChild(d);
     }
   }
-
   function humanKind(kind) {
     return String(kind)
       .replace(/([a-z])([A-Z])/g, "$1 $2")
       .toLowerCase();
+  }
+
+
+  // ================================================================== FIX
+
+  /* The worklist. This is the report.
+   *
+   * Ranked by consequence, not by severity: the first question is "what do I
+   * do now", and a severity badge never answered it. Each row carries what is
+   * wrong, which file and line, the evidence itself — the log line, the code,
+   * the two paths — and what it costs if nothing is done.
+   *
+   * A reader should be able to work down this list and stop when they run out
+   * of time, knowing that what they skipped matters less than what they did. */
+  function viewFix(root) {
+    var items = worklist();
+
+    root.appendChild(
+      el("div", { class: "page-head" }, [
+        el("h1", { text: "What to fix" }),
+        el("p", {
+          class: "lede",
+          text: nowCount(items)
+            ? plural(nowCount(items), "thing") +
+              " to deal with before this study ships, worst first."
+            : "Nothing found that could change a number or lose an output.",
+        }),
+      ])
+    );
+
+    if (!items.length) {
+      root.appendChild(
+        el("p", {
+          class: "state ok-strong",
+          text:
+            "All " +
+            (DATA.checks || []).filter(function (c) {
+              return c.ran;
+            }).length +
+            " checks ran and none found anything.",
+        })
+      );
+      return;
+    }
+
+    /* Everything that can put a wrong number in an output, or lose one, is
+     * shown. The rest is real and it can wait, so it goes behind one click —
+     * a list of ninety-two is not a worklist, it is a backlog, and a reader
+     * who scrolls past ninety-two rows has read none of them. */
+    var now = items.filter(function (i) {
+      return i.rank <= 2;
+    });
+    var later = items.filter(function (i) {
+      return i.rank > 2;
+    });
+
+    var list = el("ol", { class: "work" });
+    now.forEach(function (item) {
+      list.appendChild(workRow(item));
+    });
+    root.appendChild(list);
+
+    if (later.length) {
+      var rest = el("details", { class: "later" });
+      rest.appendChild(
+        el("summary", {
+          text:
+            plural(later.length, "other thing") +
+            " worth doing — nothing here changes a number that ships",
+        })
+      );
+      var restList = el("ol", { class: "work", start: String(now.length + 1) });
+      later.forEach(function (item) {
+        restList.appendChild(workRow(item));
+      });
+      rest.appendChild(restList);
+      root.appendChild(rest);
+    }
+
+    var clear = (DATA.checks || []).filter(function (c) {
+      return c.ran && c.instances === 0;
+    });
+    if (clear.length) {
+      var good = el("details", { class: "cleared" });
+      good.appendChild(
+        el("summary", {
+          text: clear.length + " checks ran and found nothing",
+        })
+      );
+      var inner = el("div", { class: "cleared-body" });
+      clear
+        .sort(function (a, b) {
+          return String(a.name).localeCompare(String(b.name));
+        })
+        .forEach(function (c) {
+          inner.appendChild(el("div", { class: "cleared-row", text: c.name || c.rule }));
+        });
+      good.appendChild(inner);
+      root.appendChild(good);
+    }
+  }
+
+  /* Rank. Four bands, and within a band the order the rules produced.
+   *
+   * The bands are about consequence to the study, which is the only ordering
+   * a person can act on:
+   *
+   *   1  a number that ships may be wrong
+   *   2  something that should ship is missing or empty
+   *   3  a result cannot be traced back to its source
+   *   4  everything else — real, and it can wait
+   */
+  function rankOf(f) {
+    var name = checkName(f.rule);
+    var wrongNumber = [
+      "Runs that did not do what the code says",
+      "Comparisons that allow differences",
+      "Comparisons whose result nothing reads",
+      "Datasets written by more than one program",
+      "Data read before the program that builds it runs",
+      "Steps that use whatever ran before them",
+      "Datasets rebuilt from themselves",
+      "Files joined without saying what to match on",
+      "Checking programs that look copied from the program they check",
+      "Value lists defined in two places",
+      "Two files that need each other",
+      "Programs run in an order the data contradicts",
+      "Files Klew could not read to the end",
+    ];
+    var missing = [
+      "Results that were produced and are not there",
+      "Files that exist and hold nothing",
+      "Programs with no run log",
+      "Comparisons with nothing kept to show for them",
+      "Programs nothing runs",
+      "Value lists used but never defined",
+      "Runs with the log switched off",
+      "Logs belonging to no program",
+    ];
+    if (wrongNumber.indexOf(name) > -1) return 1;
+    if (missing.indexOf(name) > -1) return 2;
+    if (f.category === "Traceability") return 3;
+    return 4;
+  }
+
+  var BAND_WORDS = {
+    1: "A number that ships may be wrong",
+    2: "Something that should ship is missing",
+    3: "A result cannot be traced to its source",
+    4: "Worth doing, and it can wait",
+  };
+
+  /* One row per occurrence, not one per rule.
+   *
+   * A card reading "11 macros nothing calls" is a category; eleven rows each
+   * naming a macro and its file is a morning's work. The aggregation that
+   * groups them was right for a findings list and wrong for a worklist. */
+  function worklist() {
+    var out = [];
+
+    FINDINGS.forEach(function (f) {
+      if (f.kind === "Limitation" && f.category !== "Traceability") return;
+
+      var rows = f.instances && f.instances.length ? f.instances : null;
+      if (!rows) {
+        out.push({
+          finding: f,
+          title: f.title,
+          at: (f.locations || [])[0],
+          label: "",
+          rank: rankOf(f),
+        });
+        return;
+      }
+      rows.forEach(function (i) {
+        out.push({
+          finding: f,
+          title: f.title,
+          at: i.at,
+          label: i.label,
+          rank: rankOf(f),
+        });
+      });
+    });
+
+    var sev = { Critical: 0, High: 1, Medium: 2, Low: 3, Info: 4 };
+    out.sort(function (a, b) {
+      return (
+        a.rank - b.rank ||
+        sev[a.finding.severity] - sev[b.finding.severity] ||
+        String(a.label).localeCompare(String(b.label))
+      );
+    });
+    return out;
+  }
+
+  function nowCount(items) {
+    return items.filter(function (i) {
+      return i.rank <= 2;
+    }).length;
+  }
+
+  function workRow(item) {
+    var f = item.finding;
+    var host = el("li", { class: "work-row band-" + item.rank });
+
+    host.appendChild(
+      el("div", { class: "work-band", text: BAND_WORDS[item.rank] })
+    );
+    host.appendChild(el("div", { class: "work-title", text: item.label || item.title }));
+
+    /* Where. A file and a line, always — a programmer must be able to open it
+     * without asking Klew a second question. */
+    if (item.at) {
+      host.appendChild(el("div", { class: "work-at" }, [whereLink(item.at)]));
+    }
+
+    var said = evidenceOf(item);
+    if (said) host.appendChild(el("pre", { class: "work-code", text: said }));
+
+    host.appendChild(el("div", { class: "work-what", text: f.detail }));
+
+    var cost = consequenceOf(item);
+    if (cost) host.appendChild(el("div", { class: "work-cost", text: cost }));
+
+    if (f.remedy) {
+      host.appendChild(
+        el("div", { class: "work-do" }, [
+          el("b", { text: "Do" }),
+          el("span", { text: f.remedy }),
+        ])
+      );
+    }
+
+    var tech = el("details", { class: "tech" });
+    tech.appendChild(el("summary", { text: "Check: " + checkName(f.rule) }));
+    tech.appendChild(
+      el("div", {
+        class: "tech-body",
+        text: f.rule + " · " + f.category + " · " + f.severity,
+      })
+    );
+    host.appendChild(tech);
+
+    return host;
+  }
+
+  /* The evidence itself: the log line, the code, the two paths.
+   *
+   * A programmer fixing something should not have to open the file to know
+   * what they are looking at. Where Klew has the actual text it shows it. */
+  function evidenceOf(item) {
+    /* The log first, and the ordering matters.
+     *
+     * A finding about a log points its span at the *program*, so the source
+     * snippet for it is whatever happens to be at the top of that file — on
+     * the first build of this screen every log row showed the program's
+     * header comment, which tells a reader nothing about the error. The lines
+     * from the log are the evidence; the program is only where to go. */
+    var log = (DATA.logs || []).find(function (l) {
+      return item.label && String(item.label).indexOf(l.path) === 0;
+    });
+    if (log) {
+      return (log.entries || [])
+        .slice(0, 5)
+        .map(function (e) {
+          return log.path + ":" + e.line + "   " + e.text;
+        })
+        .join("\n");
+    }
+
+    if (item.finding.snippet) return item.finding.snippet.trim();
+    return null;
+  }
+
+  /* What it costs if nothing is done, in the study's own terms: the outputs
+   * downstream of the program this is about. */
+  function consequenceOf(item) {
+    var program = programFor(item.at);
+    if (!program) return null;
+
+    var impact = (DATA.impact || []).find(function (i) {
+      return i.entity === program.id;
+    });
+    var outputs = impact ? impact.downstream_outputs || [] : [];
+    if (!outputs.length) return null;
+
+    var names = outputs
+      .slice(0, 4)
+      .map(function (id) {
+        return byId[id] ? dsName(byId[id]) : "?";
+      })
+      .join(", ");
+    return (
+      "Downstream: " + names + (outputs.length > 4 ? ", +" + (outputs.length - 4) + " more" : "")
+    );
+  }
+
+  function programFor(span) {
+    if (!span) return null;
+    var path = fileById[span.file];
+    return (DATA.entities || []).find(function (e) {
+      return e.kind === "Program" && e.raw_name === path;
+    });
+  }
+
+  // ================================================================= TRACE
+
+  /* One block per output: every step from raw data to the file that ships.
+   *
+   * Built to be read by somebody who has been asked "where did this number
+   * come from", and to be printed and put in a validation file. */
+  function viewTrace(root) {
+    var res = results();
+    var traced = res.filter(function (d) {
+      return d.traceable;
+    });
+
+    root.appendChild(
+      el("div", { class: "page-head" }, [
+        el("h1", { text: "Where each result comes from" }),
+        el("p", { class: "lede" }, [
+          el("b", {
+            class: traced.length === res.length ? "ok-strong" : "warn-strong",
+            text: traced.length + " of " + res.length,
+          }),
+          el("span", {
+            text:
+              " results trace all the way back to raw data. WORK datasets are left out — they are how a program gets from one step to the next, not a step.",
+          }),
+        ]),
+      ])
+    );
+
+    res
+      .sort(function (a, b) {
+        return (a.traceable === b.traceable ? 0 : a.traceable ? 1 : -1) ||
+          a.name.localeCompare(b.name);
+      })
+      .forEach(function (d) {
+        root.appendChild(chainCard(d));
+      });
+  }
+
+  function chainCard(d) {
+    var host = el("div", { class: "chain" + (d.traceable ? "" : " chain-broken") });
+    host.appendChild(
+      el("div", { class: "chain-head" }, [
+        entityLink(d.entity, dsName(d.entity)),
+        el("span", { class: "chain-type", text: d.type }),
+        el("span", {
+          class: "pill " + (d.traceable ? "ok" : "bad"),
+          text: d.traceable ? "traced" : "chain breaks",
+        }),
+      ])
+    );
+
+    var steps = d.steps || [];
+    if (!steps.length) {
+      host.appendChild(
+        el("p", { class: "state", text: "No program in this study writes it." })
+      );
+      return host;
+    }
+
+    var table = el("div", { class: "steps" });
+    steps.forEach(function (step) {
+      var inputs = (step.inputs || [])
+        .map(function (id) {
+          return dsName(byId[id]);
+        })
+        .join(", ");
+
+      table.appendChild(
+        el("div", { class: "step" }, [
+          el("div", { class: "step-in", text: inputs || "—" }),
+          el("div", { class: "step-prog" }, [
+            entityLink(byId[step.program], progName(byId[step.program])),
+          ]),
+          el("div", { class: "step-arrow", text: "→" }),
+          el("div", { class: "step-out" }, [
+            entityLink(byId[step.output], dsName(byId[step.output])),
+          ]),
+        ])
+      );
+
+      if (step.broken) {
+        table.appendChild(
+          el("div", { class: "step-break" }, [
+            el("span", { class: "step-break-name", text: step.broken.raw_text }),
+            el("span", { text: " — " + step.broken.why }),
+            whereLink(step.broken.at),
+          ])
+        );
+      }
+    });
+
+    host.appendChild(table);
+    return host;
+  }
+
+  function dsName(entity) {
+    return entity ? String(entity.name).toLowerCase() : "?";
+  }
+
+  function progName(entity) {
+    return entity ? String(entity.raw_name || entity.name).replace(/^.*\//, "") : "?";
+  }
+
+  function results() {
+    return (DATA.deliverables || []).map(function (d) {
+      var entity = byId[d.output] || {};
+      return {
+        entity: entity,
+        name: entity.name || "?",
+        type: outputKind(entity),
+        traceable: d.traceable,
+        steps: d.steps || [],
+      };
+    });
+  }
+
+  function outputKind(entity) {
+    var name = String(entity.name || "").toUpperCase();
+    if (name.indexOf("F_") === 0) return "figure";
+    if (name.indexOf("L_") === 0) return "listing";
+    if (name.indexOf("T_") === 0) return "table";
+    if (/\.(CSV|XPT)$/.test(name)) return "transfer";
+    return "output";
+  }
+
+
+
+  /* Every program, measured.
+   *
+   * Klew computes all of this and the report was showing almost none of it.
+   * An audit is a document somebody signs; "how big, how involved, how well
+   * explained, how much depends on it" is the table they read before they do.
+   *
+   * Sorted by risk, because the first question is which file to open. The
+   * score's components are on the entity in the JSON — the column here is the
+   * summary, and the detail panel breaks it down. */
+  function viewMetrics(root) {
+    var programs = entitiesOf("Program")
+      .filter(function (e) {
+        return e.metrics;
+      })
+      .sort(function (a, b) {
+        return (b.metrics.risk ? b.metrics.risk.total : 0) - (a.metrics.risk ? a.metrics.risk.total : 0);
+      });
+
+    if (!programs.length) return;
+
+    var body = el("tbody");
+    programs.forEach(function (p) {
+      var m = p.metrics;
+      var comments = m.loc ? Math.round((m.comment_lines / m.loc) * 100) : 0;
+      body.appendChild(
+        el("tr", {}, [
+          el("td", {}, [entityLink(p, progName(p))]),
+          el("td", { class: "num", text: count(m.loc) }),
+          el("td", { class: "num", text: String(m.cyclomatic_complexity) }),
+          el("td", { class: "num" + (comments < 5 ? " thin" : ""), text: comments + "%" }),
+          el("td", { class: "num", text: String(m.max_nesting_depth) }),
+          el("td", { class: "num", text: String(m.fan_in) }),
+          el("td", { class: "num", text: String(m.unresolvable_ref_count) }),
+        ])
+      );
+    });
+
+    var host = section(
+      "Every program, measured",
+      "Sorted with the most involved first. A thin comment share on a long, deeply nested program is the combination worth opening."
+    );
+    host.appendChild(
+      el("table", { class: "grid metrics" }, [
+        el("thead", {}, [
+          el("tr", {}, [
+            el("th", { text: "Program" }),
+            el("th", { class: "num", text: "Lines" }),
+            el("th", { class: "num", text: "Decision points" }),
+            el("th", { class: "num", text: "Comments" }),
+            el("th", { class: "num", text: "Deepest nesting" }),
+            el("th", { class: "num", text: "Used by" }),
+            el("th", { class: "num", text: "Unresolved names" }),
+          ]),
+        ]),
+        body,
+      ])
+    );
+    root.appendChild(host);
+  }
+
+  /* Every log, every pattern, with counts.
+   *
+   * The shape a log check is read in: not "eleven problems" but two of one
+   * kind and one of another, which is a morning's work with a place to start.
+   */
+  function viewLogs(root) {
+    var logs = DATA.logs || [];
+    if (!logs.length) {
+      root.appendChild(
+        section(
+          "Run logs",
+          "Klew was given no logs for this study, so nothing here is known about what happened when it ran. That is not the same as a clean run."
+        )
+      );
+      return;
+    }
+
+    var dirty = logs.filter(function (l) {
+      return l.errors + l.warnings + l.notes > 0;
+    });
+
+    var host = section(
+      "Run logs",
+      plural(logs.length, "log") +
+        " read. " +
+        (logs.length - dirty.length) +
+        " are clean; the rest are below, worst first."
+    );
+
+    var body = el("tbody");
+    dirty
+      .sort(function (a, b) {
+        return b.errors - a.errors || b.warnings - a.warnings;
+      })
+      .forEach(function (log) {
+        var tally = {};
+        (log.entries || []).forEach(function (e) {
+          tally[e.what] = (tally[e.what] || 0) + 1;
+        });
+        var what = Object.keys(tally)
+          .sort(function (a, b) {
+            return tally[b] - tally[a] || a.localeCompare(b);
+          })
+          .map(function (k) {
+            return tally[k] > 1 ? tally[k] + " × " + k : k;
+          })
+          .join(", ");
+
+        body.appendChild(
+          el("tr", {}, [
+            el("td", { class: "mono", text: log.path }),
+            el("td", { class: "num" + (log.errors ? " bad" : ""), text: String(log.errors) }),
+            el("td", { class: "num" + (log.warnings ? " warnish" : ""), text: String(log.warnings) }),
+            el("td", { class: "num", text: String(log.notes) }),
+            el("td", { text: what || "—" }),
+          ])
+        );
+      });
+
+    host.appendChild(
+      el("table", { class: "grid" }, [
+        el("thead", {}, [
+          el("tr", {}, [
+            el("th", { text: "Log" }),
+            el("th", { class: "num", text: "Errors" }),
+            el("th", { class: "num", text: "Warnings" }),
+            el("th", { class: "num", text: "Notes" }),
+            el("th", { text: "What was in it" }),
+          ]),
+        ]),
+        body,
+      ])
+    );
+    root.appendChild(host);
   }
 
   // ----------------------------------------------------------------- detail
@@ -1569,45 +1808,34 @@
 
   // ------------------------------------------------------------------ mount
 
-  /* Nine screens in four groups, so no single list runs past five. A list
-   * longer than that gets scanned instead of read, and every screen here has
-   * to be findable rather than swept over. */
-  var RAIL = [
-    {
-      group: "Start",
-      views: [{ id: "overview", title: "Overview", build: viewOverview }],
-    },
-    {
-      group: "The study",
-      views: [
-        { id: "contents", title: "What's in this study", build: viewContents },
-        { id: "lineage", title: "Where results come from", build: viewLineage },
-        { id: "run", title: "What runs, and when", build: viewRunOrder },
-        { id: "impact", title: "What breaks if something changes", build: viewImpact },
-      ],
-    },
-    {
-      group: "The evidence",
-      views: [
-        { id: "qc", title: "What's been double-checked", build: viewQc },
-        { id: "blocks", title: "Building blocks", build: viewBlocks },
-        { id: "problems", title: "Things worth fixing", build: viewProblems },
-      ],
-    },
-    {
-      group: "Limits",
-      views: [{ id: "limits", title: "What Klew couldn't see", build: viewLimits }],
-    },
+  /* One document. No menu.
+   *
+   * Nine screens behind a sidebar meant a reader had to decide where to go
+   * before they had read anything, and the decision was the obstacle. This is
+   * an audit report: it has sections, in the order an audit goes in, and it
+   * scrolls. The strip at the top jumps, it does not hide.
+   *
+   * Everything Klew computed is on the page. Nothing is summarised away — the
+   * per-program measurements, the log tallies, the macro inventory and the
+   * chains are what makes it an audit rather than a list of complaints.
+   */
+  var SECTIONS = [
+    { id: "study", title: "The study", build: viewStudy },
+    { id: "fix", title: "What to fix", build: viewFix },
+    { id: "trace", title: "Traceability", build: viewTrace },
+    { id: "run", title: "Run order", build: viewRunOrder },
+    { id: "qc", title: "QC coverage", build: viewQc },
+    { id: "impact", title: "Impact", build: viewImpact },
+    { id: "blocks", title: "Macros & formats", build: viewBlocks },
+    { id: "metrics", title: "Measurements", build: viewMetrics },
+    { id: "logs", title: "Logs", build: viewLogs },
+    { id: "limits", title: "Not followed", build: viewLimits },
   ];
 
-  function allViews() {
-    var out = [];
-    RAIL.forEach(function (group) {
-      group.views.forEach(function (view) {
-        out.push(view);
-      });
-    });
-    return out;
+  /* The study, and what it is made of. Formerly two screens; there was never
+   * a reason for a reader to visit them separately. */
+  function viewStudy(root) {
+    viewContents(root);
   }
 
   function mount() {
@@ -1629,63 +1857,71 @@
       return;
     }
 
-    var shell = el("div", { class: "shell" });
-    var rail = el("nav", { class: "rail" });
-    var main = el("main", { class: "main" });
+    var m = DATA.metrics || {};
+    var res = (DATA.deliverables || []).length;
 
-    rail.appendChild(
-      el("div", { class: "brand" }, [
-        el("div", { class: "brand-name", text: "Klew" }),
-        el("div", { class: "brand-sub", text: (DATA.project || {}).name || "study report" }),
+    var top = el("header", { class: "top" });
+    top.appendChild(
+      el("div", { class: "top-line" }, [
+        el("div", { class: "study", text: (DATA.project || {}).name || "study" }),
+        el("div", {
+          class: "study-facts",
+          text:
+            plural(m.program_count || 0, "program") +
+            "  ·  " +
+            count(m.total_loc || 0) +
+            " lines  ·  " +
+            plural(m.macro_count || 0, "macro") +
+            "  ·  " +
+            plural(m.permanent_dataset_count || 0, "dataset") +
+            "  ·  " +
+            plural(res, "output") +
+            readOn(),
+        }),
       ])
     );
 
-    var buttons = {};
-    RAIL.forEach(function (group) {
-      rail.appendChild(el("div", { class: "rail-group", text: group.group }));
-      group.views.forEach(function (view) {
-        var button = el("button", { type: "button", class: "rail-item", text: view.title });
-        button.addEventListener("click", function () {
-          select(view.id);
-        });
-        buttons[view.id] = button;
-        rail.appendChild(button);
-      });
+    var strip = el("nav", { class: "jump" });
+    SECTIONS.forEach(function (s) {
+      var link = el("a", { class: "jump-item", href: "#s-" + s.id, text: s.title });
+      strip.appendChild(link);
+    });
+    top.appendChild(strip);
+
+    var main = el("main", { class: "main" });
+    SECTIONS.forEach(function (s) {
+      var host = el("section", { class: "sheet", id: "s-" + s.id });
+      safely(s.build, host);
+      main.appendChild(host);
     });
 
-    function select(id) {
-      var view = allViews().find(function (v) {
-        return v.id === id;
-      });
-      if (!view) return;
-      Object.keys(buttons).forEach(function (key) {
-        buttons[key].setAttribute("class", "rail-item" + (key === id ? " on" : ""));
-      });
-      main.textContent = "";
-      closeDetail();
-      safely(view.build, main);
-      main.scrollTop = 0;
-    }
-
-    shell.appendChild(rail);
-    shell.appendChild(main);
-    app.appendChild(shell);
-
+    app.appendChild(top);
+    app.appendChild(main);
     app.appendChild(
       el("footer", { class: "foot" }, [
         el("span", {
           text:
             "Klew " +
             (DATA.klew_version || "") +
-            "  ·  read on " +
-            String(DATA.generated_at || "").slice(0, 10) +
             "  ·  code identity " +
-            ((DATA.project || {}).code_identity || "not recorded"),
+            ((DATA.project || {}).code_identity || "not recorded") +
+            "  ·  " +
+            plural((DATA.checks || []).filter(function (c) {
+              return c.ran;
+            }).length, "check") +
+            " ran",
         }),
       ])
     );
+  }
 
-    select("overview");
+  /* The date the report was read, where there is one. `--now 0` pins the clock
+   * for a reproducible run and gives 1970, and a report headed with a date
+   * from 1970 reads as broken. */
+  function readOn() {
+    var seconds = Number(DATA.generated_at || 0);
+    if (!seconds) return "";
+    return "  ·  read " + new Date(seconds * 1000).toISOString().slice(0, 10);
   }
 
   if (document.readyState === "loading") {

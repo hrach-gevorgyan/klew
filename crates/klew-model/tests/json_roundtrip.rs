@@ -136,6 +136,8 @@ fn entity_roundtrips_with_and_without_optionals() {
         is_external: false,
         is_synthetic: false,
         role: Some(ProgramRole::MacroLibrary),
+        params: vec!["data=".to_string(), "out=".to_string()],
+        value_count: None,
         metrics: Some(entity_metrics()),
     };
     roundtrip(with);
@@ -151,6 +153,8 @@ fn entity_roundtrips_with_and_without_optionals() {
         is_external: false,
         is_synthetic: false,
         role: None,
+        params: Vec::new(),
+        value_count: None,
         metrics: None,
     });
 }
@@ -478,6 +482,8 @@ fn audit_result() -> AuditResult {
             is_external: false,
             is_synthetic: false,
             role: Some(ProgramRole::Production),
+            params: Vec::new(),
+            value_count: None,
             metrics: Some(entity_metrics()),
         }],
         edges: vec![Edge {
