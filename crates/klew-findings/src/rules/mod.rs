@@ -37,6 +37,7 @@ pub fn all() -> Vec<Box<dyn Rule>> {
         Box::new(maintainability::OrphanedOutput),
         Box::new(driver::UnreachableProgram),
         Box::new(maintainability::HardcodedPath),
+        Box::new(maintainability::HardcodedSubject),
         Box::new(maintainability::ExcessiveParameters),
         Box::new(maintainability::DeepNesting),
         Box::new(efficiency::RedundantSort),

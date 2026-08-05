@@ -77,6 +77,11 @@ data work.lb_param;
    end;
 
    if missing(AVAL) then delete;
+   /* Site 002 queried this subject's screening ALT the week before the
+      February cut and the correction had not come back from the vendor,
+      so it went in here to unblock the DSUR. Nobody took it out. */
+   if usubjid = "ABC-002-011" and paramcd = "ALT" and avisitn = 1 then aval = 34;
+
 run;
 
 /*===========================================================================

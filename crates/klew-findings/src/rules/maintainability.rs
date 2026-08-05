@@ -399,6 +399,88 @@ impl Rule for HardcodedPath {
     }
 }
 
+/// HARD003 — a subject identifier written into the code.
+///
+/// Somebody finds one subject wrong the week before a data cut, patches it in
+/// the derivation, and the patch ships. The next cut has that subject's value
+/// forced whatever the raw data now says, and nothing in the output shows it —
+/// the table is one row different from the database and no log line mentions
+/// it.
+///
+/// Deliberately narrow, because the last rule in this family was not. HARD002
+/// reported hardcoded *thresholds* and was removed for its false-positive rate
+/// (D036): "any literal in derivation logic" cannot be made quiet. A subject
+/// identifier is different — there is no legitimate reason for one to appear
+/// in a study's code at all.
+pub struct HardcodedSubject;
+
+impl Rule for HardcodedSubject {
+    fn id(&self) -> RuleId {
+        RuleId::new("HARD003")
+    }
+    fn name(&self) -> &'static str {
+        "A subject written into the code"
+    }
+    fn looks_for(&self) -> &'static str {
+        "A subject identifier compared against in the code, which is how a one-off fix for one patient ends up applying to every run after it"
+    }
+    fn aggregation(&self) -> crate::rule::Aggregation {
+        crate::rule::Aggregation::PerRule
+    }
+    fn thing(&self) -> &'static str {
+        "subjects named in the code"
+    }
+    fn category(&self) -> FindingCategory {
+        FindingCategory::Risk
+    }
+    fn default_severity(&self) -> Severity {
+        Severity::High
+    }
+
+    fn evaluate(&self, context: &AnalysisContext) -> Vec<Draft> {
+        let mut drafts = Vec::new();
+
+        for program in &context.programs {
+            for found in crate::rules::statements::hardcoded_subjects(program) {
+                if context.is_ignored("HARD003", &found.subject) {
+                    continue;
+                }
+                drafts.push(
+                    DraftBuilder::at(
+                        found.at,
+                        Evidence::HardcodedPath {
+                            path: found.subject.clone(),
+                        },
+                    )
+                    .title(format!("The code names subject {}", found.subject))
+                    .labelled(format!(
+                        "{} = \"{}\" at {}",
+                        found.variable.to_lowercase(),
+                        found.subject,
+                        context.file_path(found.at.file)
+                    ))
+                    .detail(
+                        "A subject named in the code is almost always a fix for one patient \
+                         that was never taken out. It applies to every run after it, whatever \
+                         the raw data says by then, and nothing in the output shows that one \
+                         row was treated differently from the rest.",
+                    )
+                    .remedy(
+                        "Find out what was wrong with this subject and whether it is still \
+                         wrong. If the data was fixed at source, delete the line. If it cannot \
+                         be, the correction belongs in a documented exception dataset the \
+                         program reads, where somebody reviewing the study can see it.",
+                    )
+                    .about(program.entity)
+                    .build(),
+                );
+            }
+        }
+
+        drafts
+    }
+}
+
 /// Trims a long path to its tail for use in a title, where the interesting
 /// part is the end and the full text is one line below anyway.
 fn short_path(path: &str) -> String {

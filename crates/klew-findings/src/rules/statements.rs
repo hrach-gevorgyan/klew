@@ -350,6 +350,162 @@ pub fn unrelated_sql_joins(program: &ProgramView) -> Vec<SqlJoin> {
     out
 }
 
+/// The variables that hold a subject identifier, in CDISC and in the ordinary
+/// names a study uses before it gets there.
+///
+/// Deliberately short. Every name here identifies a person; nothing here is a
+/// grouping, a parameter or a visit, because the moment this list widens the
+/// rule becomes "any literal" — which is what HARD002 was, and why it was
+/// removed (D036).
+const SUBJECT_VARIABLES: &[&str] = &[
+    "USUBJID",
+    "SUBJID",
+    "SUBJECTID",
+    "SUBJECT",
+    "PATID",
+    "PATIENTID",
+];
+
+/// Whether the statement holding `live[n]` is one where a comparison can
+/// occur: `if`, `else if`, `where`, `until`, `while`.
+///
+/// Everything else — `attrib`, `label`, `put`, `format`, a bare assignment —
+/// can carry a variable, an `=` and a string without any of it being a test.
+fn in_condition(tokens: &[klew_lexer::Token], live: &[usize], at: usize, source: &str) -> bool {
+    let start = (0..at)
+        .rev()
+        .find(|k| tokens[live[*k]].kind == TokenKind::Semicolon)
+        .map(|k| k + 1)
+        .unwrap_or(0);
+
+    let Some(&first) = live.get(start) else {
+        return false;
+    };
+    let opens_a_condition = matches!(
+        tokens[first].text(source).to_ascii_uppercase().as_str(),
+        "IF" | "ELSE" | "WHERE" | "UNTIL" | "WHILE"
+    );
+    if !opens_a_condition {
+        return false;
+    }
+
+    // And nothing between the condition and the variable that turns the `=`
+    // into something else. `if missing(adt) then put "…" USUBJID= "…";`
+    // opens with `if` and the `=` belongs to the PUT — which the near-miss
+    // fixture caught before this rule shipped, which is what it is for.
+    !live[start..at].iter().any(|k| {
+        matches!(
+            tokens[*k].text(source).to_ascii_uppercase().as_str(),
+            "PUT" | "ATTRIB" | "LABEL" | "FORMAT" | "INFORMAT" | "LENGTH" | "RENAME"
+        )
+    })
+}
+
+/// One subject identifier written into the code.
+pub struct HardcodedSubject {
+    /// The variable it was compared or assigned to, as written.
+    pub variable: String,
+    /// The identifier itself, without its quotes.
+    pub subject: String,
+    pub at: SourceSpan,
+}
+
+/// `if usubjid = "ABC-001-045"`, `where subjid ne '045'`, `in ("A", "B")`.
+///
+/// What is **not** reported, and each is ordinary:
+///
+/// * a macro variable on the right — `where usubjid = "&subject"` is how a
+///   parameterised program is written
+/// * building the identifier — `usubjid = catx("-", studyid, siteid, subjid)`
+///   is how every SDTM program starts
+/// * the empty string — `if usubjid = ""` is a test for missing
+pub fn hardcoded_subjects(program: &ProgramView) -> Vec<HardcodedSubject> {
+    let source = &program.lexed.source;
+    let tokens = &program.lexed.tokens;
+    let live: Vec<usize> = (0..tokens.len())
+        .filter(|i| !tokens[*i].is_trivia())
+        .collect();
+
+    let mut out = Vec::new();
+
+    for (n, &i) in live.iter().enumerate() {
+        let name = tokens[i].text(source).to_ascii_uppercase();
+        if !SUBJECT_VARIABLES.contains(&name.as_str()) {
+            continue;
+        }
+
+        /* Only where a comparison can happen.
+         *
+         * `=` after a variable is not always a test. Two ordinary idioms read
+         * exactly like one and produced five false positives on the first run:
+         *
+         *   attrib USUBJID = "Unique Subject Identifier"   — a label
+         *   put "no date for " USUBJID= "; excluded."      — named PUT output
+         *
+         * A whitelist rather than a list of things to skip, because this rule
+         * has to stay narrow. HARD002 reported hardcoded thresholds and was
+         * removed for its false-positive rate (D036); the way this one avoids
+         * that is by only ever looking at conditions. */
+        if !in_condition(tokens, &live, n, source) {
+            continue;
+        }
+        // A qualified reference — `a.usubjid` — is the same variable.
+        let Some(&op_index) = live.get(n + 1) else {
+            continue;
+        };
+        let op = tokens[op_index].text(source).to_ascii_uppercase();
+
+        let comparison = matches!(op.as_str(), "=" | "EQ" | "NE" | "^=" | "~=" | "IN");
+        if !comparison {
+            continue;
+        }
+
+        // `in (...)` carries a list; everything else carries one value.
+        let mut at = n + 2;
+        let mut wants_list = false;
+        if op == "IN" && live.get(at).map(|k| tokens[*k].text(source)) == Some("(") {
+            at += 1;
+            wants_list = true;
+        }
+
+        while let Some(value) = live.get(at).copied() {
+            let text = tokens[value].text(source);
+
+            if text == ")" || text == ";" {
+                break;
+            }
+            if text == "," {
+                at += 1;
+                continue;
+            }
+
+            // Only a string literal counts. A bare word is another variable,
+            // and a macro reference is a parameter.
+            let literal = matches!(tokens[value].kind, TokenKind::Str { .. });
+            if !literal {
+                break;
+            }
+            let subject = text.trim_matches(|c| c == '"' || c == '\'');
+
+            // `""` is a test for missing, and `"&subject"` is a parameter.
+            if !subject.is_empty() && !subject.contains('&') {
+                out.push(HardcodedSubject {
+                    variable: tokens[i].text(source).to_string(),
+                    subject: subject.to_string(),
+                    at: tokens[value].span,
+                });
+            }
+
+            if !wants_list {
+                break;
+            }
+            at += 1;
+        }
+    }
+
+    out
+}
+
 /// One `PROC COMPARE`, with the options that decide whether it proves
 /// anything.
 pub struct Compare {

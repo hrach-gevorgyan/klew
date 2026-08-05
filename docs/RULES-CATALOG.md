@@ -175,6 +175,30 @@ The near-misses are the ordinary `%let`: a division (`num/den`), a value built
 from another macro variable (`&root./listings`), and a plain word.
 **Why it matters:** The single most common reason a study won't run on another machine, which directly impairs reproducibility.
 
+### HARD003 — A subject written into the code
+**Severity:** High
+**Detects:** A subject identifier — `usubjid`, `subjid`, `subjectid`,
+`subject`, `patid`, `patientid` — compared against a string literal in a
+condition: `if`, `else if`, `where`, `until`, `while`. The `in (…)` form is
+reported once per subject.
+**Why it matters:** Somebody finds one subject wrong the week before a data
+cut, patches it in the derivation, and the patch ships. It applies to every
+run after it, whatever the raw data says by then, and nothing in the output
+shows that one row was treated differently from the rest. There is no
+legitimate reason for a subject identifier to appear in a study's code.
+
+**Narrow on purpose.** HARD002 reported hardcoded *thresholds* and was removed
+for its false-positive rate (D036) — "any literal in derivation logic" cannot
+be made quiet. This rule stays narrow by only ever looking inside conditions.
+
+**The near-misses, and two of them were found the hard way.** A macro variable
+on the right (`where usubjid = "&subject"`) is a parameterised program;
+building the identifier (`usubjid = catx("-", studyid, siteid, subjid)`) is how
+every SDTM program starts; `usubjid = ""` is a test for missing. The first run
+of this rule on abc001 reported six subjects, of which five were an `attrib`
+label and a named `PUT` — both are `variable = "string"` and neither is a
+comparison.
+
 ### MAINT001 — Excessive macro parameters
 **Severity:** Low
 **Detects:** Macro with more than N parameters (default 10).
