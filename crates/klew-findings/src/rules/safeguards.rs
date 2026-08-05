@@ -224,13 +224,13 @@ impl Rule for MergeWithoutBy {
         "Files joined without saying what to match on"
     }
     fn looks_for(&self) -> &'static str {
-        "Merges with no BY, which pair up records by position rather than by subject"
+        "Merges with no BY, and SQL joins with nothing relating the tables — both pair records up by accident rather than by subject"
     }
     fn aggregation(&self) -> crate::rule::Aggregation {
         crate::rule::Aggregation::PerRule
     }
     fn thing(&self) -> &'static str {
-        "merges with no BY statement"
+        "joins with nothing to match on"
     }
     fn category(&self) -> FindingCategory {
         FindingCategory::Risk
@@ -274,6 +274,43 @@ impl Rule for MergeWithoutBy {
                         "Add the BY variables that identify a record, and sort both inputs by \
                          them first. If a positional join really is intended, say so in a \
                          comment, because the next reader will assume it is a mistake.",
+                    )
+                    .build(),
+                );
+            }
+
+            /* The same mistake in SQL, which is how most joins in a study
+             * written this decade are spelled. `from a, b` with nothing
+             * relating them is a cartesian product — every row of one
+             * against every row of the other — and the step succeeds. */
+            for join in crate::rules::statements::unrelated_sql_joins(program) {
+                if context.is_ignored("SAFE010", &join.tables.join(",")) {
+                    continue;
+                }
+                drafts.push(
+                    DraftBuilder::at(
+                        join.at,
+                        Evidence::UnsafeMerge {
+                            datasets: join.tables.clone(),
+                            reason: "no WHERE or ON relating the tables".to_string(),
+                        },
+                    )
+                    .title("An SQL join with nothing to match on".to_string())
+                    .labelled(format!(
+                        "{} at {}",
+                        join.tables.join(" + "),
+                        context.file_path(join.at.file)
+                    ))
+                    .detail(
+                        "Two tables listed in FROM with nothing relating them is a cartesian \
+                         product: every row of one against every row of the other. A thousand \
+                         subjects and fifty thousand events becomes fifty million rows, and \
+                         the step succeeds.",
+                    )
+                    .remedy(
+                        "Add the WHERE that relates them, or write it as a join with an ON. \
+                         If the product really is wanted, say CROSS JOIN — it means the same \
+                         thing and says it on purpose.",
                     )
                     .build(),
                 );

@@ -230,6 +230,126 @@ pub fn log_redirects(program: &ProgramView) -> Vec<SourceSpan> {
     out
 }
 
+/// A `PROC SQL` query whose `FROM` lists two tables with nothing relating them.
+///
+/// `from a, b` with no `where` is a cartesian product: every row of one against
+/// every row of the other. A thousand subjects and fifty thousand adverse
+/// events becomes fifty million rows, and the step succeeds.
+///
+/// This is the SQL form of a `MERGE` with no `BY`, and SAFE010 knew only the
+/// older one. Most joins in a study written this decade are SQL.
+///
+/// What does **not** count, and each is ordinary correct SAS:
+///
+/// * a comma join carrying a `where` — that is an inner join, written the way
+///   a great deal of SAS is written
+/// * `cross join` — the same product, asked for on purpose
+/// * `join … on …` — it says what to match on
+/// * commas in the select list of a single-table query
+pub struct SqlJoin {
+    /// The tables listed in the `FROM`, as written.
+    pub tables: Vec<String>,
+    pub at: SourceSpan,
+}
+
+pub fn unrelated_sql_joins(program: &ProgramView) -> Vec<SqlJoin> {
+    let source = &program.lexed.source;
+    let tokens = &program.lexed.tokens;
+    let mut out = Vec::new();
+
+    for block in &program.parsed.blocks {
+        let BlockKind::ProcStep { name } = &block.kind else {
+            continue;
+        };
+        if !name.eq_ignore_ascii_case("SQL") {
+            continue;
+        }
+        let range = block.tokens.start as usize..(block.tokens.end as usize).min(tokens.len());
+        let Some(step) = tokens.get(range) else {
+            continue;
+        };
+
+        let live: Vec<usize> = (0..step.len()).filter(|i| !step[*i].is_trivia()).collect();
+        let word = |i: usize| step[live[i]].text(source);
+
+        for pos in 0..live.len() {
+            if !word(pos).eq_ignore_ascii_case("from") {
+                continue;
+            }
+
+            let mut tables: Vec<String> = Vec::new();
+            let mut commas = 0usize;
+            let mut depth = 0usize;
+            let mut relates = false;
+            let mut expect_table = true;
+            let mut i = pos + 1;
+
+            while i < live.len() {
+                let text = word(i);
+                if text == "(" {
+                    depth += 1;
+                    i += 1;
+                    continue;
+                }
+                if text == ")" {
+                    depth = depth.saturating_sub(1);
+                    i += 1;
+                    continue;
+                }
+                if depth > 0 {
+                    i += 1;
+                    continue;
+                }
+                if text == ";" {
+                    break;
+                }
+                // Anything that says what to match on, or that ends the FROM.
+                if text.eq_ignore_ascii_case("where")
+                    || text.eq_ignore_ascii_case("on")
+                    || text.eq_ignore_ascii_case("using")
+                    || text.eq_ignore_ascii_case("cross")
+                    || text.eq_ignore_ascii_case("natural")
+                {
+                    relates = true;
+                    break;
+                }
+                if text.eq_ignore_ascii_case("group")
+                    || text.eq_ignore_ascii_case("having")
+                    || text.eq_ignore_ascii_case("order")
+                {
+                    break;
+                }
+                if text == "," {
+                    commas += 1;
+                    expect_table = true;
+                    i += 1;
+                    continue;
+                }
+                if expect_table && step[live[i]].kind == TokenKind::Word {
+                    // `lib.member` arrives as three tokens.
+                    let mut named = text.to_string();
+                    if i + 2 < live.len() && word(i + 1) == "." {
+                        named = format!("{named}.{}", word(i + 2));
+                        i += 2;
+                    }
+                    tables.push(klew_sas::normalize_dataset(&named));
+                    expect_table = false;
+                }
+                i += 1;
+            }
+
+            if !relates && commas >= 1 && tables.len() >= 2 {
+                out.push(SqlJoin {
+                    tables,
+                    at: step[live[pos]].span,
+                });
+            }
+        }
+    }
+
+    out
+}
+
 /// One `PROC COMPARE`, with the options that decide whether it proves
 /// anything.
 pub struct Compare {

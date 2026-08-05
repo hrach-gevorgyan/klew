@@ -247,9 +247,20 @@ Operations where the code compiles, the log is clean, and the result is wrong or
 **Evidence:** the dataset and every writer
 **Why it matters:** Which version survives depends on which program ran last, and nothing in either file says so. A rerun in a different order silently changes what ships.
 
-### SAFE010 — MERGE without BY
+### SAFE010 — Files joined with nothing to match on
 **Severity:** High
-**Detects:** A `MERGE` in a data step with no `BY` statement.
+**Detects:** `MERGE` with no `BY`, and a `PROC SQL` `FROM` listing two tables
+separated by a comma with nothing relating them.
+
+The SQL half was added after a probe showed the rule catching the merge form
+and missing both SQL forms of the identical mistake — the same shape as
+GPP021 knowing `options nonotes` and not `proc printto`. Most joins in a
+study written this decade are SQL.
+
+**Three near-misses, and the first is the one that matters.** A comma join
+carrying a `WHERE` is an inner join and is how a great deal of correct SAS is
+written. `CROSS JOIN` is the same product asked for on purpose. Commas in the
+select list of a single-table query are columns.
 **Why it matters:** SAS then joins record 1 to record 1, record 2 to record 2. Correct only if both inputs are already sorted identically and have exactly the same rows, and nothing checks that.
 
 ### QC010 — QC program resembles the code it checks
