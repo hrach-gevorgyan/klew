@@ -52,6 +52,29 @@ Read only what the current task needs. Don't load all of them every session.
 
 **When stuck:** say so and ask. Don't produce plausible code that compiles but wasn't understood.
 
+**Never delete from `viewer/app.js` programmatically.** No script that finds a
+boundary and cuts — no brace matching, no text markers, no line ranges. Exact
+string replacement only, one function at a time. It is a single 4000-line scope
+with no compiler behind it, so a boundary that is off by one brace silently
+takes the neighbours with it, and nothing fails until a card stops rendering.
+
+This has happened three times. The worst removed nine render functions; the
+most recent asked for four and took fifteen, including `el`, the DOM helper
+every card is built with.
+
+After any deletion there, diff the function list against git before doing
+anything else:
+
+```bash
+git show HEAD:viewer/app.js | grep -oE "function [A-Za-z_$]+" | sort > /tmp/before.txt
+grep -oE "function [A-Za-z_$]+" viewer/app.js | sort > /tmp/after.txt
+comm -23 /tmp/before.txt /tmp/after.txt
+```
+
+Exactly the intended names, or `git checkout viewer/app.js` and start again.
+The smoke harness catches a name defined twice or never called; it cannot
+catch a whole group removed together, because then nothing calls them either.
+
 ---
 
 ## Communication
