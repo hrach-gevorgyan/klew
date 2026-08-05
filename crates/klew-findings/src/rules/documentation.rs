@@ -10,6 +10,25 @@ use crate::{
     rules::risk::first_span_of,
 };
 
+/// Whether there is any SAS in this file at all.
+///
+/// A compiled catalog saved with a .sas extension, or a transfer note that
+/// landed in the programs folder, has nothing to document and no header
+/// anybody could usefully add. Reporting it asks a person to edit a binary
+/// file.
+///
+/// RUN005 used to catch these and said the right thing — "a .sas file that
+/// holds no SAS code". It was removed as folder housekeeping, which left the
+/// documentation rules firing on the same files with worse wording.
+fn holds_any_sas(program: &crate::context::ProgramView) -> bool {
+    !program.parsed.blocks.is_empty()
+        || program
+            .lexed
+            .tokens
+            .iter()
+            .any(|t| t.kind == klew_lexer::TokenKind::Semicolon)
+}
+
 /// DOC001 — no header comment in the opening lines.
 pub struct MissingHeader;
 
@@ -43,6 +62,7 @@ impl Rule for MissingHeader {
             .programs
             .iter()
             .filter(|program| !program.lexed.tokens.is_empty())
+            .filter(|program| holds_any_sas(program))
             .filter(|program| {
                 !program.lexed.tokens.iter().any(|token| {
                     token.span.line_start <= searched
@@ -224,6 +244,7 @@ impl Rule for LowCommentRatio {
         context
             .programs
             .iter()
+            .filter(|program| holds_any_sas(program))
             .filter_map(|program| {
                 let metrics = context.metrics_of(program.entity)?;
                 if metrics.loc < min_loc || metrics.comment_ratio >= threshold {
