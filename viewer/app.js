@@ -1129,7 +1129,7 @@
       traced.length +
         " of " +
         res.length +
-        " results trace all the way back to raw data. WORK datasets are left out of the count — they are how a program gets from one step to the next, not a step."
+        " results have a chain Klew could read end to end — every dataset name on the way here is written out in the code rather than built while the job runs. That is not the same as checking the data arrived: a step whose output name Klew cannot resolve leaves a gap it cannot see. WORK datasets are walked through and left out of the count — they are how a program gets from one step to the next, not a step."
     );
 
     res
