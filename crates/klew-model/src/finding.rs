@@ -218,11 +218,6 @@ pub enum Evidence {
         base: String,
         reasons: Vec<String>,
     },
-    /// QC021 — comparisons whose result nothing reads.
-    UncheckedComparison {
-        program: String,
-        comparisons: u32,
-    },
     /// GPP021 — a logging option that removes evidence.
     SuppressedLogging {
         option: String,

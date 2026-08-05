@@ -54,7 +54,6 @@ pub fn all() -> Vec<Box<dyn Rule>> {
         Box::new(integrity::ImplicitDatasetReference),
         Box::new(integrity::ReadBeforeWrite),
         Box::new(practice::WeakCompare),
-        Box::new(practice::UncheckedCompare),
         Box::new(logs::LogErrors),
         Box::new(logs::LogNotes),
         Box::new(run_evidence::MissingLog),

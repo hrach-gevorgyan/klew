@@ -347,7 +347,7 @@ impl Rule for MergeWithoutIn {
         // A note, not a defect. Whether the absence of a record means anything
         // is a question about the data, and only the person who wrote the step
         // can answer it.
-        Severity::Medium
+        Severity::Low
     }
 
     fn evaluate(&self, context: &AnalysisContext) -> Vec<Draft> {

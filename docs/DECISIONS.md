@@ -1817,6 +1817,20 @@ every one `serde(default)`, so a 0.4.0 consumer still parses:
   not that somebody switched it off. A rule that needs something the study does
   not have used to return no findings, which the report printed as a pass.
 
+**Removed under 0.5.0, and not additive:** the `Evidence::UncheckedComparison`
+variant, with rule QC021. The rule asked whether anything read `&SYSINFO` after
+a `PROC COMPARE`. Almost nobody does — the outcome is read off the listing, by a
+person — so the check fired on very nearly every QC program in every study. A
+check that is always on carries no information; it only teaches a reader that
+this report has a column they can skip, and that habit costs the rules that do
+mean something. Removed rather than demoted, because there is no severity at
+which an unconditional finding is worth a row.
+
+`Evidence` is `non_exhaustive`, so a consumer matching on it already has a
+wildcard arm and keeps compiling. A 0.4.0 report holding the old variant no
+longer round-trips through 0.5.0 — acceptable because reports are regenerated
+from source, never migrated.
+
 ---
 
 ## Template for new entries

@@ -343,15 +343,8 @@ None is illegal and each has a legitimate use. What the finding says is that thi
 
 **One severity, not two.** A criterion used to be High and everything else Medium, which put four of abc001's five comparisons a tier below the one they differ from only in which technique was used.
 
-### QC021 — Comparison result never read
-**Severity:** Medium
-**Detects:** A program running `PROC COMPARE` with no reference to `&SYSINFO` anywhere in it.
-**Why it matters:** `PROC COMPARE` reports through `&SYSINFO`. Where nothing reads it, the outcome exists only in the log — so an unattended run finishes green whether the datasets matched or not.
-
-`&SYSINFO` anywhere in the file counts. Requiring it within N lines of the compare would fire on the ordinary habit of checking several comparisons together at the end.
-
 ### SAFE011 — MERGE where no contributor carries IN=
-**Severity:** Medium
+**Severity:** Low
 **Detects:** A `MERGE` with `BY` where *no* contributor carries `IN=`.
 **Why it matters:** A subject present in only one input still produces a row, with the other side's variables missing, and nothing in the step says whether that was intended.
 **Why Info, and why not "fewer than all":** It used to fire whenever any contributor lacked `IN=`, which reported `merge a(in=x) b;` — the idiomatic form, where the flag goes on the side whose absence means something and the other side does not need one. That is most of the merges in any study. Whether an absent record matters is a question about the data that only the author can answer, so this is a note, not a defect.

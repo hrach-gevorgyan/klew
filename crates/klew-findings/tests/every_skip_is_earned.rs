@@ -40,7 +40,7 @@ const PLAIN: &str = "data adam.adsl;\n   set sdtm.dm;\nrun;\n";
 fn the_comparison_rules_skip_when_the_study_runs_no_comparison() {
     let found = checks(vec![("programs/01_build.sas", PLAIN)]);
 
-    for rule in ["QC010", "QC020", "QC021"] {
+    for rule in ["QC010", "QC020"] {
         let check = check(&found, rule);
         assert!(
             !check.ran,
@@ -68,7 +68,7 @@ fn the_comparison_rules_run_when_there_is_a_comparison() {
         ),
     ]);
 
-    for rule in ["QC010", "QC020", "QC021"] {
+    for rule in ["QC010", "QC020"] {
         assert!(
             check(&found, rule).ran,
             "{rule} has a comparison to judge and must not skip"

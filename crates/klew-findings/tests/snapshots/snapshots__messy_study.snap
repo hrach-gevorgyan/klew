@@ -3,7 +3,7 @@ source: crates/klew-findings/tests/snapshots.rs
 assertion_line: 73
 expression: "render(\"messy_study\")"
 ---
-16 findings
+15 findings
 
 [Problem/Critical] GPP021 The log is redirected away from the run @ 8:1
   `proc printto log=` sends the log somewhere else for the rest of the session. Whatever the steps after it did, the run's own record of it is not in the file anybody will read afterwards.
@@ -44,10 +44,6 @@ expression: "render(\"messy_study\")"
 [Problem/Medium] DUP001 The same ~23 lines of code appear in 2 places @ 15:36
   When a spec changes, every copy has to be edited. The one that gets missed is the most common source of two outputs that disagree.
   do: Pull the block into one macro and call it from each place. If the copies already differ slightly, the differences are the parameters.
-
-[Problem/Medium] QC021 programs/14_qc_adsl.sas runs a comparison and never reads the result @ 34:1
-  PROC COMPARE reports through &SYSINFO. Where nothing reads it, the outcome exists only in the log — so an unattended run finishes green whether the datasets matched or not.
-  do: Read &SYSINFO straight after the compare and act on it: write it to a summary dataset, or %put a line the run can be searched for. A comparison nobody checks is a comparison nobody ran.
 
 [Problem/Medium] RISK003 macros/mstd_setup.sas and macros/mstd_util.sas depend on each other in a loop @ 9:1
   macros/mstd_setup.sas needs macros/mstd_util.sas needs macros/mstd_setup.sas. Whichever runs first sees the other half-defined, so this works today only by accident of call order.
