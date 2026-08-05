@@ -36,6 +36,16 @@ pub fn evaluate_with_checks(
         let id = rule.id();
         let name = id.as_str().to_ascii_uppercase();
 
+        // Read before anything reports a severity. This lookup used to sit
+        // after the disabled and cannot-check returns, so those two paths
+        // filed the check under the shipped default — and the checklist,
+        // which groups by importance, put it in the wrong band.
+        let severity = context
+            .severity_overrides
+            .get(&name)
+            .copied()
+            .unwrap_or_else(|| rule.default_severity());
+
         // A rule the catalog ships disabled stays off unless the user's
         // `disabled` list omits it — an explicit list is their full intent.
         let disabled = context
@@ -49,7 +59,7 @@ pub fn evaluate_with_checks(
                 looks_for: rule.looks_for().to_string(),
                 family: family_of(&name),
                 category: rule.category(),
-                severity: rule.default_severity(),
+                severity,
                 instances: 0,
                 ran: false,
                 skipped_because: Some("switched off in klew.toml".to_string()),
@@ -65,19 +75,13 @@ pub fn evaluate_with_checks(
                 looks_for: rule.looks_for().to_string(),
                 family: family_of(&name),
                 category: rule.category(),
-                severity: rule.default_severity(),
+                severity,
                 instances: 0,
                 ran: false,
                 skipped_because: Some(why),
             });
             continue;
         }
-
-        let severity = context
-            .severity_overrides
-            .get(&name)
-            .copied()
-            .unwrap_or_else(|| rule.default_severity());
 
         let drafts = aggregate(rule.as_ref(), rule.evaluate(context), context);
 

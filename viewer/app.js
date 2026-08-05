@@ -89,6 +89,18 @@
     return f.rule === "RUN007";
   });
 
+  /* A finding about a file rather than a line.
+   *
+   * Every finding carries a span by contract, so a file nothing builds and a
+   * log belonging to no program are anchored to the study's first program —
+   * true of the data structure and a lie on screen. RUN007 has been handled
+   * since the day it was noticed; RUN003 has the identical problem and
+   * pointed at `config/study_formats.sas:7` until the sweep, because the
+   * test was a rule number rather than the thing the two have in common. */
+  function placeless(finding) {
+    return finding.rule === "RUN007" || finding.rule === "RUN003";
+  }
+
   // ------------------------------------------------------------- vocabulary
 
   /* What a problem does to the study. This replaces severity on screen.
@@ -1000,8 +1012,12 @@
     host.appendChild(el("div", { class: "work-title", text: item.label || item.title }));
 
     /* Where. A file and a line, always — a programmer must be able to open it
-     * without asking Klew a second question. */
-    if (item.at) {
+     * without asking Klew a second question.
+     *
+     * Unless the finding is about a file rather than a line, in which case
+     * the span is a placeholder the contract requires and pointing at it
+     * sends the reader to an unrelated program. */
+    if (item.at && !placeless(f)) {
       host.appendChild(el("div", { class: "work-at" }, [whereLink(item.at)]));
     }
 
