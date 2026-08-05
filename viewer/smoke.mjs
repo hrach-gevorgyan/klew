@@ -315,6 +315,25 @@ function run(path) {
     return out.join("\n");
   };
 
+  // Every location link must open the code it names.
+  //
+  // A link that falls back to the program's summary page looks like a working
+  // link until it is clicked — the panel opens, a heading appears, and only a
+  // reader who knew what to expect can tell it is the wrong thing. On xyz001
+  // that was 306 of 1,050 links: source was carried for files with findings
+  // only, while a location is also rendered for a duplicated block, a
+  // PROC COMPARE, a macro definition, a graph edge and a broken chain. A
+  // further 114 were a second builder, whereRange, that nobody updated.
+  const linkFailures = [];
+  const walkLinks = (node, into) => {
+    const cls = String(node?.attributes?.class ?? "");
+    const classes = cls.split(" ");
+    if (classes.includes("elink") && classes.includes("where")) into.push(node);
+    for (const child of node?.children ?? []) walkLinks(child, into);
+    return into;
+  };
+
+  let linksClicked = 0;
   for (const tab of [...found.tabs, ...found.footLinks]) {
     try {
       tab.click();
@@ -322,6 +341,31 @@ function run(path) {
       continue;
     }
     walkRows(found.main);
+
+    for (const link of walkLinks(found.main, [])) {
+      const label = allText(link).trim();
+      if (!/^.*:\d+(-\d+)?$/.test(label)) continue;
+      try {
+        link.click();
+      } catch (error) {
+        linkFailures.push(`${label} threw: ${error.message}`);
+        continue;
+      }
+      linksClicked++;
+      // The panel is appended to document.body, outside `main`.
+      const panel = globalThis.document.body.children.find(
+        (node) => node.attributes?.id === "klew-detail"
+      );
+      const opened = panel ? everyText(panel, []) : [];
+      const said = `${label} opened something other than the code`;
+      if (!opened.includes("source") && !linkFailures.includes(said)) {
+        linkFailures.push(said);
+      }
+    }
+  }
+  for (const failure of linkFailures.slice(0, 8)) failures.push(failure);
+  if (process.env.KLEW_SMOKE_ROWS) {
+    console.error(`${path}: ${linksClicked} location link(s) clicked`);
   }
 
   // A check that matches nothing passes, and reads exactly like a check that

@@ -91,7 +91,7 @@ pub fn build(input: ReportInput) -> AuditResult {
     // nothing consumed either (D042).
     let metrics: ProjectMetrics = input.analysis.project.clone();
 
-    AuditResult {
+    let mut result = AuditResult {
         // Both stamped by the caller once the run is over. Measuring them here
         // would make every whole-report comparison in the suite depend on the
         // machine and the moment.
@@ -128,12 +128,9 @@ pub fn build(input: ReportInput) -> AuditResult {
             code_identity: input.code_identity,
             hash_algorithm: input.hash_algorithm,
         },
-        files: with_source(
-            input.files,
-            &findings,
-            &input.sources,
-            input.include_snippets,
-        ),
+        // Filled in below, once the whole report exists and every span in it
+        // can be counted.
+        files: input.files,
         entities,
         edges: input.graph.edges().to_vec(),
         findings,
@@ -158,10 +155,64 @@ pub fn build(input: ReportInput) -> AuditResult {
             .chain(input.extra_diagnostics)
             .collect(),
         config: input.config,
-    }
+    };
+
+    result.files = with_source(
+        std::mem::take(&mut result.files),
+        linked_files(&result),
+        &input.sources,
+        input.include_snippets,
+    );
+    result
 }
 
-/// Carries the text of every file a finding points at into the report.
+/// Every file the report points at, from every kind of location it renders.
+///
+/// Not just the files with findings. The report links a line from six places —
+/// a finding, a duplicated block, a `PROC COMPARE`, where a macro is defined,
+/// an edge in the graph, a chain that breaks — and the first version of this
+/// carried source for findings alone. The other five silently fell back to the
+/// program's summary page: on `xyz001_study`, 306 of 1,050 location links
+/// opened something that was not the code they named, and each one looked like
+/// a working link until it was clicked.
+fn linked_files(result: &AuditResult) -> HashSet<FileId> {
+    let mut wanted = HashSet::new();
+    let mut add = |span: &klew_model::SourceSpan| {
+        wanted.insert(span.file);
+    };
+
+    for finding in &result.findings {
+        finding.locations.iter().for_each(&mut add);
+        finding.instances.iter().map(|i| &i.at).for_each(&mut add);
+    }
+    for group in &result.clones {
+        group.occurrences.iter().for_each(&mut add);
+    }
+    for comparison in &result.comparisons {
+        add(&comparison.at);
+    }
+    for entity in &result.entities {
+        if let Some(span) = &entity.defined_at {
+            add(span);
+        }
+    }
+    for edge in &result.edges {
+        add(&edge.at);
+    }
+    for deliverable in &result.deliverables {
+        if let Some(break_point) = &deliverable.break_point {
+            add(break_point);
+        }
+        for step in &deliverable.steps {
+            if let Some(broken) = &step.broken {
+                add(&broken.at);
+            }
+        }
+    }
+    wanted
+}
+
+/// Carries the text of every file the report links to.
 ///
 /// Every location in the report is a path and a line number, and a line number
 /// the reader cannot look at is a reference to evidence rather than the
@@ -170,30 +221,19 @@ pub fn build(input: ReportInput) -> AuditResult {
 /// first, and the other eight rows showed it too — nine rows, the same nine
 /// lines. With the file present each occurrence renders its own.
 ///
-/// Only files a finding points at, so the size of the report tracks the number
-/// of problems rather than the size of the codebase. Nothing at all under
+/// Only files something links to, so the size of the report tracks what it has
+/// to say rather than the size of the codebase. Nothing at all under
 /// `--no-snippets`, which is the flag for a report that travels under looser
 /// controls than the code it describes.
 fn with_source(
     files: Vec<FileEntry>,
-    findings: &[Finding],
+    wanted: HashSet<FileId>,
     sources: &HashMap<FileId, String>,
     include_snippets: bool,
 ) -> Vec<FileEntry> {
     if !include_snippets {
         return files;
     }
-
-    let wanted: HashSet<FileId> = findings
-        .iter()
-        .flat_map(|finding| {
-            finding
-                .locations
-                .iter()
-                .chain(finding.instances.iter().map(|i| &i.at))
-        })
-        .map(|span| span.file)
-        .collect();
 
     files
         .into_iter()

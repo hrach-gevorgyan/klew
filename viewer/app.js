@@ -2826,9 +2826,30 @@
     root.appendChild(host);
   }
 
+  /* A duplicated block, as a range you can open.
+   *
+   * Its own builder rather than whereLink because the label is a range — the
+   * size of the block is the point. That separateness is also how it was
+   * missed: whereLink learned to open the source and this did not, so 114 rows
+   * on xyz001 went on opening the program's summary page. Whoever adds a third
+   * of these should make it open the code as well. */
   function whereRange(span) {
     var path = (fileById[span.file] || "?").replace(/^.*\//, "");
     var text = path + ":" + span.line_start + "-" + span.line_end;
+
+    if (sourceById[span.file] !== undefined) {
+      var open = el("button", {
+        type: "button",
+        class: "where elink",
+        title: "Show these lines",
+        text: text,
+      });
+      open.addEventListener("click", function () {
+        openSource(span);
+      });
+      return open;
+    }
+
     var program = (DATA.entities || []).find(function (e) {
       return e.kind === "Program" && e.raw_name === fileById[span.file];
     });
