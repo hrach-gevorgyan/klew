@@ -53,7 +53,7 @@ fn driver_steps(context: &AnalysisContext) -> BTreeMap<EntityId, Vec<EntityId>> 
     by_driver
         .into_iter()
         .filter(|(_, steps)| steps.len() >= MIN_INCLUDES_FOR_DRIVER)
-        .filter(|(candidate, _)| writes_of(context, *candidate).is_empty())
+        .filter(|(candidate, _)| !derives_data_itself(context, *candidate))
         .map(|(driver, mut steps)| {
             // Source order is execution order.
             steps.sort_by_key(|(line, id)| (*line, id.0));
@@ -71,6 +71,36 @@ fn reads_of(context: &AnalysisContext, program: EntityId) -> BTreeSet<EntityId> 
         .filter(|e| e.kind == EdgeKind::Reads && e.from == program)
         .map(|e| e.to)
         .collect()
+}
+
+/// Whether this program derives data in its own code, as opposed to
+/// orchestrating programs and macros that do.
+///
+/// The distinction the driver test needs. `writes_of` below is the right
+/// answer for run order — a step that writes through a macro really does write
+/// that dataset, and the wave it belongs to depends on it — but it is the
+/// wrong answer here: calling `%build_adsl()` for each dataset is what a great
+/// many drivers do, and it made them look like derivation programs.
+///
+/// Before `via_macro` existed there was no way to tell, so a driver that
+/// called one macro was not recognised as a driver at all, and DEAD004 and the
+/// run-order card went quiet for the whole study.
+fn derives_data_itself(context: &AnalysisContext, program: EntityId) -> bool {
+    context.graph.edges().iter().any(|edge| {
+        edge.kind == EdgeKind::Writes
+            && edge.from == program
+            // A write with no step context at all counts as the program's own:
+            // the absence says nothing about a macro, and treating unknown as
+            // "came from a macro" would let a derivation program pass itself
+            // off as a driver.
+            //
+            // Written out rather than `is_none_or`, which is Rust 1.82 and the
+            // MSRV here is 1.75.
+            && match &edge.context {
+                Some(step) => step.via_macro.is_none(),
+                None => true,
+            }
+    })
 }
 
 fn writes_of(context: &AnalysisContext, program: EntityId) -> BTreeSet<EntityId> {

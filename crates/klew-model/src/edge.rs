@@ -43,6 +43,22 @@ pub struct Edge {
 pub struct StepContext {
     pub step_kind: StepKind,
     pub step_span: SourceSpan,
+    /// The macro this step was reached through, where it was reached through
+    /// one.
+    ///
+    /// Facts from an included macro body belong to the *including program* —
+    /// running the program is what causes the write, so the lineage is right.
+    /// What was missing is how. The extractor built a `MacroBody` context when
+    /// it expanded a macro and then discarded it as soon as the walk reached
+    /// the DATA step inside, which built its own context from scratch, so
+    /// every write looked like the program's own.
+    ///
+    /// That silently disabled things. A driver is recognised by including
+    /// several programs and writing no data itself; a driver that called one
+    /// macro appeared to write data and so was not a driver, which took
+    /// DEAD004 and the run-order card with it.
+    #[serde(default)]
+    pub via_macro: Option<String>,
 }
 
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]

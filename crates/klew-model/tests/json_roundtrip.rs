@@ -197,6 +197,7 @@ fn edge_roundtrips_with_and_without_context() {
         context: Some(StepContext {
             step_kind: StepKind::Proc("SORT".to_string()),
             step_span: span(),
+            via_macro: Some("DERIVE_FLAGS".to_string()),
         }),
     };
     roundtrip(edge.clone());
@@ -504,6 +505,7 @@ fn audit_result() -> AuditResult {
             context: Some(StepContext {
                 step_kind: StepKind::DataStep,
                 step_span: span(),
+                via_macro: None,
             }),
         }],
         findings: vec![finding()],

@@ -314,6 +314,10 @@ impl<'a> Extractor<'a> {
                 let context = StepContext {
                     step_kind: StepKind::DataStep,
                     step_span: block.span,
+                    // The macro this step was reached through. Built fresh
+                    // here, which is what used to lose the enclosing
+                    // MacroBody context entirely.
+                    via_macro: self.expanding.last().cloned(),
                 };
                 self.extract_data_step(block, &context);
                 for child in &block.children {
@@ -325,6 +329,7 @@ impl<'a> Extractor<'a> {
                 let context = StepContext {
                     step_kind: StepKind::Proc(name.clone()),
                     step_span: block.span,
+                    via_macro: self.expanding.last().cloned(),
                 };
                 self.extract_proc_step(block, name, &context);
                 for child in &block.children {
@@ -444,6 +449,7 @@ impl<'a> Extractor<'a> {
         let context = StepContext {
             step_kind: StepKind::MacroBody,
             step_span: definition.span,
+            via_macro: Some(name.clone()),
         };
         self.walk(
             definition.tokens.clone(),
@@ -1437,6 +1443,7 @@ impl<'a> Extractor<'a> {
         let default_context = StepContext {
             step_kind: StepKind::MacroBody,
             step_span: self.span_of(range.start),
+            via_macro: self.expanding.last().cloned(),
         };
         let context = context.cloned().unwrap_or(default_context);
 

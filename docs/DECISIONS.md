@@ -1816,6 +1816,22 @@ every one `serde(default)`, so a 0.4.0 consumer still parses:
 * `CheckSummary.skipped_because` — why a check did not run, when the reason is
   not that somebody switched it off. A rule that needs something the study does
   not have used to return no findings, which the report printed as a pass.
+* `StepContext.via_macro` — the macro a step was reached through, where it was
+  reached through one. Facts from an included macro body belong to the
+  including program, which is right: running the program is what causes the
+  write. What was missing is *how*. The extractor built a `MacroBody` step
+  context when it expanded a macro and discarded it as soon as the walk reached
+  the DATA step inside, which built its own from scratch — so every write
+  looked like the program's own, and nothing downstream could tell the two
+  apart. That silently disabled the driver heuristic: a driver is a program
+  that includes several others and derives no data itself, and one that called
+  a single macro appeared to derive data, taking DEAD004 and the run-order card
+  with it for the whole study. It is also why `RISK001` fired on nothing until
+  it was rewritten to read the macro's body directly.
+
+  Run order still counts a macro's writes as the program's — a step that writes
+  through a macro really does write that dataset, and the wave it belongs to
+  depends on it. Only the driver test asks the narrower question.
 
 **Removed under 0.5.0, and not additive:** the `Evidence::UncheckedComparison`
 variant, with rule QC021. The rule asked whether anything read `&SYSINFO` after
