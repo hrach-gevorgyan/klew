@@ -94,6 +94,7 @@ fn audit_of(files: &[(&str, &str)], include_snippets: bool) -> AuditResult {
         .collect();
 
     build(ReportInput {
+        reviews_unmatched: Vec::new(),
         project_root: "study".to_string(),
         project_name: "study".to_string(),
         generated_at: 1_700_000_000,

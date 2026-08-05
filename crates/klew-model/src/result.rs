@@ -80,6 +80,12 @@ pub struct AuditResult {
     /// How much each QC program resembles what it checks.
     #[serde(default)]
     pub independence: Vec<crate::Independence>,
+    /// Dispositions in `klew-review.json` that matched no finding in this run.
+    ///
+    /// Present so the report can write the review record back out without
+    /// dropping them — see `ReviewEntry`.
+    #[serde(default)]
+    pub reviews_unmatched: Vec<crate::finding::ReviewEntry>,
     pub diagnostics: Vec<ParseDiagnostic>,
     /// Embedded deliberately: a report must be reproducible six months later,
     /// including which weights produced its scores.

@@ -24,6 +24,9 @@ pub struct ReportInput<'a> {
     pub roles: std::collections::BTreeMap<klew_model::EntityId, klew_model::ProgramRole>,
     /// Which libraries QC coverage is reported for. ADaM by default.
     pub qc_scope: klew_graph::QcScope,
+    /// Dispositions that matched no finding this run, passed straight through
+    /// so the report can write the review record back out whole.
+    pub reviews_unmatched: Vec<klew_model::ReviewEntry>,
     /// Notes from outside the graph — currently review entries that matched
     /// nothing. Carried in the report so they reach the reader rather than
     /// scrolling past on a terminal.
@@ -146,6 +149,7 @@ pub fn build(input: ReportInput) -> AuditResult {
         deliverables: klew_graph::deliverables(input.graph, &input.roles),
         qc_coverage: klew_graph::qc_coverage(input.graph, &input.roles, &input.qc_scope),
         impact: klew_graph::impact(input.graph),
+        reviews_unmatched: input.reviews_unmatched,
         diagnostics: input
             .graph
             .diagnostics()

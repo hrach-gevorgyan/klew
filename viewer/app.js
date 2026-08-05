@@ -1015,6 +1015,18 @@
     if (f.review && f.key) REVIEWED_ON_DISK[f.key] = f.review;
   });
 
+  /* Dispositions in the file that matched no finding in this run.
+   *
+   * They belong to no row and are shown nowhere, and they are kept anyway,
+   * because Save review writes the whole record and can only write what it
+   * holds. Without them a save made after a run with a rule switched off — or
+   * a folder excluded, or a file renamed — would hand back a file with every
+   * decision about it quietly deleted. A stale entry is worth telling the
+   * reader about; it is never worth throwing away on their behalf. */
+  (DATA.reviews_unmatched || []).forEach(function (entry) {
+    if (entry && entry.key && entry.review) REVIEWED_ON_DISK[entry.key] = entry.review;
+  });
+
   var REVIEWS = {};
   Object.keys(REVIEWED_ON_DISK).forEach(function (key) {
     REVIEWS[key] = REVIEWED_ON_DISK[key];
@@ -1220,17 +1232,40 @@
       }, 0);
     } catch (error) {
       /* Downloads blocked, or a browser old enough to lack Blob. The review is
-       * still recoverable — showing the text beats losing it. */
-      window.prompt("Copy this into " + name + " beside the study:", text);
+       * still recoverable — showing the text beats losing it, and it is shown
+       * in the page rather than in a dialog a policy can suppress. */
+      saidAfterSaving(
+        "This browser would not write the file. Copy the text below into " +
+          name +
+          " beside the study.",
+        text
+      );
       return;
     }
 
-    window.alert(
+    saidAfterSaving(
       "Saved " +
         name +
-        ".\n\nPut it beside the study, in the same folder as klew.toml, and the " +
-        "next run will read it back."
+        ". Put it beside the study, in the same folder as klew.toml, and the next " +
+        "run will read it back.",
+      null
     );
+  }
+
+  /* What the save did, said in the page.
+   *
+   * Not an alert: a dialog is suppressed in a sandboxed frame and under some
+   * browser policies, and a save that silently appears to do nothing is how a
+   * reviewer concludes the report is broken and stops using it. */
+  function saidAfterSaving(message, text) {
+    if (!reviewBar) return;
+    var note = el("div", { class: "review-said" }, [el("span", { text: message })]);
+    if (text) {
+      var box = el("textarea", { class: "review-input", rows: "8", readonly: "readonly" });
+      box.value = text;
+      note.appendChild(box);
+    }
+    reviewBar.appendChild(note);
   }
 
   function worklist() {
@@ -1368,42 +1403,104 @@
    * prevent, and the run refuses one — so the report must not be able to write
    * a file the next run will reject. In review asks only who, because
    * requiring a written justification to say "I am looking at this" is how you
-   * get nobody saying it. */
+   * get nobody saying it.
+   *
+   * Asked in the row rather than with window.prompt. A prompt is suppressed
+   * outright in a sandboxed frame and by some browser policies, and a
+   * suppressed prompt returns null — which is indistinguishable from the
+   * reviewer pressing Cancel. The button then does nothing, says nothing, and
+   * the reader is left believing the report is broken or, worse, that they
+   * closed something they did not. */
   function chooseStatus(finding, status, row, item) {
     if (status === "open") {
       setReview(finding.key, "open");
       redrawRow(row, item);
       return;
     }
+    openReviewForm(finding, status, row, item);
+  }
 
-    var who = window.prompt("Your name, for the record:", reviewer());
-    if (who === null) return;
-    who = String(who).trim();
-    if (!who) {
-      window.alert("A disposition needs a name against it. Nothing was changed.");
-      return;
-    }
-    rememberReviewer(who);
+  function openReviewForm(finding, status, row, item) {
+    if (!row) return;
+    var existing = row.querySelector ? row.querySelector(".review-form") : null;
+    if (existing && existing.parentNode) existing.parentNode.removeChild(existing);
 
-    var reason = "";
+    var previous = reviewOf(finding.key) || {};
+    var host = el("form", { class: "review-form" });
+    var problem = el("div", { class: "review-problem" });
+
+    var who = el("input", {
+      type: "text",
+      class: "review-input",
+      name: "who",
+      placeholder: "Your name",
+      "aria-label": "Your name, for the record",
+    });
+    who.value = previous.who || reviewer();
+    host.appendChild(
+      el("label", { class: "review-field" }, [
+        el("span", { class: "review-label", text: "Who" }),
+        who,
+      ])
+    );
+
+    var why = null;
     if (status === "closed") {
-      reason = window.prompt(
-        "Why is this closed? Fixed, or reviewed and accepted because —",
-        (reviewOf(finding.key) || {}).reason || ""
+      why = el("textarea", {
+        class: "review-input",
+        name: "reason",
+        rows: "3",
+        placeholder: "Fixed, or reviewed and accepted because —",
+        "aria-label": "Why this is closed",
+      });
+      why.value = previous.reason || "";
+      host.appendChild(
+        el("label", { class: "review-field" }, [
+          el("span", { class: "review-label", text: "Why" }),
+          why,
+        ])
       );
-      if (reason === null) return;
-      reason = String(reason).trim();
-      if (!reason) {
-        window.alert(
-          "Closing needs a reason. It is the part an inspector reads, and a run " +
-            "refuses a close without one. Nothing was changed."
-        );
+    }
+
+    var save = el("button", {
+      type: "submit",
+      class: "review-save",
+      text: status === "closed" ? "Close it" : "Mark in review",
+    });
+    var cancel = el("button", { type: "button", class: "review-state", text: "Cancel" });
+    cancel.addEventListener("click", function () {
+      if (host.parentNode) host.parentNode.removeChild(host);
+    });
+    host.appendChild(el("div", { class: "review-actions" }, [save, cancel]));
+    host.appendChild(problem);
+
+    var submit = function (event) {
+      if (event && event.preventDefault) event.preventDefault();
+      var name = String(who.value || "").trim();
+      if (!name) {
+        problem.textContent = "A disposition needs a name against it.";
         return;
       }
-    }
+      var reason = why ? String(why.value || "").trim() : "";
+      if (status === "closed" && !reason) {
+        problem.textContent =
+          "Closing needs a reason. It is the part an inspector reads, and a run " +
+          "refuses a close without one.";
+        return;
+      }
+      rememberReviewer(name);
+      setReview(finding.key, status, reason, name);
+      redrawRow(row, item);
+    };
 
-    setReview(finding.key, status, reason, who);
-    redrawRow(row, item);
+    host.addEventListener("submit", submit);
+    /* Older browsers do not fire submit on a button click inside a form built
+     * this way, and this one has to work from a file:// path on whatever is
+     * installed on the validation machine. */
+    save.addEventListener("click", submit);
+
+    row.appendChild(host);
+    if (who.focus) who.focus();
   }
 
   /* Every row on screen for this finding, redrawn.

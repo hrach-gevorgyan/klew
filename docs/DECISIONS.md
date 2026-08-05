@@ -1915,6 +1915,17 @@ A consumer reading `finding.acceptance` breaks. Acceptable: reports are
 regenerated from source, never migrated, and the field meant one of three
 things the new one distinguishes.
 
+Two things were found by opening the report and clicking the buttons, which
+no test had covered. The controls used `window.prompt`, which a sandboxed
+frame and some browser policies suppress outright — and a suppressed prompt
+returns null, which is indistinguishable from Cancel, so the button did
+nothing and said nothing. Asked in the row now, with the refusals shown beside
+the field rather than in a dialog. And Save review wrote back only the
+dispositions attached to findings in this run, so a save made after a run with
+a rule switched off would have handed back a file with every decision about it
+deleted; `AuditResult::reviews_unmatched` carries them through so the report
+can write the record whole.
+
 What this does **not** change: Klew still has no memory of previous runs (D041).
 The review file is a decision a person recorded, in version control, next to
 the code — not a cache of what the tool said last time.

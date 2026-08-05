@@ -583,6 +583,16 @@ fn audit_result() -> AuditResult {
             production_program: EntityId(1),
             similarity: 0.83,
         }],
+        reviews_unmatched: vec![klew_model::ReviewEntry {
+            key: "RISK001|adhoc/dsur.sas|11 other places depend on the dataset ADAM.ADAE"
+                .to_string(),
+            review: klew_model::Review {
+                status: klew_model::ReviewStatus::Closed,
+                reason: "The fan-in is the design.".to_string(),
+                who: "A. Lead".to_string(),
+                date: "2026-07-01".to_string(),
+            },
+        }],
         diagnostics: vec![ParseDiagnostic {
             file: FileId(3),
             span: Some(span()),

@@ -86,6 +86,21 @@ pub struct Review {
     pub date: String,
 }
 
+/// A disposition in the review record that no finding in this run matched.
+///
+/// Carried into the report so that saving from it cannot lose a decision. The
+/// report writes the whole review record back out, and it can only write what
+/// it was given: without these, a run where a rule was switched off — or a
+/// folder excluded, or a file renamed — would produce a saved file with every
+/// decision about it silently gone. A stale entry is worth reporting and is
+/// never worth deleting on the reviewer's behalf.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+pub struct ReviewEntry {
+    /// The `Finding::key` it was recorded against.
+    pub key: String,
+    pub review: Review,
+}
+
 /// One occurrence inside an aggregated finding.
 ///
 /// Ten hardcoded paths in one setup file is one thing to fix, not ten. The

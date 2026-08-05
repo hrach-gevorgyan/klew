@@ -276,6 +276,23 @@ pub fn run(
         .map(str::to_string)
         .collect();
 
+    // Carried into the report as well as reported, because the report writes
+    // the review record back out and can only write what it was given. Without
+    // this, saving after a run that did not produce the matching finding would
+    // hand back a file with those decisions deleted.
+    let reviews_unmatched: Vec<klew_model::ReviewEntry> = stale
+        .iter()
+        .filter_map(|key| {
+            options
+                .reviews
+                .review_of(key)
+                .map(|review| klew_model::ReviewEntry {
+                    key: key.clone(),
+                    review: review.clone(),
+                })
+        })
+        .collect();
+
     let source_text: HashMap<FileId, String> = lexed
         .iter()
         .enumerate()
@@ -305,6 +322,7 @@ pub fn run(
         artifacts,
         comparisons,
         independence,
+        reviews_unmatched,
         extra_diagnostics: stale
             .iter()
             .map(|key| klew_model::ParseDiagnostic {
