@@ -138,10 +138,10 @@ impl Rule for ImplicitDatasetReference {
         RuleId::new("SAFE020")
     }
     fn name(&self) -> &'static str {
-        "Data read before the program that builds it runs"
+        "Steps that act on whatever ran before them"
     }
     fn looks_for(&self) -> &'static str {
-        "A program reading a dataset the driver has not built yet, which silently uses last week's version"
+        "Steps naming no dataset, which take whichever one the step above happened to create"
     }
     fn aggregation(&self) -> crate::rule::Aggregation {
         crate::rule::Aggregation::PerRule
@@ -207,10 +207,10 @@ impl Rule for ReadBeforeWrite {
         RuleId::new("SAFE021")
     }
     fn name(&self) -> &'static str {
-        "Steps that use whatever ran before them"
+        "Data read before the same program writes it"
     }
     fn looks_for(&self) -> &'static str {
-        "Steps with no dataset named, which act on the most recently created one and change meaning when the order changes"
+        "A dataset read near the top of a program and written further down, so the read takes whatever the last run left behind"
     }
     fn aggregation(&self) -> crate::rule::Aggregation {
         crate::rule::Aggregation::PerRule
