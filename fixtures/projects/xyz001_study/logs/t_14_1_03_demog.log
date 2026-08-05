@@ -1,0 +1,19 @@
+1                                              The SAS System                     16:20
+
+NOTE: Copyright (c) 2016-2023 SAS Institute Inc., Cary, NC, USA.
+NOTE: SAS (r) Proprietary Software 9.4 (TS1M7)
+NOTE: This session is executing on the X64_10PRO platform.
+
+NOTE: SAS initialization used:
+      real time           0.31 seconds
+      cpu time            0.20 seconds
+
+1          %include "programs/tlf/t_14_1_03_demog.sas";
+
+NOTE: There were 402 observations read from the data set ADAM.ADSL.
+
+NOTE: 8 observations with duplicate key values were deleted.
+NOTE: The data set WORK.SRC has 394 observations and 34 variables.
+
+NOTE: PROCEDURE SORT used (Total process time):
+      real time           0.06 seconds

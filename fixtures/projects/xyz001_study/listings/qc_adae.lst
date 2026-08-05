@@ -1,0 +1,28 @@
+                                       The COMPARE Procedure
+        Comparison of ADAM.ADAE with QC.ADAE
+                (Method=EXACT)
+
+Data Set Summary
+
+Dataset                        Created          Modified  NVar    NObs
+ADAM.ADAE                      14JUN24:15:02:11  14JUN24:15:02:11    34     402
+QC.ADAE                        14JUN24:15:11:48  14JUN24:15:11:48    34     402
+
+Variables Summary
+
+Number of Variables in Common: 34.
+
+Observation Summary
+
+Observation      Base   Compare
+First Obs           1         1
+Last  Obs         402       402
+
+Number of Observations in Common: 402.
+Total Number of Observations Read from ADAM.ADAE: 402.
+Total Number of Observations Read from QC.ADAE: 402.
+
+Number of Observations with Some Compared Variables Unequal: 0.
+Number of Observations with All Compared Variables Equal: 402.
+
+NOTE: No unequal values were found. All values compared are exactly equal.

@@ -1,0 +1,18 @@
+1                                              The SAS System                     16:31
+
+NOTE: Copyright (c) 2016-2023 SAS Institute Inc., Cary, NC, USA.
+NOTE: SAS (r) Proprietary Software 9.4 (TS1M7)
+NOTE: This session is executing on the X64_10PRO platform.
+
+NOTE: SAS initialization used:
+      real time           0.31 seconds
+      cpu time            0.20 seconds
+
+1          %include "programs/tlf/t_14_2_03_respond.sas";
+
+NOTE: There were 25104 observations read from the data set ADAM.ADQS.
+NOTE: The data set WORK.SRC has 0 observations and 26 variables.
+NOTE: No observations in data set WORK.SRC.
+
+NOTE: The PROCEDURE MEANS printed no output because there were no observations.
+NOTE: The data set WORK.RES has 0 observations and 5 variables.

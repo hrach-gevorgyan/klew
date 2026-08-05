@@ -1,0 +1,40 @@
+                                       The COMPARE Procedure
+        Comparison of ADAM.ADSL with QC.ADSL
+                (Method=EXACT)
+
+Data Set Summary
+
+Dataset                        Created          Modified  NVar    NObs
+ADAM.ADSL                      14JUN24:15:02:11  14JUN24:15:02:11    34     402
+QC.ADSL                        14JUN24:15:11:48  14JUN24:15:11:48    34     402
+
+Variables Summary
+
+Number of Variables in Common: 34.
+
+Observation Summary
+
+Observation      Base   Compare
+First Obs           1         1
+Last  Obs         402       402
+
+Number of Observations in Common: 402.
+Total Number of Observations Read from ADAM.ADSL: 402.
+Total Number of Observations Read from QC.ADSL: 402.
+
+Number of Observations with Some Compared Variables Unequal: 1.
+Number of Observations with All Compared Variables Equal: 401.
+
+Values Comparison Summary
+
+Number of Variables Compared with All Observations Equal: 33.
+Number of Variables Compared with Some Observations Unequal: 1.
+Total Number of Values which Compare Unequal: 1.
+
+Variables with Unequal Values
+
+Variable  Type  Len  Ndif  MaxDif
+TRT01P    CHAR   20     1
+
+||     Base Value    Compare Value
+1 XYZ 10 mg     XYZ 20 mg

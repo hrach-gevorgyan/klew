@@ -1,0 +1,69 @@
+# Klew configuration for XYZ001.
+#
+# Checked in with the study, so a run in validation and a run in production
+# read the same settings and a report can be reproduced from the repository
+# alone.
+
+# ---------------------------------------------------------------- layout ---
+#
+# Where this study keeps things. Note for whoever reads this next: there is no
+# `sdtm`, `adam` or `tlf` key. Klew's vocabulary is setup / macros / programs /
+# qc / output / logs, so the three production folders are all `programs` and
+# the run-order card infers its phases from data dependencies rather than from
+# the folder a file sits in. That works here because the dependencies are
+# real; it is worth knowing before trusting phase labels on a study where they
+# are not.
+[layout]
+setup    = ["config"]
+macros   = ["macros"]
+programs = ["programs/sdtm", "programs/adam", "programs/tlf", "programs/drivers", "transfer"]
+qc       = ["qc"]
+logs     = ["logs"]
+output   = ["output", "listings"]
+
+# --------------------------------------------------------------- outputs ---
+#
+# Every table and listing goes out through %make_table, which opens the ODS
+# destination and names the file. Without this Klew sees no deliverables at
+# all for this study and reports the entire output folder as files nothing
+# builds — true, useless, and fifty-two rows long.
+[[outputs.macros]]
+name       = "make_table"
+file_param = "out"
+kind       = "rtf"
+
+# --------------------------------------------------------------- roles -----
+#
+# How this study marks QC. PROC COMPARE needs no configuration; the library
+# and the naming convention do, because a library called `qc` does not mean QC
+# in every study.
+[roles]
+qc_libraries = ["qc"]
+qc_patterns  = ["qc_"]
+
+# --------------------------------------------------------------- rules -----
+
+[rules.RISK001]
+# Left at the shipped default. The exclusion below is the right tool for a
+# hub that is the design working; raising the threshold would also hide the
+# hubs that are not.
+fan_in_threshold = 10.0
+# ADSL is excluded by default. DM is the SDTM equivalent: every domain merges
+# USUBJID from it, which is what DM is for.
+ignore_entities = ["SDTM.DM"]
+
+[rules.DUP001]
+# The TLF programs share a genuine shell structure, so the default reports
+# every table against every other. Raised to the size of a real copied
+# derivation.
+min_tokens = 120.0
+
+[rules.DOC002]
+# The study standard: a header, a purpose and a parameter list on any macro
+# longer than this.
+min_lines = 15.0
+
+[rules.FMT002]
+# $SITEGRP lives in the site catalogue maintained by data management and is
+# not part of this study's format library. Known, and deliberate.
+ignore_entities = ["$SITEGRP"]

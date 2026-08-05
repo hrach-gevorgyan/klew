@@ -1,0 +1,23 @@
+1                                              The SAS System                     16:41
+
+NOTE: Copyright (c) 2016-2023 SAS Institute Inc., Cary, NC, USA.
+NOTE: SAS (r) Proprietary Software 9.4 (TS1M7)
+NOTE: This session is executing on the X64_10PRO platform.
+
+NOTE: SAS initialization used:
+      real time           0.31 seconds
+      cpu time            0.20 seconds
+
+1          %include "programs/tlf/t_14_2_07_sens.sas";
+
+ERROR: Physical file does not exist, D:\studies\xyz001\macros\m_tipping_point.sas.
+ERROR: Cannot open %INCLUDE file macros/m_tipping_point.sas.
+
+NOTE: There were 402 observations read from the data set ADAM.ADQS.
+
+ERROR: Apparent invocation of macro TIPPING_POINT not resolved.
+ERROR 180-322: Statement is not valid or it is used out of proper order.
+
+NOTE: The SAS System stopped processing this step because of errors.
+WARNING: The data set WORK.TIPPED may be incomplete.  When this step was stopped
+         there were 0 observations and 0 variables.

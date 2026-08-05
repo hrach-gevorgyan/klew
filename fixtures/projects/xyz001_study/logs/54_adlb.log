@@ -1,0 +1,26 @@
+1                                              The SAS System                     15:02
+
+NOTE: Copyright (c) 2016-2023 SAS Institute Inc., Cary, NC, USA.
+NOTE: SAS (r) Proprietary Software 9.4 (TS1M7)
+NOTE: This session is executing on the X64_10PRO platform.
+
+NOTE: SAS initialization used:
+      real time           0.31 seconds
+      cpu time            0.20 seconds
+
+1          %include "programs/adam/54_adlb.sas";
+
+NOTE: There were 42188 observations read from the data set SDTM.LB.
+NOTE: There were 402 observations read from the data set ADAM.ADSL.
+
+WARNING: Variable BTOXGRL is uninitialized.
+NOTE: Variable ANRIND is uninitialized.
+NOTE: Character values have been converted to numeric values at the places
+      given by: (Line):(Column).
+      118:22
+NOTE: Invalid numeric data, LBSTRESC='<0.5' , at line 118 column 22.
+NOTE: The data set ADAM.ADLB has 42188 observations and 38 variables.
+
+NOTE: DATA statement used (Total process time):
+      real time           2.18 seconds
+      cpu time            1.94 seconds

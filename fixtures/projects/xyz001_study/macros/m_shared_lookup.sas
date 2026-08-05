@@ -11,7 +11,7 @@
   this file for %shared_lookup. Neither will compile alone and whichever is
   submitted first sees the other half-defined.
   ----------------------------------------------------------------------------*/
-%include "&root/macros/m_shared_derive.sas";
+%include "macros/m_shared_derive.sas";
 
 %macro shared_lookup(data=, term=, dict=, out=);
 

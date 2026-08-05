@@ -7,7 +7,7 @@
   ----------------------------------------------------------------------------
   Includes m_shared_lookup.sas, which includes this file. See the note there.
   ----------------------------------------------------------------------------*/
-%include "&root/macros/m_shared_lookup.sas";
+%include "macros/m_shared_lookup.sas";
 
 %macro derive_soc_order(data=, out=);
 

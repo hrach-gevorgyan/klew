@@ -1,0 +1,18 @@
+1                                              The SAS System                     14:34
+
+NOTE: Copyright (c) 2016-2023 SAS Institute Inc., Cary, NC, USA.
+NOTE: SAS (r) Proprietary Software 9.4 (TS1M7)
+NOTE: This session is executing on the X64_10PRO platform.
+
+1          %include "programs/tlf/f_15_03_km.sas";
+
+NOTE: There were 770 observations read from the data set WORK.SRC.
+NOTE: The data set WORK.RES has 110 observations and 12 variables.
+NOTE: DATA statement used (Total process time):
+      real time           1.40 seconds
+      cpu time            0.98 seconds
+
+NOTE: SAS Institute Inc., SAS Campus Drive, Cary, NC USA 27513-2414
+NOTE: The SAS System used:
+      real time           2.50 seconds
+      cpu time            1.78 seconds

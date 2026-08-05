@@ -1,0 +1,23 @@
+1                                              The SAS System                     14:26
+
+NOTE: Copyright (c) 2016-2023 SAS Institute Inc., Cary, NC, USA.
+NOTE: SAS (r) Proprietary Software 9.4 (TS1M7)
+NOTE: This session is executing on the X64_10PRO platform.
+
+NOTE: SAS initialization used:
+      real time           0.31 seconds
+      cpu time            0.20 seconds
+
+1          %include "programs/sdtm/26_eg.sas";
+
+NOTE: There were 8442 observations read from the data set RAW.ECG.
+NOTE: The data set WORK.EG_RAW has 8442 observations and 12 variables.
+
+WARNING: MERGE statement has more than one data set with repeats of BY values.
+NOTE: There were 8442 observations read from the data set WORK.EG_NAMED.
+NOTE: There were 402 observations read from the data set SDTM.DM.
+NOTE: The data set SDTM.EG has 9106 observations and 15 variables.
+
+NOTE: DATA statement used (Total process time):
+      real time           0.44 seconds
+      cpu time            0.31 seconds

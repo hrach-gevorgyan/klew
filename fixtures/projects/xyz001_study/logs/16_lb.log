@@ -1,0 +1,27 @@
+1                                              The SAS System                     14:24
+
+NOTE: Copyright (c) 2016-2023 SAS Institute Inc., Cary, NC, USA.
+NOTE: SAS (r) Proprietary Software 9.4 (TS1M7)
+NOTE: This session is executing on the X64_10PRO platform.
+
+NOTE: SAS initialization used:
+      real time           0.31 seconds
+      cpu time            0.20 seconds
+
+1          %include "programs/sdtm/16_lb.sas";
+
+NOTE: There were 42188 observations read from the data set RAW.LABS.
+NOTE: The data set WORK.LB_RAW has 42188 observations and 24 variables.
+
+ERROR: File REF.LAB_UNITS.DATA does not exist.
+ERROR: The SAS System stopped processing this step because of errors.
+NOTE: The SAS System stopped processing this step because of errors.
+WARNING: The data set WORK.LB_CONV may be incomplete.  When this step was stopped there
+         were 0 observations and 0 variables.
+
+NOTE: PROCEDURE SQL used (Total process time):
+      real time           0.04 seconds
+      cpu time            0.03 seconds
+
+NOTE: The SAS System stopped processing this step because of errors.
+NOTE: The data set SDTM.LB has 0 observations and 26 variables.

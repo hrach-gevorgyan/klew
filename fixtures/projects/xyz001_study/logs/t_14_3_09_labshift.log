@@ -1,0 +1,19 @@
+1                                              The SAS System                     16:52
+
+NOTE: Copyright (c) 2016-2023 SAS Institute Inc., Cary, NC, USA.
+NOTE: SAS (r) Proprietary Software 9.4 (TS1M7)
+NOTE: This session is executing on the X64_10PRO platform.
+
+NOTE: SAS initialization used:
+      real time           0.31 seconds
+      cpu time            0.20 seconds
+
+1          %include "programs/tlf/t_14_3_09_labshift.sas";
+
+NOTE: There were 42188 observations read from the data set ADAM.ADLB.
+
+WARNING: Format $SITEGRP not found or couldn't be loaded for variable SITEGRP.
+NOTE: The data set WORK.RES has 240 observations and 6 variables.
+
+NOTE: PROCEDURE PRINTTO used (Total process time):
+      real time           0.00 seconds
