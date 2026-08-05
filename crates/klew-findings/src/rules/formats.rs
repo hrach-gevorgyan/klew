@@ -5,7 +5,7 @@
 //! each file is correct on its own — only the pair is wrong, and which one
 //! wins depends on run order.
 
-use std::collections::BTreeMap;
+use std::collections::{BTreeMap, BTreeSet};
 
 use klew_model::{EntityKind, Evidence, FindingCategory, RuleId, Severity, SourceSpan};
 
@@ -41,25 +41,44 @@ impl Rule for DuplicateFormat {
     }
 
     fn evaluate(&self, context: &AnalysisContext) -> Vec<Draft> {
-        // Where each format name is defined. A name defined once is the
-        // ordinary case and produces nothing.
-        let mut sites: BTreeMap<String, Vec<SourceSpan>> = BTreeMap::new();
+        // Where each format name is defined, and what each definition says.
+        //
+        // The contents are the point. This rule used to report any name with
+        // more than one definition, and its remedy then asked the reader to
+        // "compare the value lists" — the tool naming a check and handing it
+        // back. A shared catalogue included from two places, or a `proc
+        // format` repeated so a program can be submitted on its own, is
+        // ordinary: nothing depends on which one runs last, because they say
+        // the same thing.
+        let mut sites: BTreeMap<String, Vec<(SourceSpan, u64)>> = BTreeMap::new();
 
         for fact in context.programs.iter().flat_map(|p| p.parsed.facts.iter()) {
-            if let klew_sas::Fact::DefinesFormat { name, at, .. } = fact {
+            if let klew_sas::Fact::DefinesFormat {
+                name, at, content, ..
+            } = fact
+            {
                 sites
                     .entry(name.to_ascii_uppercase())
                     .or_default()
-                    .push(*at);
+                    .push((*at, *content));
             }
         }
 
         sites
             .into_iter()
-            .filter(|(_, spans)| spans.len() > 1)
+            // Two definitions that agree are not a disagreement, however many
+            // times the format is defined.
+            .filter(|(_, defs)| {
+                defs.iter()
+                    .map(|(_, content)| *content)
+                    .collect::<BTreeSet<_>>()
+                    .len()
+                    > 1
+            })
             .filter(|(name, _)| !context.is_ignored("FMT001", name))
-            .map(|(name, mut spans)| {
-                spans.sort_by_key(|s| (s.file.0, s.line_start));
+            .map(|(name, mut defs)| {
+                defs.sort_by_key(|(s, _)| (s.file.0, s.line_start));
+                let spans: Vec<SourceSpan> = defs.iter().map(|(s, _)| *s).collect();
                 let places: Vec<String> = spans
                     .iter()
                     .map(|s| format!("{}:{}", context.file_path(s.file), s.line_start))
@@ -72,19 +91,18 @@ impl Rule for DuplicateFormat {
                         definitions: spans.clone(),
                     },
                 )
-                .title(format!(
-                    "The format {name} is defined in more than one place"
-                ))
+                .title(format!("The format {name} is defined two different ways"))
                 .labelled(format!("{name} — {}", places.join(", ")))
                 .detail(
-                    "Whichever definition runs last is the one a table uses, so what the \
-                     output says depends on run order rather than on the spec. Each file \
-                     reads correctly on its own, which is what makes this hard to find.",
+                    "The definitions do not agree, so whichever runs last is the one a table \
+                     uses and what the output says depends on run order rather than on the \
+                     spec. Each file reads correctly on its own, which is what makes this \
+                     hard to find.",
                 )
                 .remedy(
-                    "Compare the value lists. If they agree, delete all but one. If they do \
-                     not, the outputs built with each are labelled differently — decide which \
-                     is right before anything ships.",
+                    "Open both and decide which is right. The outputs already built with each \
+                     are labelled differently, so this is a question about what has shipped \
+                     as well as about the code.",
                 );
 
                 for span in spans.iter().skip(1) {

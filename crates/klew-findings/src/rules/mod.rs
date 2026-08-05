@@ -32,7 +32,6 @@ pub fn all() -> Vec<Box<dyn Rule>> {
         Box::new(risk::UnparseableProgram),
         Box::new(driver::DriverOrder),
         Box::new(maintainability::DuplicatedBlock),
-        Box::new(maintainability::NearDuplicateBlock),
         Box::new(maintainability::DeadMacro),
         Box::new(driver::UnreachableProgram),
         Box::new(maintainability::HardcodedPath),

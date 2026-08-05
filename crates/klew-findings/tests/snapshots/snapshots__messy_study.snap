@@ -43,7 +43,7 @@ expression: "render(\"messy_study\")"
 
 [Problem/Medium] DUP001 The same ~23 lines of code appear in 2 places @ 15:36
   When a spec changes, every copy has to be edited. The one that gets missed is the most common source of two outputs that disagree.
-  do: Pull the block into one macro and call it from each place. If the copies already differ slightly, the differences are the parameters.
+  do: Pull the block into one macro and call it from each place. Where the copies already differ, check whether the differences are really parameters — a shared macro with a flag for every difference is worse than two honest copies.
 
 [Problem/Medium] RISK003 macros/mstd_setup.sas and macros/mstd_util.sas depend on each other in a loop @ 9:1
   macros/mstd_setup.sas needs macros/mstd_util.sas needs macros/mstd_setup.sas. Whichever runs first sees the other half-defined, so this works today only by accident of call order.

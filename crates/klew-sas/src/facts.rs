@@ -98,6 +98,14 @@ pub enum Fact {
         /// values in one file and five in another is a real difference, and
         /// the count is what shows it without opening both.
         value_count: u32,
+        /// A hash of the value list itself, with spacing and case normalised.
+        ///
+        /// `value_count` alone cannot tell `"M" = "Male"` from `"M" = "M"`, and
+        /// that is the pair worth catching: two definitions of one format, the
+        /// same size, and a table built with each says something different.
+        /// FMT001 reports a name only where the definitions actually disagree,
+        /// so it needs the contents rather than a measure of them.
+        content: u64,
         at: SourceSpan,
     },
     /// A format applied in a `FORMAT` statement.

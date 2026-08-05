@@ -136,7 +136,7 @@ script, from an interactive submit, or whose driver also builds a dataset has
 none — and the rule returned nothing, which the report printed as a pass. Three
 of Klew's own five fixtures were being told the run order was fine by a check
 that had never seen an order. It now reports as not run, with the reason.
-### DUP001 — Identical code in two programs
+### DUP001 — The same code in more than one place (exact or renamed)
 **Severity:** Medium
 **Detects:** Normalized token sequences of ≥ N tokens (default 50) appearing in more than one location.
 **Evidence:** clone group ID, token count, all occurrence spans
@@ -205,7 +205,7 @@ comparison.
 **Detects:** Macro with more than N parameters (default 10).
 
 ### MAINT002 — IF/DO nesting deeper than the limit
-**Severity:** Medium
+**Severity:** Low
 **Detects:** Nesting depth above threshold (default 5).
 
 ---
@@ -257,18 +257,6 @@ A bare `proc printto;` restores the default destination and does not fire — it
 is how a program *ends* a redirect, and flagging it would report the fix rather
 than the fault.
 **Why it matters:** The log is what proves a run happened and what it did. In a regulated setting it is the artefact an inspector asks for, and these remove part of it. `NODATE` and `NONUMBER` change page furniture rather than evidence, and do not fire — that is the near-miss.
-
-### DUP002 — Near-identical code (copied, then edited)
-**Severity:** Medium
-**Detects:** Blocks that hash identically once identifiers are folded as well as literals.
-**Threshold:** `DUP002.min_tokens` (default 120 — much longer than DUP001's, because folding names is far more aggressive and at short lengths every `data x; set y; run;` matches every other).
-**Why it matters:** DUP001 finds exact copies. This finds the other half — the block copied and renamed throughout, which is how a second endpoint usually gets written. SAS keywords are never folded, so a data step still cannot match a PROC SQL.
-
-Groups already reported by DUP001 are excluded, so duplication is never counted twice.
-
-## Safeguards
-
-Operations where the code compiles, the log is clean, and the result is wrong or unrecoverable. That is why these outrank style.
 
 ### SAFE001 — DATA and SET name the same dataset
 **Severity:** High

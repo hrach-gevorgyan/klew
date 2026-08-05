@@ -1,7 +1,7 @@
 //! Rules about settings and comparisons — the things that decide how the rest
 //! of the code behaves, and whether a check proves anything.
 
-use std::collections::BTreeMap;
+use std::collections::{BTreeMap, BTreeSet};
 
 use klew_model::{Evidence, FindingCategory, RuleId, Severity, SourceSpan};
 
@@ -70,6 +70,21 @@ impl Rule for InconsistentOptions {
         settings
             .into_iter()
             .filter(|(_, values)| values.len() > 1)
+            // Between programs, which is what the rule is named for. A file
+            // that sets an option, runs a step and sets it back is managing
+            // its own scope — and it is exactly what this rule's remedy tells
+            // people to do, so reporting it punished the prescribed fix. Two
+            // *files* disagreeing is the real case: OPTIONS is sticky, so the
+            // behaviour then depends on run order and neither file says so.
+            .filter(|(_, values)| {
+                values
+                    .values()
+                    .flatten()
+                    .map(|span| span.file)
+                    .collect::<BTreeSet<_>>()
+                    .len()
+                    > 1
+            })
             .filter(|(name, _)| !context.is_ignored("GPP020", name))
             .filter_map(|(name, values)| {
                 let mut places: Vec<(String, SourceSpan)> = values

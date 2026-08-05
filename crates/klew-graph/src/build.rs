@@ -248,6 +248,10 @@ pub fn build(programs: &[ProgramInput]) -> ProjectGraph {
                     name,
                     value_count,
                     at,
+                    // The graph carries the format as an entity; whether two
+                    // definitions of it agree is FMT001's question, not the
+                    // lineage graph's.
+                    content: _,
                 } => {
                     let format_id =
                         registry.intern(EntityKind::Format, name, name, Resolution::Literal);

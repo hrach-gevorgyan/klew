@@ -1025,9 +1025,25 @@ impl<'a> Extractor<'a> {
         // many values the entry has.
         let value_count = (span_index..to).filter(|i| self.text_at(*i) == "=").count() as u32;
 
+        // The value list itself, so FMT001 can tell a format defined twice
+        // from a format defined twice *differently*. Significant tokens only,
+        // uppercased: the same entry rewrapped or recased is the same entry,
+        // and reporting it as a disagreement is how the rule came to fire on
+        // every shared format catalogue that was included from two places.
+        let mut hasher = std::collections::hash_map::DefaultHasher::new();
+        for index in (span_index + 1)..to {
+            let text = self.text_at(index);
+            if text.trim().is_empty() {
+                continue;
+            }
+            std::hash::Hash::hash(&text.to_ascii_uppercase(), &mut hasher);
+        }
+        let content = std::hash::Hasher::finish(&hasher);
+
         self.facts.push(Fact::DefinesFormat {
             name: name.to_ascii_uppercase(),
             value_count,
+            content,
             at: self.span_of(span_index),
         });
     }
