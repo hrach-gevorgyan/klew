@@ -176,11 +176,17 @@ from another macro variable (`&root./listings`), and a plain word.
 **Why it matters:** The single most common reason a study won't run on another machine, which directly impairs reproducibility.
 
 ### HARD003 — A subject written into the code
-**Severity:** High
+**Severity:** Critical
 **Detects:** A subject identifier — `usubjid`, `subjid`, `subjectid`,
 `subject`, `patid`, `patientid` — compared against a string literal in a
 condition: `if`, `else if`, `where`, `until`, `while`. The `in (…)` form is
 reported once per subject.
+**Why Critical:** the number in the output did not come from the database.
+That is not a step somebody redoes — it is a value in a submitted table that
+no query, no listing and no reconciliation against the data will ever
+explain, because the code put it there. It is also invisible in review: the
+line reads like ordinary derivation logic and the log says nothing.
+
 **Why it matters:** Somebody finds one subject wrong the week before a data
 cut, patches it in the derivation, and the patch ships. It applies to every
 run after it, whatever the raw data says by then, and nothing in the output

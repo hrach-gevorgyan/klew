@@ -434,7 +434,7 @@ impl Rule for HardcodedSubject {
         FindingCategory::Risk
     }
     fn default_severity(&self) -> Severity {
-        Severity::High
+        Severity::Critical
     }
 
     fn evaluate(&self, context: &AnalysisContext) -> Vec<Draft> {
