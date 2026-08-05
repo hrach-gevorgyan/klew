@@ -336,6 +336,18 @@ impl Rule for StaleComplexProgram {
         Severity::Low
     }
 
+    /// Staleness is measured from the file's date. A checkout that did not
+    /// preserve modification times gives every program the same unknown age
+    /// — and the rule, correctly refusing to guess, then produced nothing,
+    /// which the report printed as "nothing here is stale".
+    fn cannot_check(&self, context: &AnalysisContext) -> Option<String> {
+        context
+            .metrics
+            .values()
+            .all(|m| m.last_modified.is_none())
+            .then(|| "no file dates were available, so nothing could be aged".to_string())
+    }
+
     fn evaluate(&self, context: &AnalysisContext) -> Vec<Draft> {
         let complexity_threshold = context.thresholds.count("RISK004.complexity_threshold", 20);
         let comment_threshold = context

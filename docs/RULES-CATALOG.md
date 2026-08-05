@@ -521,6 +521,22 @@ purpose.
 3. **Acknowledge uncertainty.** Where a rule is heuristic (DEAD001, DEAD002, DEAD004), the text says so. Overclaiming destroys trust faster than missing a finding.
 4. **No individual attribution.** Per D010 — findings describe code, never people.
 5. **Suppressible.** Every rule can be disabled or have its severity overridden in `klew.toml`. Users know their codebase better than the defaults do.
+
+6. **A check that could not look says so.** `Rule::cannot_check()` returns why a
+   rule cannot be applied to this study — no driver to read an order from, no
+   logs, no files from a run, no `PROC COMPARE`, no file dates. The report shows
+   it as *not checked* with the reason, never as a pass.
+
+   Thirteen rules had the bug this exists to prevent, and the shape was always
+   the same: a guard that returns nothing, which the checklist prints as
+   `pass`. On `clean_study` — the fixture whose entire purpose is to test that
+   Klew stays quiet on good code — **13 of 45 checks were reporting a pass they
+   had never earned**, including `LOG001`, which told a reader the logs were
+   clean while the Run logs card on the same page said no logs had been given.
+
+   The guards themselves were right. A study with no `logs/` folder is not a
+   study whose programs all failed. What was wrong was calling the silence a
+   result.
 6. **No number nobody believes.** Cost estimation was removed in D019: `1.15 hours of technical debt for an entire codebase` is not credible, and one disbelieved number on a page takes the rest of the page with it. A rule may say a thing is expensive; it may not put an hour figure on it without calibration that does not yet exist.
 
 ## Configuration

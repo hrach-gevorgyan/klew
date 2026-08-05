@@ -301,6 +301,14 @@ impl Rule for OrphanedArtifact {
         Severity::Medium
     }
 
+    /// A log belonging to no program is a question about logs. Given none,
+    /// there are no orphans and no answer either.
+    fn cannot_check(&self, context: &AnalysisContext) -> Option<String> {
+        (!has_any(context, ArtifactKind::Log)).then(|| {
+            "no logs were given — point Klew at the run's log folder with --logs".to_string()
+        })
+    }
+
     fn evaluate(&self, context: &AnalysisContext) -> Vec<Draft> {
         // Logs only. A log is named for the program that wrote it, always —
         // that is the one naming convention SAS itself enforces, so a log with
@@ -392,6 +400,14 @@ impl Rule for EmptyArtifact {
     }
     fn default_severity(&self) -> Severity {
         Severity::Critical
+    }
+
+    /// No files from a run at all is not the same as no empty ones.
+    fn cannot_check(&self, context: &AnalysisContext) -> Option<String> {
+        context
+            .artifacts
+            .is_empty()
+            .then(|| "no files from a run were found, so there was nothing to measure".to_string())
     }
 
     fn evaluate(&self, context: &AnalysisContext) -> Vec<Draft> {

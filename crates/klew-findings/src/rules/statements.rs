@@ -255,6 +255,18 @@ pub struct Compare {
     pub at: SourceSpan,
 }
 
+/// Whether this study runs any `PROC COMPARE` at all.
+///
+/// The three QC rules all judge comparisons. A study with none has no
+/// unfair ones, no unread ones and no copied checkers — all true, all
+/// useless, and printed as three passes. Whether a study has independent
+/// checking at all is a different question, and QC coverage answers it.
+pub fn runs_no_comparison(context: &crate::context::AnalysisContext) -> bool {
+    context
+        .programs
+        .iter()
+        .all(|program| compares_in(program).is_empty())
+}
 /// Every `PROC COMPARE` step in a program.
 pub fn compares_in(program: &ProgramView) -> Vec<Compare> {
     let source = &program.lexed.source;

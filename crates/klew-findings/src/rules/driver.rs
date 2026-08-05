@@ -274,6 +274,15 @@ impl Rule for UnreachableProgram {
         Severity::Low
     }
 
+    /// Which programs nothing runs is a question about a driver. Without
+    /// one, every program in the study is unreached and none of them is a
+    /// finding — so the rule returned nothing, and the report called it a
+    /// pass.
+    fn cannot_check(&self, context: &AnalysisContext) -> Option<String> {
+        driver_steps(context)
+            .is_empty()
+            .then(|| "no driver found, so there is nothing to be left out of".to_string())
+    }
     fn evaluate(&self, context: &AnalysisContext) -> Vec<Draft> {
         let drivers = driver_steps(context);
         // With no driver at all there is nothing to be absent from, and every

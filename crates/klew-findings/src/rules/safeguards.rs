@@ -419,6 +419,14 @@ impl Rule for QcIndependence {
         Severity::High
     }
 
+    /// Says so rather than passing. A study with no comparison has no bad
+    /// one, which is true and not an answer.
+    fn cannot_check(&self, context: &AnalysisContext) -> Option<String> {
+        crate::rules::statements::runs_no_comparison(context).then(|| {
+            "this study runs no PROC COMPARE, so there was no comparison to judge".to_string()
+        })
+    }
+
     fn evaluate(&self, context: &AnalysisContext) -> Vec<Draft> {
         let review = context.thresholds.get("QC010.review_ratio", 0.50);
         let notable = context.thresholds.get("QC010.notable_ratio", 0.25);
