@@ -234,6 +234,14 @@ pub struct CheckSummary {
     /// looked at one.
     #[serde(default)]
     pub skipped_because: Option<String>,
+    /// Entries in this rule's `ignore_entities` that matched nothing.
+    ///
+    /// A typo in a suppression list leaves a study believing a rule is
+    /// switched off while it keeps firing. The list is echoed back in every
+    /// report, which makes it look confirmed — so the entries that did not
+    /// bite have to be named.
+    #[serde(default)]
+    pub unmatched_ignores: Vec<String>,
 }
 
 /// How severe a log line is, in Klew's reading rather than SAS's.

@@ -49,6 +49,13 @@ pub struct AnalysisContext<'a> {
     pub severity_overrides: BTreeMap<String, Severity>,
     /// Entity names a rule was told to ignore, by rule ID.
     pub ignores: BTreeMap<String, Vec<String>>,
+    /// Ignore entries that have suppressed something during this run.
+    ///
+    /// Interior mutability because rules take the context by shared
+    /// reference, and the alternative — threading a mutable accumulator
+    /// through every rule — would put bookkeeping in forty-five signatures
+    /// to answer one question the registry asks once.
+    pub consumed_ignores: std::cell::RefCell<std::collections::BTreeSet<(String, String)>>,
     /// Logs from a real run, where Klew was given any. Empty means none were
     /// provided — which is not the same as a clean run, and the rules that
     /// read this must not treat it as one.
@@ -119,8 +126,27 @@ impl<'a> AnalysisContext<'a> {
     /// legitimately enormous fan-in in every study, and an allowlist is how a
     /// site says so once rather than dismissing the finding every time.
     pub fn is_ignored(&self, rule: &str, name: &str) -> bool {
-        self.ignores
-            .get(rule)
-            .is_some_and(|names| names.iter().any(|n| n.eq_ignore_ascii_case(name)))
+        let Some(names) = self.ignores.get(rule) else {
+            return false;
+        };
+        let Some(hit) = names.iter().find(|n| n.eq_ignore_ascii_case(name)) else {
+            return false;
+        };
+
+        // Recorded so the report can tell an entry that suppressed something
+        // from one that matched nothing. Without this, a rule that filters
+        // internally consumes the entry silently and the central pass, seeing
+        // nothing left to drop, calls a working suppression broken.
+        self.consumed_ignores
+            .borrow_mut()
+            .insert((rule.to_string(), hit.clone()));
+        true
+    }
+
+    /// Whether this entry has already suppressed something, anywhere.
+    pub fn ignore_was_used(&self, rule: &str, name: &str) -> bool {
+        self.consumed_ignores
+            .borrow()
+            .contains(&(rule.to_string(), name.to_string()))
     }
 }

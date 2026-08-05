@@ -518,6 +518,7 @@ fn audit_result() -> AuditResult {
             instances: 4,
             ran: true,
             skipped_because: None,
+            unmatched_ignores: Vec::new(),
         }],
         logs: Vec::new(),
         artifacts: Vec::new(),

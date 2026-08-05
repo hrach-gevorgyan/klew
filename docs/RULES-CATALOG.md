@@ -520,7 +520,19 @@ purpose.
 2. **Always locatable.** Every finding has at least one `SourceSpan`.
 3. **Acknowledge uncertainty.** Where a rule is heuristic (DEAD001, DEAD002, DEAD004), the text says so. Overclaiming destroys trust faster than missing a finding.
 4. **No individual attribution.** Per D010 — findings describe code, never people.
-5. **Suppressible.** Every rule can be disabled or have its severity overridden in `klew.toml`. Users know their codebase better than the defaults do.
+5. **Suppressible, and the suppression has to work.** Every rule can be
+   disabled or have its severity overridden in `klew.toml`, and
+   `ignore_entities` is applied **centrally**, once, after a rule has run.
+
+   It used to be each rule's job to ask, and nineteen of the forty-five never
+   did — so `[rules.DOC001] ignore_entities = [...]` parsed, appeared in the
+   report's own configuration snapshot, and did nothing. A study could carry
+   a suppression list for years, see it echoed back in every report, and be
+   reading findings it believed it had switched off.
+
+   An entry that matches nothing is named in the report
+   (`CheckSummary.unmatched_ignores`). A typo in a suppression list is the
+   silent pass one config file further out.
 
 6. **A check that could not look says so.** `Rule::cannot_check()` returns why a
    rule cannot be applied to this study — no driver to read an order from, no

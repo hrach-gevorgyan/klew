@@ -150,6 +150,7 @@ pub fn context_for<'a>(
     let metrics: HashMap<_, _> = project.analysis.entity_metrics.iter().cloned().collect();
 
     AnalysisContext {
+        consumed_ignores: Default::default(),
         graph: &project.graph,
         programs,
         metrics,

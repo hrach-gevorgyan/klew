@@ -208,6 +208,7 @@ pub fn run(
         crate::artifacts::collect(root, &options.other_paths, &config.layout, &program_paths);
 
     let context = AnalysisContext {
+        consumed_ignores: Default::default(),
         graph: &graph,
         programs: program_views,
         metrics: analysis.entity_metrics.iter().cloned().collect(),

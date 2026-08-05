@@ -63,6 +63,7 @@ pub fn evaluate_with_checks(
                 instances: 0,
                 ran: false,
                 skipped_because: Some("switched off in klew.toml".to_string()),
+                unmatched_ignores: Vec::new(),
             });
             continue;
         }
@@ -79,11 +80,26 @@ pub fn evaluate_with_checks(
                 instances: 0,
                 ran: false,
                 skipped_because: Some(why),
+                unmatched_ignores: Vec::new(),
             });
             continue;
         }
 
         let drafts = aggregate(rule.as_ref(), rule.evaluate(context), context);
+
+        /* Suppression, applied once for every rule.
+         *
+         * Nineteen of the forty-five never called `is_ignored`, so a study's
+         * `ignore_entities` list parsed, appeared in the report's own
+         * configuration snapshot, and did nothing. Asking each rule to
+         * remember is what produced nineteen that did not; asking once here
+         * means a new rule cannot forget.
+         *
+         * The rules that already ask keep asking. Filtering something twice
+         * removes it once, and a rule matching on a name the central pass
+         * cannot see — an option name, a libref — still needs its own call.
+         */
+        let (drafts, unmatched) = suppress(drafts, context, &name);
 
         // Occurrences, not cards. A card standing for sixteen dead macros is
         // sixteen instances of the check, and counting it as one would make
@@ -102,6 +118,7 @@ pub fn evaluate_with_checks(
             instances: occurrences as u32,
             ran: true,
             skipped_because: None,
+            unmatched_ignores: unmatched,
         });
 
         for draft in drafts {
@@ -291,4 +308,67 @@ pub fn count_by_category(
         *counts.entry(finding.category).or_insert(0) += 1;
     }
     counts
+}
+
+/// Drops the drafts a study has asked not to see, and reports the entries
+/// that matched nothing.
+///
+/// Matching is on the instance label and on the title, case-insensitively,
+/// by containment — a study writes `programs/legacy.sas` or `UNUSED_THING`
+/// and means the finding that names it. Exact equality would fail on every
+/// rule whose label carries a count or a suffix, which is most of them.
+fn suppress(
+    drafts: Vec<Aggregated>,
+    context: &AnalysisContext,
+    rule: &str,
+) -> (Vec<Aggregated>, Vec<String>) {
+    let Some(names) = context.ignores.get(rule) else {
+        return (drafts, Vec::new());
+    };
+    if names.is_empty() {
+        return (drafts, Vec::new());
+    }
+
+    let mut used: std::collections::BTreeSet<String> = std::collections::BTreeSet::new();
+    let matches = |text: &str, name: &str| {
+        text.to_ascii_lowercase()
+            .contains(&name.to_ascii_lowercase())
+    };
+
+    let mut kept = Vec::new();
+    for mut draft in drafts {
+        // An aggregated card: drop the instances named, keep the rest.
+        if !draft.instances.is_empty() {
+            draft.instances.retain(|instance| {
+                match names.iter().find(|name| matches(&instance.label, name)) {
+                    Some(name) => {
+                        used.insert(name.clone());
+                        false
+                    }
+                    None => true,
+                }
+            });
+            if draft.instances.is_empty() {
+                continue;
+            }
+            kept.push(draft);
+            continue;
+        }
+
+        match names.iter().find(|name| matches(&draft.draft.title, name)) {
+            Some(name) => {
+                used.insert(name.clone());
+            }
+            None => kept.push(draft),
+        }
+    }
+
+    // Either path counts: the twenty-six rules that filter internally
+    // consume an entry before it ever reaches this pass.
+    let unmatched = names
+        .iter()
+        .filter(|name| !used.contains(*name) && !context.ignore_was_used(rule, name))
+        .cloned()
+        .collect();
+    (kept, unmatched)
 }

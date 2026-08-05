@@ -3093,6 +3093,49 @@
         )
       );
     }
+
+    /* Suppressions that bit nothing.
+     *
+     * A study's ignore list is echoed back in this report, which makes it
+     * look confirmed. An entry with a typo in it leaves somebody believing a
+     * rule is switched off for one file while it keeps firing, and until now
+     * nothing on the page said otherwise. */
+    var stale = [];
+    (DATA.checks || []).forEach(function (check) {
+      (check.unmatched_ignores || []).forEach(function (name) {
+        stale.push({ rule: check.rule, name: name });
+      });
+    });
+
+    if (stale.length) {
+      var host = section(
+        "Suppressions that matched nothing",
+        "Named in klew.toml under ignore_entities, and nothing in this study answers to them. Either the name is wrong, or what it referred to has gone — and either way the rule is still reporting everything else."
+      );
+      var body = el("tbody");
+      stale.forEach(function (row) {
+        body.appendChild(
+          el("tr", {}, [
+            el("td", { class: "mono tight", text: row.rule }),
+            el("td", { class: "mono tight warnish", text: row.name }),
+            el("td", { class: "pad" }),
+          ])
+        );
+      });
+      host.appendChild(
+        el("table", { class: "grid grid-hug" }, [
+          el("thead", {}, [
+            el("tr", {}, [
+              el("th", { class: "tight", text: "Rule" }),
+              el("th", { class: "tight", text: "Name in klew.toml" }),
+              el("th", { class: "pad" }),
+            ]),
+          ]),
+          body,
+        ])
+      );
+      root.appendChild(host);
+    }
   }
 
   // ================================================== THE PIPELINE DIAGRAM
