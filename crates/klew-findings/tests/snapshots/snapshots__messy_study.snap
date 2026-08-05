@@ -72,10 +72,10 @@ expression: "render(\"messy_study\")"
   do: One line for what it does, and one line per parameter saying what a valid value looks like.
 
 [Problem/Info] EFF001 2 redundant sorts @ 33:1
-  Sorted by `usubjid aestdtc` at line 33, then by the same variables again at line 37, and nothing changes the dataset in between. The second sort does no work. On a large dataset that is real run time for nothing.
-  do: Delete the sort at line 37.
-  - SDTM.AE @ programs/02_sdtm_ae.sas:33
-  - WORK.AE_LISTING @ programs/13_listing_ae.sas:9
+  Sorted by the same variables twice with nothing changing the dataset in between, so the second sort does no work. On a large dataset that is real run time for nothing.
+  do: Delete the second sort of each pair.
+  - SDTM.AE — by `usubjid aestdtc`, line 33 then line 37 @ programs/02_sdtm_ae.sas:33
+  - WORK.AE_LISTING — by `trt01p usubjid aestdtc`, line 9 then line 13 @ programs/13_listing_ae.sas:9
 
 [Limitation/High] TRACE001 2 dataset names that could not be followed @ 15:8
   The name is only known while the job runs. Lineage stops here: the flow is real, it just cannot be traced from the source.

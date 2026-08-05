@@ -128,20 +128,23 @@ fn the_unreached_program_rule_runs_when_there_is_a_driver() {
 }
 
 #[test]
-fn staleness_skips_when_no_file_has_a_date() {
-    // `load_files(.., None, ..)` is a checkout with no modification times,
-    // which is what an archive or some CI checkouts give. The rule correctly
-    // refuses to guess an age — and then reported that nothing was stale.
+fn a_missing_file_date_costs_a_clause_not_the_finding() {
+    // This asserted that RISK004 skipped when no file carried a modification
+    // time, which was right for a rule whose whole subject was age: refusing
+    // to guess and then reporting "nothing is stale" would have been a claim
+    // it never earned.
+    //
+    // RISK004 is now part of RISK002, and age is one clause on the row rather
+    // than the finding itself. So the same checkout — `load_files(.., None,
+    // ..)`, an archive or a CI checkout with no times — must cost that clause
+    // and nothing else. Skipping the whole check here would hide a complex,
+    // uncommented program because the filesystem was unhelpful.
     let found = checks(vec![("programs/01_build.sas", PLAIN)]);
-    let check = check(&found, "RISK004");
+    let check = check(&found, "RISK002");
 
-    assert!(!check.ran);
     assert!(
-        check
-            .skipped_because
-            .as_deref()
-            .is_some_and(|why| why.contains("date")),
-        "{:?}",
+        check.ran,
+        "complexity and comments are both readable without a file date: {:?}",
         check.skipped_because
     );
 }

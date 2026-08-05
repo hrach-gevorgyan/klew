@@ -29,7 +29,6 @@ pub fn all() -> Vec<Box<dyn Rule>> {
         Box::new(risk::SinglePointOfFailure),
         Box::new(risk::ComplexityHotspot),
         Box::new(risk::CircularDependency),
-        Box::new(risk::StaleComplexProgram),
         Box::new(risk::UnparseableProgram),
         Box::new(driver::DriverOrder),
         Box::new(maintainability::DuplicatedBlock),

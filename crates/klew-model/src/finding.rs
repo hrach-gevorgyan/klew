@@ -314,13 +314,6 @@ pub enum Evidence {
         threshold: f32,
         loc: u32,
     },
-    /// RISK004 — complex, undocumented and untouched. Per D010 this describes
-    /// the program and never the person who wrote it.
-    StaleComplexProgram {
-        complexity: u32,
-        comment_ratio: f32,
-        days_since_modified: u32,
-    },
     /// RISK005 — Klew's own coverage: what it could not read.
     UnparseableProgram {
         diagnostics: u32,

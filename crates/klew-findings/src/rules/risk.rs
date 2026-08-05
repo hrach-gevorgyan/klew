@@ -99,6 +99,19 @@ impl Rule for SinglePointOfFailure {
     }
 }
 
+/// How many months since the file was last written, where the filesystem said.
+///
+/// `None` where it did not say. A checkout that does not preserve modification
+/// times gives every program the same unknown age, and a guessed one on the row
+/// would be worse than a row without it.
+fn months_untouched(context: &AnalysisContext, metrics: &klew_model::EntityMetrics) -> Option<u32> {
+    let modified = metrics.last_modified?;
+    let days = ((context.now - modified).max(0) as f32) / 86_400.0;
+    let months = (days / 30.44) as u32;
+    // Under a year is ordinary maintenance and says nothing.
+    (months >= 12).then_some(months)
+}
+
 /// Datasets whose high fan-in is the study's design working, not a risk.
 ///
 /// ADSL is read by every table in every study built this way — that is what a
@@ -209,6 +222,19 @@ fn creates_a_dataset(program: &crate::context::ProgramView, span: klew_model::So
 }
 
 /// RISK002 — complex *and* undocumented. Either alone is usually fine.
+///
+/// **RISK004 merged in.** It asked the same two questions with the same two
+/// default thresholds — complexity over 20, comments under 5% — and added a
+/// third, whether the file had been left alone for a year. That made it a
+/// strict subset: every RISK004 finding was necessarily a RISK002 finding
+/// about the same file, so one aged, branchy, uncommented program produced two
+/// cards at two severities, and a third from DOC003. A reader counted three
+/// problems and there was one.
+///
+/// How long it has been untouched is a fact *about* this finding, not a second
+/// finding, so it goes on the row. Per D010 the row describes the program and
+/// never the person who wrote it: there is no author in the evidence and none
+/// in the text.
 pub struct ComplexityHotspot;
 
 impl Rule for ComplexityHotspot {
@@ -220,6 +246,12 @@ impl Rule for ComplexityHotspot {
     }
     fn looks_for(&self) -> &'static str {
         "Programs whose logic is intricate and which carry almost no comments saying what it does"
+    }
+    fn aggregation(&self) -> crate::rule::Aggregation {
+        crate::rule::Aggregation::PerRule
+    }
+    fn thing(&self) -> &'static str {
+        "complex programs with almost no comments"
     }
     fn category(&self) -> FindingCategory {
         FindingCategory::Risk
@@ -262,24 +294,29 @@ impl Rule for ComplexityHotspot {
                         "{} has a lot of branching and almost no comments",
                         program.path
                     ))
-                    .detail(format!(
-                        "{} decision points and only {:.0}% comment lines. Either alone is \
-                         fine; together they mean the next reader has to reconstruct the logic \
-                         from the code.",
+                    // Each program's own numbers on its own row, including how
+                    // long it has been untouched — which was RISK004's whole
+                    // finding and is a fact about this one rather than a second
+                    // one (D035).
+                    .labelled(format!(
+                        "{} — {} decision points, {:.0}% comments{}",
+                        program.path,
                         metrics.cyclomatic_complexity,
                         metrics.comment_ratio * 100.0,
+                        months_untouched(context, metrics)
+                            .map(|m| format!(", untouched {m} months"))
+                            .unwrap_or_default()
                     ))
+                    .detail(
+                        "Intricate logic with nothing saying what it does. Either alone is \
+                         fine; together they mean the next reader has to reconstruct the \
+                         logic from the code, and a program left alone for a long time has \
+                         nobody currently holding it in mind.",
+                    )
                     .remedy(
                         "You do not need to rewrite it. Add a short header saying what it \
                          produces and what the tricky conditions are, and comment the two or \
                          three branches you would have to explain out loud to a colleague.",
-                    )
-                    .severity(
-                        if metrics.cyclomatic_complexity >= complexity_threshold * 2 {
-                            Severity::High
-                        } else {
-                            Severity::Medium
-                        },
                     )
                     .about(program.entity)
                     .build(),
@@ -369,105 +406,6 @@ impl Rule for CircularDependency {
                          to reach into the other.",
                     )
                     .about_all(cycle)
-                    .build(),
-                )
-            })
-            .collect()
-    }
-}
-
-/// RISK004 — complex, undocumented and untouched.
-///
-/// Per D010 this describes the program, never the person who wrote it. There
-/// is no author in the evidence and none in the text.
-pub struct StaleComplexProgram;
-
-impl Rule for StaleComplexProgram {
-    fn id(&self) -> RuleId {
-        RuleId::new("RISK004")
-    }
-    fn name(&self) -> &'static str {
-        "Complex program not edited in a long time"
-    }
-    fn looks_for(&self) -> &'static str {
-        "Intricate programs left unchanged for months, which are the most expensive to reopen"
-    }
-    fn category(&self) -> FindingCategory {
-        FindingCategory::Risk
-    }
-    fn default_severity(&self) -> Severity {
-        Severity::Low
-    }
-
-    /// Staleness is measured from the file's date. A checkout that did not
-    /// preserve modification times gives every program the same unknown age
-    /// — and the rule, correctly refusing to guess, then produced nothing,
-    /// which the report printed as "nothing here is stale".
-    fn cannot_check(&self, context: &AnalysisContext) -> Option<String> {
-        context
-            .metrics
-            .values()
-            .all(|m| m.last_modified.is_none())
-            .then(|| "no file dates were available, so nothing could be aged".to_string())
-    }
-
-    fn evaluate(&self, context: &AnalysisContext) -> Vec<Draft> {
-        let complexity_threshold = context.thresholds.count("RISK004.complexity_threshold", 20);
-        let comment_threshold = context
-            .thresholds
-            .get("RISK004.comment_ratio_threshold", 0.05);
-        let months = context.thresholds.get("RISK004.months_untouched", 12.0);
-        let stale_after_days = months * 30.44;
-
-        context
-            .programs
-            .iter()
-            .filter_map(|program| {
-                let metrics = context.metrics_of(program.entity)?;
-                // No file date means this rule has nothing to say. Silence is
-                // the honest output, not a finding based on a guessed age.
-                let modified = metrics.last_modified?;
-                let days = ((context.now - modified).max(0) as f32) / 86_400.0;
-
-                if metrics.cyclomatic_complexity < complexity_threshold
-                    || metrics.comment_ratio >= comment_threshold
-                    || days < stale_after_days
-                {
-                    return None;
-                }
-
-                let span = context
-                    .graph
-                    .entity(program.entity)
-                    .and_then(|e| e.defined_at)
-                    .or_else(|| first_span_of(context, program.file))?;
-
-                Some(
-                    DraftBuilder::at(
-                        span,
-                        Evidence::StaleComplexProgram {
-                            complexity: metrics.cyclomatic_complexity,
-                            comment_ratio: metrics.comment_ratio,
-                            days_since_modified: days as u32,
-                        },
-                    )
-                    .title(format!(
-                        "Nobody has opened {} in {} months, and it is complicated",
-                        program.path,
-                        (days / 30.44) as u32
-                    ))
-                    .detail(format!(
-                        "{} decision points, {:.0}% comments, untouched for {} months. Nobody \
-                         currently holds it in mind and the code does not explain itself.",
-                        metrics.cyclomatic_complexity,
-                        metrics.comment_ratio * 100.0,
-                        (days / 30.44) as u32
-                    ))
-                    .remedy(
-                        "Cheapest insurance in the study: half an hour reading it now, while \
-                         there is no deadline, and a header written down while it is fresh.",
-                    )
-                    .about(program.entity)
                     .build(),
                 )
             })

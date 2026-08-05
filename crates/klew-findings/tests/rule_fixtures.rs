@@ -71,11 +71,6 @@ const CASES: &[Case] = &[
     },
     // Two years old, which is past the twelve-month default.
     Case {
-        rule: "RISK004",
-        thresholds: &[],
-        age_seconds: 63_072_000,
-    },
-    Case {
         rule: "RISK005",
         thresholds: &[],
         age_seconds: 0,

@@ -1870,4 +1870,48 @@ fn is_builtin_format(name: &str) -> bool {
         | "qtr" | "time" | "timeampm" | "tod" | "weekdate" | "weekday" | "worddate"
         | "year" | "yymmdd" | "yymmddx" | "yymm" | "yymon" | "yyq" | "yyqr"
     ) || bare.starts_with("nl")
+        || is_iso_8601(bare)
+        || is_dated_with_separator(bare)
+}
+
+/// `B8601DA`, `E8601DT`, `IS8601DZ` and the rest of the family.
+///
+/// What every SDTM `--DTC` variable is written with, and the gap that had
+/// FMT002 reporting eight built-ins out of ten on one ordinary program. Each
+/// prefix carries a dozen suffixes — `DA`, `DT`, `DN`, `TM`, `DZ`, `LZ` and
+/// more — so this matches the shape rather than enumerating them, which is how
+/// the gap happened the first time. The `8601` is four digits and cannot
+/// collide with a study format name.
+fn is_iso_8601(bare: &str) -> bool {
+    let rest = bare
+        .strip_prefix("is")
+        .or_else(|| bare.strip_prefix('b'))
+        .or_else(|| bare.strip_prefix('e'));
+
+    rest.is_some_and(|rest| rest.starts_with("8601"))
+}
+
+/// `YYMMDDN`, `MMDDYYD`, `DDMMYYP` — the trailing letter picks the separator.
+///
+/// Only `x` was recognised, which is arbitrary: `b`, `c`, `d`, `n`, `p` and `s`
+/// are the same format with a different character between the parts, and none
+/// of them makes it user-defined.
+fn is_dated_with_separator(bare: &str) -> bool {
+    let Some(stem) = bare.get(..6) else {
+        return false;
+    };
+    if !matches!(stem, "yymmdd" | "mmddyy" | "ddmmyy") {
+        return false;
+    }
+    matches!(
+        bare.get(6..),
+        Some("")
+            | Some("b")
+            | Some("c")
+            | Some("d")
+            | Some("n")
+            | Some("p")
+            | Some("s")
+            | Some("x")
+    )
 }

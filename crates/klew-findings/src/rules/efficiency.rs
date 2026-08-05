@@ -79,15 +79,24 @@ impl Rule for RedundantSort {
                             "{} is sorted twice by the same variables",
                             sort.dataset
                         ))
-                        .labelled(sort.dataset.clone())
-                        .detail(format!(
-                            "Sorted by `{}` at line {}, then by the same variables again at \
-                             line {}, and nothing changes the dataset in between. The second \
-                             sort does no work. On a large dataset that is real run time for \
-                             nothing.",
-                            sort.by, first.line_start, sort.span.line_start
+                        // Both line numbers and the keys go on the row. This
+                        // card covers every redundant sort in the study, and
+                        // the detail used to quote the first one's lines while
+                        // the remedy said "Delete the sort at line 37" — about
+                        // a card whose second row was a different dataset in a
+                        // different program at line 9. A reader following it
+                        // deletes the wrong line, which is worse than a card
+                        // that says nothing (D035).
+                        .labelled(format!(
+                            "{} — by `{}`, line {} then line {}",
+                            sort.dataset, sort.by, first.line_start, sort.span.line_start
                         ))
-                        .remedy(format!("Delete the sort at line {}.", sort.span.line_start))
+                        .detail(
+                            "Sorted by the same variables twice with nothing changing the \
+                             dataset in between, so the second sort does no work. On a large \
+                             dataset that is real run time for nothing.",
+                        )
+                        .remedy("Delete the second sort of each pair.")
                         .about(entity.id)
                         .build(),
                     );

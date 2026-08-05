@@ -119,19 +119,28 @@ Fan-in relative to the project's own distribution was considered instead of a fi
 ### RISK002 — Complex program with few comments
 **Severity:** Low
 **Detects:** Cyclomatic complexity above threshold (default 20) combined with comment ratio below threshold (default 0.05).
-**Why it matters:** Complex and undocumented together is the combination that makes code unmaintainable and unhandoverable. Either alone is usually fine.
+**Evidence:** the complexity and the comment ratio; each row also carries how
+long the file has been untouched, where the filesystem said and where that is
+a year or more.
+**Why it matters:** Complex and undocumented together is the combination that makes code unmaintainable and unhandoverable. Either alone is usually fine. A program left alone for a long time on top of that has nobody currently holding it in mind.
+**Why RISK004 was merged in:** it asked these same two questions with these
+same two defaults and added a third — whether the file had been left alone for
+a year — which made it a strict subset. One aged, branchy, uncommented program
+produced a RISK002 card, a RISK004 card and a DOC003 card, at three severities.
+A reader counted three problems and there was one. How long a file has been
+untouched is a fact about this finding, not a second finding, so it is a clause
+on the row.
+**Where the date is missing:** the clause is omitted and the finding still
+reports. A checkout that does not preserve modification times must cost the
+clause, not the whole check — RISK004 correctly skipped in that case, because
+age was its entire subject, and skipping here would hide a complex uncommented
+program because the filesystem was unhelpful.
 
 ### RISK003 — Two programs that %include each other
 **Severity:** Medium
 **Detects:** A strongly connected component of size > 1 in the call or include graph.
 **Evidence:** the cycle as an ordered entity list
 **Why it matters:** Makes execution order undefined and refactoring hazardous.
-
-### RISK004 — Complex program not edited in a long time
-**Severity:** Low
-**Detects:** High complexity + no documentation + not modified in over N months (default 12).
-**Requires:** file mtime, optionally git.
-**Note:** Never attribute to an author. Per D010 this reports on the *program*, not the person. The finding says "this program is complex, undocumented, and untouched," never "X wrote this."
 
 ### RISK005 — Unclosed quote or comment, so the rest of the file was not read
 **Kind:** Limitation
