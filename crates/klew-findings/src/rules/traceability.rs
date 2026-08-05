@@ -206,6 +206,18 @@ fn remedy_for(reason: UnresolvableReason) -> &'static str {
     }
 }
 
+/// Whether a dataset name sits in the temporary library.
+///
+/// A one-part name is WORK too: `set summary;` and `set work.summary;` are the
+/// same dataset, and SAS resolves the bare form against WORK before anything
+/// else.
+fn is_work(name: &str) -> bool {
+    match name.split_once('.') {
+        Some((library, _)) => library.eq_ignore_ascii_case("WORK"),
+        None => true,
+    }
+}
+
 /// Whether an `%include` target leaves the study, as written.
 ///
 /// The graph interns any include it cannot match to a program as an
@@ -419,6 +431,15 @@ impl Rule for ExternalInput {
             let Some(dataset) = context.graph.entity(edge.to) else {
                 continue;
             };
+            // WORK cannot be a starting input. It is emptied at the end of
+            // every session, so nothing in it came from outside the study, and
+            // `set work.never_built;` with no writer anywhere is a program
+            // reading nothing — a deleted step, a typo, or a dependency on
+            // something somebody ran by hand. Listing it under "nothing to fix
+            // if that is expected" is the worst place for it.
+            if is_work(&dataset.name) {
+                continue;
+            }
             // An unresolvable name is TRACE001's business; reporting it here
             // as well would double-count the same gap.
             if !matches!(dataset.resolution, Resolution::Literal)

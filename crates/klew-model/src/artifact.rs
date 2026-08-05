@@ -41,8 +41,18 @@ impl ArtifactKind {
         match extension.to_ascii_lowercase().as_str() {
             "log" => Some(ArtifactKind::Log),
             "lst" => Some(ArtifactKind::Listing),
+            // `xml` is here for define.xml, which is a required deliverable in
+            // a CDISC submission and was invisible without it — not an
+            // artifact at all, so RUN004 could not report a zero-byte one, and
+            // an empty define.xml looks exactly like a success to anyone
+            // checking the file is there.
+            //
+            // `txt` is deliberately absent. Some shops do ship tables as text,
+            // but an output folder also collects readme and transfer notes,
+            // and a zero-byte one of those would be a false Critical — the
+            // badge that has to stay trustworthy above all the others.
             "rtf" | "pdf" | "xpt" | "png" | "jpg" | "jpeg" | "csv" | "xlsx" | "html" | "docx"
-            | "sas7bdat" => Some(ArtifactKind::Output),
+            | "xml" | "sas7bdat" => Some(ArtifactKind::Output),
             _ => None,
         }
     }
