@@ -156,12 +156,17 @@ impl Rule for UndocumentedMacro {
                         Evidence::UndocumentedMacro { name: name.clone() },
                     )
                     .title(format!("%{name} has no comment explaining it"))
-                    .labelled(format!("%{name}"))
-                    .detail(format!(
-                        "{lines} lines with nothing saying what it does or what to pass it. \
-                         Every caller has to read the body to find out.{}",
-                        ""
-                    ))
+                    // The size goes on the row. This card covers every
+                    // undocumented macro in the study, so quoting one of
+                    // them in the detail states its length of all of them
+                    // (D035) — and the size is the whole basis for deciding
+                    // which to write up first, which is the one thing a
+                    // reader could not see.
+                    .labelled(format!("%{name} — {lines} lines"))
+                    .detail(
+                        "Nothing says what it does or what to pass it, so every caller has to \
+                         read the body to find out.",
+                    )
                     .remedy(
                         "One line for what it does, and one line per parameter saying what a \
                          valid value looks like.",

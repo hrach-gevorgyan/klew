@@ -51,7 +51,7 @@ fn expects_a_log<'a>(context: &'a AnalysisContext<'a>, program: &ProgramView<'a>
 /// This is the macro-library shape, and it has to be read from block structure
 /// rather than from the entity's role: roles are attached when the report is
 /// assembled, so a rule reading `entity.role` always sees `None` (D031).
-fn is_macro_library(program: &ProgramView) -> bool {
+pub(crate) fn is_macro_library(program: &ProgramView) -> bool {
     let top_level_steps = program
         .parsed
         .blocks

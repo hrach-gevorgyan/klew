@@ -528,12 +528,16 @@ impl Rule for ExcessiveParameters {
                         Evidence::ExcessiveParameters { count, threshold },
                     )
                     .title(format!("%{name} takes {count} parameters"))
-                    .detail(format!(
-                        "Defined at line {} of {}. Every call site has to get all {count} \
-                         right, and with this many it is easy to pass one in the wrong \
-                         position or leave one at a default nobody checked.",
-                        block.span.line_start, program.path
-                    ))
+                    // The macro and its count go on the row. The rows here
+                    // were a bare `file:line` and did not name the macro at
+                    // all, while the detail quoted the first one's line and
+                    // parameter count as though it described the card (D035).
+                    .labelled(format!("%{name} — {count} parameters"))
+                    .detail(
+                        "Every call site has to get all of them right, and with this many it \
+                         is easy to pass one in the wrong position or leave one at a default \
+                         nobody checked.",
+                    )
                     .remedy(format!(
                         "Look at what the callers actually pass. If most of them repeat the \
                          same handful of values, those belong in a wrapper macro rather than \

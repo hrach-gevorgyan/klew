@@ -60,16 +60,15 @@ expression: "render(\"messy_study\")"
   - %LEGACY_FLAGS @ macros/m_unused_legacy.sas:10
   - %DTC2NUM @ macros/mstd_util.sas:19
 
-[Problem/Low] DEAD004 4 programs nothing runs @ 1:1
+[Problem/Low] DEAD004 3 programs nothing runs @ 1:1
   Not reached from programs/15_run_all.sas, directly or through anything it includes. Fine for a one-off; not fine if it was meant to be in the production run, because then a deliverable is quietly missing.
   do: Decide which it is. If it belongs in the run, add it to the driver in the right place. If it does not, move it out of the programs folder so the next person does not have to work this out again.
-  - macros/m_unused_legacy.sas @ macros/m_unused_legacy.sas:1
   - programs/16_adhoc_20240115.sas @ programs/16_adhoc_20240115.sas:1
   - programs/17_driver_call_execute.sas @ programs/17_driver_call_execute.sas:1
   - programs/18_import_external.sas @ programs/18_import_external.sas:1
 
 [Problem/Low] DOC002 %CHECK_DUP has no comment explaining it @ 1:1
-  15 lines with nothing saying what it does or what to pass it. Every caller has to read the body to find out.
+  Nothing says what it does or what to pass it, so every caller has to read the body to find out.
   do: One line for what it does, and one line per parameter saying what a valid value looks like.
 
 [Problem/Info] EFF001 2 redundant sorts @ 33:1

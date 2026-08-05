@@ -316,6 +316,13 @@ impl Rule for UnreachableProgram {
             .programs
             .iter()
             .filter(|program| !reachable.contains(&program.entity))
+            // A macro library is `%include`d, never run, so no driver reaches
+            // it and none should. "Nothing runs macros/m_legacy.sas" is true
+            // and means nothing — and it was a second row about a file
+            // DEAD001 had already covered better, with a summary naming the
+            // whole file as retirable. Same helper RUN001 uses to decide a
+            // file has nothing for a log to record.
+            .filter(|program| !crate::rules::run_evidence::is_macro_library(program))
             .filter(|program| !context.is_ignored("DEAD004", program.path))
             .filter_map(|program| {
                 let span = crate::rules::risk::first_span_of(context, program.file)?;
