@@ -261,12 +261,23 @@
    *
    * The long ones close themselves once built — see `fold` — because a menu
    * that opens on fifty-one rows of table has buried whatever came after it. */
-  function section(title, blurb) {
+  /* A section, foldable, with the count on its header.
+   *
+   * `count` is for a card whose blurb already states a number. Without it the
+   * badge is the number of rows rendered inside, which is right for most
+   * cards and wrong for any card holding a "list all of them" expander: "What
+   * the run produced" showed 185 on the header — every row including the ones
+   * behind the expander — beside a sentence reading "161 files in the output
+   * and log folders". Two numbers for one card, and nothing saying why they
+   * differ. */
+  function section(title, blurb, count) {
     var host = el("details", { class: "block", open: "" });
-    var head = el("summary", {}, [
-      el("h2", { text: title || "" }),
-      el("span", { class: "block-count" }),
-    ]);
+    var badge = el("span", { class: "block-count" });
+    if (count !== undefined && count !== null) {
+      badge.textContent = String(count);
+      host.setAttribute("data-counted", "1");
+    }
+    var head = el("summary", {}, [el("h2", { text: title || "" }), badge]);
     host.appendChild(head);
     if (blurb) host.appendChild(el("p", { class: "blurb", text: blurb }));
     return host;
@@ -286,7 +297,11 @@
       var block = blocks[i];
       var rows = block.querySelectorAll(FILTER_UNITS).length;
       var counter = block.querySelector(".block-count");
-      if (counter && rows) counter.textContent = String(rows);
+      // A card that was given its own count keeps it. Overwriting it with the
+      // rendered row total is what put 185 beside a sentence saying 161.
+      if (counter && rows && !block.getAttribute("data-counted")) {
+        counter.textContent = String(rows);
+      }
       /* Rows the reader would have to open something else to reach do not
        * count towards folding. A three-line summary with sixty files behind a
        * "list all of them" expander is a short section, and folding it because
@@ -828,8 +843,18 @@
     );
 
     if (!items.length) {
+      // "Found none" is a claim about the check, not about this list. A
+      // Limitation outside Traceability is kept out of the worklist on
+      // purpose — RISK005 is a statement about Klew's own coverage, not work
+      // for a programmer — but the check still found something, and the badge
+      // beside this line says so. Printing "Klew looked and found none" under
+      // a badge reading "2 findings" is the one thing a checklist must never
+      // do, because the checklist is what somebody signs.
       host.appendChild(
-        el("p", { class: "check-empty", text: passWords(check) })
+        el("p", {
+          class: "check-empty",
+          text: check.ran && check.instances ? elsewhereWords(check) : passWords(check),
+        })
       );
       return host;
     }
@@ -871,6 +896,17 @@
       );
     }
     return "Klew looked and found none: " + (check.looks_for || check.name) + ".";
+  }
+
+  /* The check found something, and the rows for it are not on this card.
+   * Says where they are rather than pretending there were none. */
+  function elsewhereWords(check) {
+    return (
+      plural(check.instances, "finding") +
+      ", shown with what Klew could not follow rather than as work to do: " +
+      (check.looks_for || check.name) +
+      "."
+    );
   }
 
   /* Rank. Four bands, and within a band the order the rules produced.
@@ -2594,7 +2630,8 @@
 
     var host = section(
       "What the run produced",
-      plural(artifacts.length, "file") + " in the output and log folders."
+      plural(artifacts.length, "file") + " in the output and log folders.",
+      artifacts.length
     );
 
     var body = el("tbody");

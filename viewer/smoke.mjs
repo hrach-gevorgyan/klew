@@ -230,6 +230,54 @@ function run(path) {
     failures.push("the rule list renders no rule identifiers");
   }
 
+  // No screen may say a check found nothing when the data says it found
+  // something.
+  //
+  // RISK005 did exactly that: the badge beside the line read "2 findings" and
+  // the body underneath read "Klew looked and found none". Its findings are
+  // Limitations outside Traceability, which the worklist drops on purpose, and
+  // the empty list was read as an empty result. A checklist is what somebody
+  // signs, so a false pass on it is the worst thing this page can print — and
+  // it survived every structural check because the page rendered perfectly.
+  const foundSomething = new Map(
+    (data.checks ?? [])
+      .filter((c) => c.ran && c.instances > 0)
+      .map((c) => [c.name ?? c.rule, { rule: c.rule, instances: c.instances }])
+  );
+
+  // Walked as a tree rather than searched as text: the rendered pages are
+  // stored as serialized DOM, so a substring window cannot tell a claim under
+  // one check's line from the same words three checks further down.
+  const everyText = (node, into) => {
+    if (node?._text && String(node._text).trim()) into.push(String(node._text).trim());
+    for (const child of node?.children ?? []) everyText(child, into);
+    return into;
+  };
+  const walkChecks = (node) => {
+    if (node?.tagName === "details") {
+      const texts = everyText(node, []);
+      const claimsNone = texts.some((t) => t.includes("found none"));
+      if (claimsNone) {
+        for (const [name, check] of foundSomething) {
+          if (texts.some((t) => t === name)) {
+            // One message per rule, not one per menu it appears on.
+            const said = `${check.rule} found ${check.instances}, and its row says "found none"`;
+            if (!failures.includes(said)) failures.push(said);
+          }
+        }
+      }
+    }
+    for (const child of node?.children ?? []) walkChecks(child);
+  };
+  for (const tab of [...found.tabs, ...found.footLinks]) {
+    try {
+      tab.click();
+    } catch {
+      continue;
+    }
+    walkChecks(found.main);
+  }
+
   // The wording is the product here, and it is the one thing no assertion can
   // check. KLEW_SMOKE_TEXT=1 prints what a reader actually sees on each
   // screen, so the sentences can be read against a real project rather than
