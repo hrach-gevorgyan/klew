@@ -96,7 +96,7 @@ expression: "render(\"messy_study\")"
   - &evtsrc — set by call symput @ programs/09_adam_adtte.sas:15
   - &ttelib..&ttends — set by call symput @ programs/09_adam_adtte.sas:26
 
-[Limitation/High] TRACE005 programs/17_driver_call_execute.sas builds the code it runs, with call execute @ 14:4
+[Limitation/Medium] TRACE005 programs/17_driver_call_execute.sas builds the code it runs, with call execute @ 14:4
   The steps this program runs are assembled from data while it runs, so what it reads and writes is not in the source and cannot be. Everything shown for this program is what Klew could see around the generated part, not the whole of it.
   do: Nothing to fix — this is a technique, not a mistake. If the lineage through here has to be shown to somebody, the control table that drives it is the document that answers them, and a log from a real run is the only thing that proves what ran.
 

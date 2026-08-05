@@ -50,24 +50,24 @@ expression: "render(\"broken_study\")"
   - WORK.BEFORE_COMMENT @ programs/unterminated_comment.sas:1
   - WORK.FIRST @ programs/unterminated_string.sas:6
 
-[Limitation/High] RISK005 programs/infinite_recursion.sas could not be read to the end @ 7:1
-  Reading stopped part way through: macro PING calls itself; the body was walked once, not repeatedly. Anything below that point was not analysed, so problems there are absent from this report.
-  do: If SAS runs this file without complaint, this is a Klew bug worth reporting. If SAS also complains, the file has an unclosed quote or comment worth fixing regardless.
-
-[Limitation/High] RISK005 programs/unterminated_comment.sas could not be read to the end @ 5:1
-  Reading stopped part way through: block comment is never closed; the rest of the file is inside it. Anything below that point was not analysed, so problems there are absent from this report.
-  do: If SAS runs this file without complaint, this is a Klew bug worth reporting. If SAS also complains, the file has an unclosed quote or comment worth fixing regardless.
-
-[Limitation/High] RISK005 programs/unterminated_string.sas could not be read to the end @ 10:7
-  Reading stopped part way through: string literal is never closed; the rest of the file is inside it. Anything below that point was not analysed, so problems there are absent from this report.
-  do: If SAS runs this file without complaint, this is a Klew bug worth reporting. If SAS also complains, the file has an unclosed quote or comment worth fixing regardless.
-
 [Limitation/High] TRACE001 3 dataset names that could not be followed @ 19:9
   The name is only known while the job runs. Lineage stops here: the flow is real, it just cannot be traced from the source.
   do: Nothing to fix. If someone needs the lineage here proven, the answer is a log from a real run — static analysis cannot supply it.
   - &srclib..&target._&stamp — computed by %sysfunc @ programs/unresolvable.sas:19
   - &source — depends on a branch @ programs/unresolvable.sas:20
   - &&ds&i — built at run time @ programs/unresolvable.sas:27
+
+[Limitation/Medium] RISK005 programs/infinite_recursion.sas could not be read to the end @ 7:1
+  Reading stopped part way through: macro PING calls itself; the body was walked once, not repeatedly. Anything below that point was not analysed, so problems there are absent from this report.
+  do: If SAS runs this file without complaint, this is a Klew bug worth reporting. If SAS also complains, the file has an unclosed quote or comment worth fixing regardless.
+
+[Limitation/Medium] RISK005 programs/unterminated_comment.sas could not be read to the end @ 5:1
+  Reading stopped part way through: block comment is never closed; the rest of the file is inside it. Anything below that point was not analysed, so problems there are absent from this report.
+  do: If SAS runs this file without complaint, this is a Klew bug worth reporting. If SAS also complains, the file has an unclosed quote or comment worth fixing regardless.
+
+[Limitation/Medium] RISK005 programs/unterminated_string.sas could not be read to the end @ 10:7
+  Reading stopped part way through: string literal is never closed; the rest of the file is inside it. Anything below that point was not analysed, so problems there are absent from this report.
+  do: If SAS runs this file without complaint, this is a Klew bug worth reporting. If SAS also complains, the file has an unclosed quote or comment worth fixing regardless.
 
 [Limitation/Info] TRACE004 5 starting inputs to this study @ 16:11
   Read by this study and created somewhere else — raw data, a transfer, another study area, or a library set up before this code runs.

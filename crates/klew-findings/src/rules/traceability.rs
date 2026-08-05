@@ -460,7 +460,7 @@ impl Rule for GeneratedCode {
         FindingKind::Limitation
     }
     fn default_severity(&self) -> Severity {
-        Severity::High
+        Severity::Medium
     }
 
     fn evaluate(&self, context: &AnalysisContext) -> Vec<Draft> {
@@ -552,6 +552,63 @@ fn generated_calls(program: &ProgramView) -> Vec<(&'static str, klew_model::Sour
         };
         if next.text(source).eq_ignore_ascii_case("execute") {
             out.push(("call execute", token.span));
+        }
+    }
+
+    out.extend(written_programs(program));
+    out
+}
+
+/// A `file` statement whose destination is a `.sas` file.
+///
+/// The code generator this industry actually uses, and the one the rule was
+/// silent on. A `data _null_` step reads a control dataset, `put`s SAS
+/// statements into a file, and a `%include` runs what it just wrote:
+///
+/// ```text
+/// data _null_;
+///    set control.tableshells;
+///    file "&root/gen/run_tables.sas";
+///    put "%maketable(" id ");";
+/// run;
+/// %include "&root/gen/run_tables.sas";
+/// ```
+///
+/// Narrow on purpose. The signature is the extension, because a study writes a
+/// `.sas` file for no other reason — a `.csv` export, a `.txt` report and a
+/// transport file are all ordinary output and stay silent. `file log;` and
+/// `file print;` name a stream rather than a path and are not quoted at all,
+/// so they never reach the test.
+fn written_programs(program: &ProgramView) -> Vec<(&'static str, klew_model::SourceSpan)> {
+    let tokens = &program.lexed.tokens;
+    let source = &program.lexed.source;
+    let mut out = Vec::new();
+
+    let significant: Vec<usize> = (0..tokens.len())
+        .filter(|i| tokens.get(*i).is_some_and(|t| !t.is_trivia()))
+        .collect();
+
+    for (position, index) in significant.iter().enumerate() {
+        let Some(token) = tokens.get(*index) else {
+            continue;
+        };
+        if token.kind != TokenKind::Word || !token.text(source).eq_ignore_ascii_case("file") {
+            continue;
+        }
+        let Some(target) = significant
+            .get(position + 1)
+            .and_then(|i| tokens.get(*i))
+            .filter(|t| matches!(t.kind, klew_lexer::TokenKind::Str { .. }))
+        else {
+            continue;
+        };
+
+        let path = target
+            .text(source)
+            .trim_matches(|c| c == '"' || c == '\'')
+            .to_ascii_lowercase();
+        if path.ends_with(".sas") {
+            out.push(("a program it writes and includes", token.span));
         }
     }
 

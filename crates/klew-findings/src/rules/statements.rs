@@ -199,6 +199,43 @@ pub fn options_in(program: &ProgramView) -> Vec<OptionSetting> {
 /// destination, which is how a program *ends* a redirect. Firing on that would
 /// flag the fix rather than the fault, so only a `log=` counts.
 pub fn log_redirects(program: &ProgramView) -> Vec<SourceSpan> {
+    printto_targets(program)
+        .into_iter()
+        .filter(|target| target.stream == PrintToStream::Log)
+        .map(|target| target.at)
+        .collect()
+}
+
+/// Which output stream a `proc printto` sends somewhere else.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum PrintToStream {
+    /// `log=` — the run's log.
+    Log,
+    /// `print=` — the listing, where `PROC COMPARE` writes what differed.
+    Print,
+}
+
+/// A destination a program names for its own output.
+pub struct PrintToTarget {
+    pub stream: PrintToStream,
+    /// The filename as written, quotes stripped. May contain `&macro` text —
+    /// the caller decides what it can do with that.
+    pub path: String,
+    pub at: SourceSpan,
+}
+
+/// `proc printto log=… print=…;` — the output this program names for itself.
+///
+/// Read once and used twice. GPP021 asks whether the log went somewhere the
+/// run cannot be seen; RUN001 and RUN002 ask which file on disk belongs to
+/// this program. Both questions are answered by the same statement, and
+/// answering them separately is how RUN001 came to report "has no log" about a
+/// program whose log was sitting in the folder under the name the program
+/// itself had chosen.
+///
+/// A bare `proc printto;` names nothing — it restores the default destination,
+/// which is how a program *ends* a redirect — so it yields no target.
+pub fn printto_targets(program: &ProgramView) -> Vec<PrintToTarget> {
     let source = &program.lexed.source;
     let tokens = &program.lexed.tokens;
     let mut out = Vec::new();
@@ -215,15 +252,44 @@ pub fn log_redirects(program: &ProgramView) -> Vec<SourceSpan> {
             continue;
         };
 
-        let redirects = step.iter().enumerate().any(|(i, token)| {
-            token.text(source).eq_ignore_ascii_case("log")
-                && (i + 1..step.len())
-                    .find(|k| !step[*k].is_trivia())
-                    .is_some_and(|k| step[k].text(source) == "=")
-        });
+        for (i, token) in step.iter().enumerate() {
+            let word = token.text(source);
+            let stream = if word.eq_ignore_ascii_case("log") {
+                PrintToStream::Log
+            } else if word.eq_ignore_ascii_case("print") {
+                PrintToStream::Print
+            } else {
+                continue;
+            };
 
-        if redirects {
-            out.push(block.span);
+            // `log` has to be an option name, not a destination: `printto
+            // log;` and `file log;` both mention it and neither redirects.
+            let mut after = (i + 1..step.len()).filter(|k| !step[*k].is_trivia());
+            let Some(equals) = after.next().filter(|k| step[*k].text(source) == "=") else {
+                continue;
+            };
+            let _ = equals;
+
+            // The value may be quoted or a bare fileref. Only a quoted path
+            // names a file this code can look for on disk; a fileref was
+            // resolved by a `filename` statement Klew does not follow, so the
+            // target is recorded with an empty path and claims nothing.
+            let path = after
+                .next()
+                .and_then(|k| step.get(k))
+                .filter(|t| matches!(t.kind, TokenKind::Str { .. }))
+                .map(|t| {
+                    t.text(source)
+                        .trim_matches(|c| c == '"' || c == '\'')
+                        .to_string()
+                })
+                .unwrap_or_default();
+
+            out.push(PrintToTarget {
+                stream,
+                path,
+                at: block.span,
+            });
         }
     }
 

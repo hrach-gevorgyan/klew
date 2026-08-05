@@ -99,15 +99,81 @@ pub(crate) fn runs_proc_compare(program: &ProgramView) -> bool {
     )
 }
 
+/// The log or listing that belongs to this program.
+///
+/// Two ways a file can belong to a program, and a study uses whichever its
+/// submit method implies:
+///
+/// * **by stem** — a batch submit leaves `30_qc.log` beside `30_qc.sas`, and
+///   nothing in the source says so
+/// * **by redirect** — `proc printto log="qc_adsl_run1.log"` names the file in
+///   the program itself, and no stem matches
+///
+/// Only the first was checked. A shop using `printto` got "has no log" and
+/// "kept no listing" on every QC program, both High, with both files sitting
+/// in the folder. The redirect is read from the same statement GPP021 already
+/// reports.
 fn artifact_for<'a>(
     context: &'a AnalysisContext<'a>,
     program: &str,
     kind: ArtifactKind,
 ) -> Option<&'a klew_model::RunArtifact> {
-    context
+    if let Some(matched) = context
         .artifacts
         .iter()
         .find(|a| a.kind == kind && a.program.as_deref() == Some(program))
+    {
+        return Some(matched);
+    }
+
+    let view = context.programs.iter().find(|p| p.path == program)?;
+    let stream = match kind {
+        ArtifactKind::Log => crate::rules::statements::PrintToStream::Log,
+        ArtifactKind::Listing => crate::rules::statements::PrintToStream::Print,
+        _ => return None,
+    };
+
+    let named: Vec<String> = crate::rules::statements::printto_targets(view)
+        .into_iter()
+        .filter(|target| target.stream == stream && !target.path.is_empty())
+        .filter_map(|target| file_stem(&target.path))
+        .collect();
+
+    context
+        .artifacts
+        .iter()
+        .find(|a| a.kind == kind && file_stem(&a.path).is_some_and(|stem| named.contains(&stem)))
+}
+
+/// Whether any program in the study names this file in a `proc printto`.
+fn claimed_by_a_redirect(context: &AnalysisContext, path: &str, kind: ArtifactKind) -> bool {
+    let stream = match kind {
+        ArtifactKind::Log => crate::rules::statements::PrintToStream::Log,
+        ArtifactKind::Listing => crate::rules::statements::PrintToStream::Print,
+        _ => return false,
+    };
+    let Some(stem) = file_stem(path) else {
+        return false;
+    };
+
+    context.programs.iter().any(|program| {
+        crate::rules::statements::printto_targets(program)
+            .into_iter()
+            .any(|target| {
+                target.stream == stream && file_stem(&target.path).is_some_and(|s| s == stem)
+            })
+    })
+}
+
+/// The filename without directories or extension, lowercased.
+///
+/// Matching on the stem rather than the whole path because the redirect is
+/// written against the run's directories (`&outdir/qc.log`) and Klew sees the
+/// study's (`logs/qc.log`). The names agree; the paths never do.
+fn file_stem(path: &str) -> Option<String> {
+    let name = path.rsplit(['/', '\\']).next()?;
+    let stem = name.rsplit_once('.').map(|(s, _)| s).unwrap_or(name);
+    (!stem.is_empty()).then(|| stem.to_ascii_lowercase())
 }
 
 fn span_of(program: &ProgramView) -> klew_model::SourceSpan {
@@ -325,6 +391,13 @@ impl Rule for OrphanedArtifact {
             .iter()
             .filter(|a| a.kind == ArtifactKind::Log)
             .filter(|a| a.program.is_none())
+            // The other half of the redirect. A log named by `proc printto`
+            // matches no program's stem and so arrives here with no owner,
+            // which is precisely not an orphan — a program in this study
+            // asked for that name. Reporting it said "a log for a program
+            // that does not exist" about a log whose program is three lines
+            // above the statement that named it.
+            .filter(|a| !claimed_by_a_redirect(context, &a.path, ArtifactKind::Log))
             .filter(|a| !context.is_ignored("RUN003", &a.path))
             .collect();
 

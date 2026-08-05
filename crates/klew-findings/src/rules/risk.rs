@@ -432,7 +432,7 @@ impl Rule for UnparseableProgram {
         klew_model::FindingKind::Limitation
     }
     fn default_severity(&self) -> Severity {
-        Severity::High
+        Severity::Medium
     }
 
     fn evaluate(&self, context: &AnalysisContext) -> Vec<Draft> {

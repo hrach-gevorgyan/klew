@@ -63,7 +63,7 @@ problem rather than one occurrence, because the card may stand for fourteen.
 
 ### TRACE005 — A program that writes the code it runs
 **Kind:** Limitation
-**Severity:** High
+**Severity:** Medium
 **Detects:** `call execute(...)` or `dosubl(...)`.
 **Evidence:** the program, which form, how many occurrences
 **Why it matters:** The steps run are assembled from data while the program
@@ -113,7 +113,7 @@ Fan-in relative to the project's own distribution was considered instead of a fi
 
 ### RISK005 — Unparseable program
 **Kind:** Limitation
-**Severity:** High
+**Severity:** Medium
 **Detects:** A file that produced parse diagnostics severe enough that facts could not be reliably extracted.
 **Why it matters:** Honest reporting of Klew's own coverage. A user must know which parts of their project weren't analysed — a program with no findings because it was never read must not look like a clean one.
 **Remedy:** Points the reader at the fork that matters: if SAS runs the file happily then Klew has the bug, and if SAS complains too there is an unclosed quote or comment worth fixing.
