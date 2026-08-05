@@ -166,7 +166,6 @@ fn snippet_for(finding: &Finding, sources: &HashMap<FileId, String>) -> Option<S
         Evidence::EmptyArtifact { .. }
             | Evidence::MissingArtifact { .. }
             | Evidence::OrphanedArtifact { .. }
-            | Evidence::OrphanedOutput { .. }
     ) {
         return None;
     }

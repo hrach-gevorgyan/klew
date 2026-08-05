@@ -23,7 +23,7 @@ impl Rule for SuppressedLogging {
         RuleId::new("GPP021")
     }
     fn name(&self) -> &'static str {
-        "Runs with the log switched off"
+        "Log suppressed or redirected away"
     }
     fn looks_for(&self) -> &'static str {
         "Programs that suppress log messages, so the log proves nothing about what happened"
@@ -138,7 +138,7 @@ impl Rule for ImplicitDatasetReference {
         RuleId::new("SAFE020")
     }
     fn name(&self) -> &'static str {
-        "Steps that act on whatever ran before them"
+        "Step uses the last dataset created instead of naming one"
     }
     fn looks_for(&self) -> &'static str {
         "Steps naming no dataset, which take whichever one the step above happened to create"
@@ -153,7 +153,7 @@ impl Rule for ImplicitDatasetReference {
         FindingCategory::Risk
     }
     fn default_severity(&self) -> Severity {
-        Severity::High
+        Severity::Low
     }
 
     fn evaluate(&self, context: &AnalysisContext) -> Vec<Draft> {
@@ -207,7 +207,7 @@ impl Rule for ReadBeforeWrite {
         RuleId::new("SAFE021")
     }
     fn name(&self) -> &'static str {
-        "Data read before the same program writes it"
+        "Dataset read at the top and rebuilt lower down in the same program"
     }
     fn looks_for(&self) -> &'static str {
         "A dataset read near the top of a program and written further down, so the read takes whatever the last run left behind"

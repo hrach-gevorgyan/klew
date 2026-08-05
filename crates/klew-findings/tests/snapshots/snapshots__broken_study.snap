@@ -3,7 +3,7 @@ source: crates/klew-findings/tests/snapshots.rs
 assertion_line: 78
 expression: "render(\"broken_study\")"
 ---
-13 findings
+11 findings
 
 [Problem/High] HARD001 This path only exists on one machine: /data/shared/global_macros/setup.sas @ 7:10
   On another machine, on the validation server, or after a folder move, these fail — or worse, silently point at the wrong data.
@@ -31,24 +31,6 @@ expression: "render(\"broken_study\")"
   = programs/missing_mend.sas (2 of 2) is entirely unused — check, then retire the file.
   - %DERIVE_FLAGS @ programs/missing_mend.sas:6
   - %SECOND_MACRO @ programs/missing_mend.sas:15
-
-[Problem/Low] RUN005 2 programs with no code in them @ 1:1
-  Comments and blank lines only — no step, no macro, no statement. The folder lists it as a program and it does nothing.
-  do: Delete it, or say in the header what it is a placeholder for. A file that looks like a program and is not costs somebody a read every time they go looking.
-  - programs/empty_program.sas @ programs/empty_program.sas:1
-  - programs/not_really_sas.sas @ programs/not_really_sas.sas:1
-
-[Problem/Info] DEAD002 8 datasets created but nothing uses @ 15:9
-  Created here and read by nothing else. Normally a final deliverable, a QC or debug dataset, or something the next study area picks up — all fine.
-  do: Only worth acting on if it is none of those. A leftover work dataset from an earlier version costs run time and invites someone to read it by mistake.
-  - WORK.DM_FLAGGED @ programs/duplicate_macro_def.sas:15
-  - WORK.PING_1 @ programs/infinite_recursion.sas:8
-  - WORK.PONG_1 @ programs/infinite_recursion.sas:15
-  - WORK.LEGACY_ENCODED @ programs/latin1_program.sas:4
-  - WORK.USES_MISSING_MACRO @ programs/missing_include.sas:9
-  - WORK.PARTIAL @ programs/truncated.sas:6
-  - WORK.BEFORE_COMMENT @ programs/unterminated_comment.sas:1
-  - WORK.FIRST @ programs/unterminated_string.sas:6
 
 [Limitation/High] TRACE001 3 dataset names that could not be followed @ 19:9
   The name is only known while the job runs. Lineage stops here: the flow is real, it just cannot be traced from the source.

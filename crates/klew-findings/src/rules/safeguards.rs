@@ -25,7 +25,7 @@ impl Rule for SourceOverwritten {
         RuleId::new("SAFE001")
     }
     fn name(&self) -> &'static str {
-        "Datasets rebuilt from themselves"
+        "DATA and SET name the same dataset"
     }
     fn looks_for(&self) -> &'static str {
         "Steps that read a saved dataset and write the same name, so the version that went in no longer exists"
@@ -131,7 +131,7 @@ impl Rule for MultipleWriters {
         RuleId::new("SAFE002")
     }
     fn name(&self) -> &'static str {
-        "Datasets written by more than one program"
+        "Same dataset created by two programs"
     }
     fn looks_for(&self) -> &'static str {
         "Saved datasets built in two places, where which version survives depends on which program ran last"
@@ -221,7 +221,7 @@ impl Rule for MergeWithoutBy {
         RuleId::new("SAFE010")
     }
     fn name(&self) -> &'static str {
-        "Files joined without saying what to match on"
+        "MERGE without BY, or SQL join with no condition"
     }
     fn looks_for(&self) -> &'static str {
         "Merges with no BY, and SQL joins with nothing relating the tables — both pair records up by accident rather than by subject"
@@ -329,7 +329,7 @@ impl Rule for MergeWithoutIn {
         RuleId::new("SAFE011")
     }
     fn name(&self) -> &'static str {
-        "Merges that cannot tell which file a record came from"
+        "MERGE with no IN= to test which side a record came from"
     }
     fn looks_for(&self) -> &'static str {
         "Merges where no contributor is flagged, so a subject present in only one of them still produces a row"
@@ -438,7 +438,7 @@ impl Rule for QcIndependence {
         RuleId::new("QC010")
     }
     fn name(&self) -> &'static str {
-        "QC code copied from the program it checks"
+        "QC program is a copy of the production program"
     }
     fn looks_for(&self) -> &'static str {
         "A QC program written by copying the original instead of from the specification, so the comparison cannot fail"

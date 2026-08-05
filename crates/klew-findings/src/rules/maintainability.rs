@@ -3,7 +3,7 @@
 use std::collections::{BTreeMap, BTreeSet};
 
 use klew_lexer::TokenKind;
-use klew_model::{EdgeKind, EntityKind, Evidence, FindingCategory, Resolution, RuleId, Severity};
+use klew_model::{EdgeKind, EntityKind, Evidence, FindingCategory, RuleId, Severity};
 use klew_sas::BlockKind;
 
 use crate::{
@@ -20,7 +20,7 @@ impl Rule for DuplicatedBlock {
         RuleId::new("DUP001")
     }
     fn name(&self) -> &'static str {
-        "Code copied word for word"
+        "Identical code in two programs"
     }
     fn looks_for(&self) -> &'static str {
         "Blocks that appear in more than one place, where correcting one copy and not the others makes them disagree"
@@ -112,7 +112,7 @@ impl Rule for DeadMacro {
         RuleId::new("DEAD001")
     }
     fn name(&self) -> &'static str {
-        "Shared code that nothing calls"
+        "Macro defined but never called"
     }
     fn looks_for(&self) -> &'static str {
         "Macros defined here and never used, which may be finished with or may be called in a way Klew cannot see"
@@ -232,101 +232,6 @@ impl Rule for DeadMacro {
     }
 }
 
-/// DEAD002 — written and never read.
-///
-/// Deliberately quiet. The three normal explanations — a deliverable, a QC or
-/// debug dataset, and a dataset the next study area picks up — are all fine,
-/// so this can only ever be a question, never an assertion. Ranking it any
-/// higher trains people to skim past the list it sits in.
-pub struct OrphanedOutput;
-
-impl Rule for OrphanedOutput {
-    fn id(&self) -> RuleId {
-        RuleId::new("DEAD002")
-    }
-    fn name(&self) -> &'static str {
-        "Datasets nothing reads"
-    }
-    fn looks_for(&self) -> &'static str {
-        "Datasets created and never used again, which is normal for a final result and a question everywhere else"
-    }
-    fn aggregation(&self) -> crate::rule::Aggregation {
-        crate::rule::Aggregation::PerRule
-    }
-    fn thing(&self) -> &'static str {
-        "datasets created but nothing uses"
-    }
-    fn category(&self) -> FindingCategory {
-        FindingCategory::Maintainability
-    }
-    fn default_severity(&self) -> Severity {
-        Severity::Info
-    }
-
-    fn evaluate(&self, context: &AnalysisContext) -> Vec<Draft> {
-        let read: BTreeSet<_> = context
-            .graph
-            .edges()
-            .iter()
-            .filter(|e| e.kind == EdgeKind::Reads)
-            .map(|e| e.to)
-            .collect();
-
-        let mut seen = BTreeSet::new();
-        let mut drafts = Vec::new();
-
-        for edge in context.graph.edges() {
-            if edge.kind != EdgeKind::Writes || read.contains(&edge.to) {
-                continue;
-            }
-            let Some(dataset) = context.graph.entity(edge.to) else {
-                continue;
-            };
-            // A deliverable is *by definition* written and never read — that is
-            // what makes it the study's output. Firing here would put a finding
-            // on every table, listing and figure the study produces.
-            if dataset.kind != EntityKind::Dataset {
-                continue;
-            }
-            // Saying "written and never read" about a name Klew could not resolve
-            // claims to know something it does not: the reads could be anywhere.
-            // TRACE001 already reports the gap.
-            if !matches!(
-                dataset.resolution,
-                Resolution::Literal | Resolution::ResolvedMacroVar { .. }
-            ) {
-                continue;
-            }
-            if !seen.insert(edge.to) || context.is_ignored("DEAD002", &dataset.name) {
-                continue;
-            }
-
-            drafts.push(
-                DraftBuilder::at(edge.at, Evidence::OrphanedOutput { dataset: edge.to })
-                    .title(format!(
-                        "{} is created but nothing here uses it",
-                        dataset.name
-                    ))
-                    .labelled(dataset.name.clone())
-                    .detail(
-                        "Created here and read by nothing else. Normally a final deliverable, \
-                         a QC or debug dataset, or something the next study area picks up — \
-                         all fine.",
-                    )
-                    .remedy(
-                        "Only worth acting on if it is none of those. A leftover work dataset \
-                         from an earlier version costs run time and invites someone to read it \
-                         by mistake.",
-                    )
-                    .about(edge.to)
-                    .build(),
-            );
-        }
-
-        drafts
-    }
-}
-
 /// HARD001 — the most common reason a study will not run elsewhere.
 pub struct HardcodedPath;
 
@@ -335,7 +240,7 @@ impl Rule for HardcodedPath {
         RuleId::new("HARD001")
     }
     fn name(&self) -> &'static str {
-        "File paths that only work on one computer"
+        "Hardcoded path (C:\\, \\\\server) in the code"
     }
     fn looks_for(&self) -> &'static str {
         "Locations written into the code outside the setup files, which stop working when the study moves"
@@ -419,7 +324,7 @@ impl Rule for HardcodedSubject {
         RuleId::new("HARD003")
     }
     fn name(&self) -> &'static str {
-        "A subject written into the code"
+        "USUBJID hardcoded in the code"
     }
     fn looks_for(&self) -> &'static str {
         "A subject identifier compared against in the code, which is how a one-off fix for one patient ends up applying to every run after it"
@@ -507,7 +412,7 @@ impl Rule for ExcessiveParameters {
         RuleId::new("MAINT001")
     }
     fn name(&self) -> &'static str {
-        "Shared code with too many settings"
+        "Macro with too many parameters"
     }
     fn looks_for(&self) -> &'static str {
         "Macros taking more options than anyone can hold in mind, where a call is easy to get wrong"
@@ -573,7 +478,7 @@ impl Rule for DeepNesting {
         RuleId::new("MAINT002")
     }
     fn name(&self) -> &'static str {
-        "Logic nested too deeply to follow"
+        "IF/DO nesting deeper than the limit"
     }
     fn looks_for(&self) -> &'static str {
         "Programs where conditions sit inside conditions far enough that a reader loses track of what applies when"
@@ -769,7 +674,7 @@ impl Rule for NearDuplicateBlock {
         RuleId::new("DUP002")
     }
     fn name(&self) -> &'static str {
-        "Code copied and then changed"
+        "Near-identical code (copied, then edited)"
     }
     fn looks_for(&self) -> &'static str {
         "Blocks with the same shape over different names, where the copies have already started to drift apart"

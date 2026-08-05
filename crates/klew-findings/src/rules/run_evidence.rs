@@ -199,7 +199,7 @@ impl Rule for MissingLog {
         RuleId::new("RUN001")
     }
     fn name(&self) -> &'static str {
-        "Programs with no run log"
+        "No .log for this program"
     }
     fn looks_for(&self) -> &'static str {
         "Programs with no log to show they were run, other than setup files and shared code, which produce none"
@@ -274,7 +274,7 @@ impl Rule for MissingListing {
         RuleId::new("RUN002")
     }
     fn name(&self) -> &'static str {
-        "Comparisons with nothing kept to show for them"
+        "PROC COMPARE with no .lst saved"
     }
     fn looks_for(&self) -> &'static str {
         "Checking programs whose comparison output was not saved, so what it found exists nowhere a reviewer can read"
@@ -349,7 +349,7 @@ impl Rule for OrphanedArtifact {
         RuleId::new("RUN003")
     }
     fn name(&self) -> &'static str {
-        "Logs belonging to no program"
+        ".log with no matching program"
     }
     fn looks_for(&self) -> &'static str {
         "Run logs named for a program that no longer exists, usually left behind when one was renamed"
@@ -457,7 +457,7 @@ impl Rule for EmptyArtifact {
         RuleId::new("RUN004")
     }
     fn name(&self) -> &'static str {
-        "Empty files"
+        "Output file is 0 KB"
     }
     fn looks_for(&self) -> &'static str {
         "Logs, listings or results of zero size, which pass every check that the file is there"
@@ -524,74 +524,6 @@ impl Rule for EmptyArtifact {
                      deliverable in an output folder has almost certainly been shipped \
                      to somebody at some point.",
                 )
-                .build()
-            })
-            .collect()
-    }
-}
-
-/// RUN005 — a program file with no code in it.
-///
-/// The source-side counterpart to RUN004. A `.sas` holding a header, a few
-/// comments and nothing else is the shape left when a program is emptied
-/// rather than deleted, and the folder still lists it as though it does
-/// something.
-pub struct EmptyProgram;
-
-impl Rule for EmptyProgram {
-    fn id(&self) -> RuleId {
-        RuleId::new("RUN005")
-    }
-    fn name(&self) -> &'static str {
-        "Files that look like programs and are not"
-    }
-    fn looks_for(&self) -> &'static str {
-        "Files with nothing in them but comments, left behind when a program was emptied rather than deleted"
-    }
-    fn aggregation(&self) -> crate::rule::Aggregation {
-        crate::rule::Aggregation::PerRule
-    }
-    fn thing(&self) -> &'static str {
-        "programs with no code in them"
-    }
-    fn category(&self) -> FindingCategory {
-        FindingCategory::Maintainability
-    }
-    fn kind(&self) -> FindingKind {
-        FindingKind::Problem
-    }
-    fn default_severity(&self) -> Severity {
-        Severity::Low
-    }
-
-    fn evaluate(&self, context: &AnalysisContext) -> Vec<Draft> {
-        let mut seen = BTreeSet::new();
-
-        context
-            .programs
-            .iter()
-            .filter(|program| program.parsed.blocks.is_empty())
-            .filter(|program| !context.is_ignored("RUN005", program.path))
-            .filter(|program| seen.insert(program.path.to_string()))
-            .map(|program| {
-                DraftBuilder::at(
-                    span_of(program),
-                    Evidence::EmptyProgram {
-                        program: program.path.to_string(),
-                    },
-                )
-                .title(format!("{} contains no code", program.path))
-                .labelled(program.path.to_string())
-                .detail(
-                    "Comments and blank lines only — no step, no macro, no statement. \
-                     The folder lists it as a program and it does nothing.",
-                )
-                .remedy(
-                    "Delete it, or say in the header what it is a placeholder for. A \
-                     file that looks like a program and is not costs somebody a read \
-                     every time they go looking.",
-                )
-                .about(program.entity)
                 .build()
             })
             .collect()
@@ -672,7 +604,7 @@ impl Rule for MissingDeliverable {
         RuleId::new("RUN006")
     }
     fn name(&self) -> &'static str {
-        "Results that were produced and are not there"
+        "Output named in the code is not in the output folder"
     }
     fn looks_for(&self) -> &'static str {
         "Files a program writes which are absent from the output folder"
@@ -773,7 +705,7 @@ impl Rule for UnexplainedOutput {
         RuleId::new("RUN007")
     }
     fn name(&self) -> &'static str {
-        "Files nothing in this study builds"
+        "File on disk that no program creates"
     }
     fn looks_for(&self) -> &'static str {
         "Results in the output folder that no program here produces, which may come from elsewhere or be left over"

@@ -18,7 +18,7 @@ impl Rule for SinglePointOfFailure {
         RuleId::new("RISK001")
     }
     fn name(&self) -> &'static str {
-        "Things many programs depend on"
+        "Macro or dataset many programs depend on"
     }
     fn looks_for(&self) -> &'static str {
         "A dataset or piece of shared code so widely used that one mistake in it reaches many results at once"
@@ -153,7 +153,7 @@ impl Rule for ComplexityHotspot {
         RuleId::new("RISK002")
     }
     fn name(&self) -> &'static str {
-        "Complicated programs with little explanation"
+        "Complex program with few comments"
     }
     fn looks_for(&self) -> &'static str {
         "Programs whose logic is intricate and which carry almost no comments saying what it does"
@@ -234,7 +234,7 @@ impl Rule for CircularDependency {
         RuleId::new("RISK003")
     }
     fn name(&self) -> &'static str {
-        "Two files that need each other"
+        "Two programs that %include each other"
     }
     fn looks_for(&self) -> &'static str {
         "Files that each include the other, so whichever runs first sees the other half-finished"
@@ -324,7 +324,7 @@ impl Rule for StaleComplexProgram {
         RuleId::new("RISK004")
     }
     fn name(&self) -> &'static str {
-        "Complicated programs nobody has touched in a long time"
+        "Complex program not edited in a long time"
     }
     fn looks_for(&self) -> &'static str {
         "Intricate programs left unchanged for months, which are the most expensive to reopen"
@@ -420,7 +420,7 @@ impl Rule for UnparseableProgram {
         RuleId::new("RISK005")
     }
     fn name(&self) -> &'static str {
-        "Files Klew could not read to the end"
+        "Unclosed quote or comment, so the rest of the file was not read"
     }
     fn looks_for(&self) -> &'static str {
         "Programs where reading stopped part way, usually an unclosed quote or comment, so anything below was not checked"

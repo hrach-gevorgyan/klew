@@ -18,7 +18,7 @@ impl Rule for MissingHeader {
         RuleId::new("DOC001")
     }
     fn name(&self) -> &'static str {
-        "Programs with no explanation at the top"
+        "No header comment in the program"
     }
     fn looks_for(&self) -> &'static str {
         "Programs with no header saying what they do, what they produce, or which part of the plan they come from"
@@ -91,7 +91,7 @@ impl Rule for UndocumentedMacro {
         RuleId::new("DOC002")
     }
     fn name(&self) -> &'static str {
-        "Shared code with no explanation"
+        "Macro with no header comment"
     }
     fn looks_for(&self) -> &'static str {
         "Macros with nothing written down about what they do or what to pass them"
@@ -192,7 +192,7 @@ impl Rule for LowCommentRatio {
         RuleId::new("DOC003")
     }
     fn name(&self) -> &'static str {
-        "Long programs with almost nothing written in them"
+        "Long program with almost no comments"
     }
     fn looks_for(&self) -> &'static str {
         "Programs long enough to need explaining that carry almost no comments"

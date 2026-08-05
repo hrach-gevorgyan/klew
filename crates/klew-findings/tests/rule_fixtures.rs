@@ -156,11 +156,6 @@ const CASES: &[Case] = &[
         age_seconds: 0,
     },
     Case {
-        rule: "DEAD002",
-        thresholds: &[],
-        age_seconds: 0,
-    },
-    Case {
         rule: "DEAD004",
         thresholds: &[],
         age_seconds: 0,
@@ -207,11 +202,6 @@ const CASES: &[Case] = &[
     },
     Case {
         rule: "RUN004",
-        thresholds: &[],
-        age_seconds: 0,
-    },
-    Case {
-        rule: "RUN005",
         thresholds: &[],
         age_seconds: 0,
     },

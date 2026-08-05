@@ -74,7 +74,7 @@ impl Rule for LogErrors {
         RuleId::new("LOG001")
     }
     fn name(&self) -> &'static str {
-        "Logs that are not clean"
+        "ERROR, WARNING or bad NOTE in the log"
     }
     fn looks_for(&self) -> &'static str {
         "Errors in the run logs, and the notes that mean a number came out wrong while the run finished cleanly"
@@ -155,7 +155,7 @@ impl Rule for LogNotes {
         RuleId::new("LOG003")
     }
     fn name(&self) -> &'static str {
-        "Lines in the logs worth a check"
+        "NOTEs in the log worth reading"
     }
     fn looks_for(&self) -> &'static str {
         "A value overwritten, a length defaulted to 200, an empty table, duplicate keys dropped by a sort — each ordinary on its own"

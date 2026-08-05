@@ -22,7 +22,7 @@ impl Rule for DuplicateFormat {
         RuleId::new("FMT001")
     }
     fn name(&self) -> &'static str {
-        "Value lists defined in two places"
+        "Same format name defined twice with different values"
     }
     fn looks_for(&self) -> &'static str {
         "The same format defined twice with different contents, where which one applies depends on load order"
@@ -108,7 +108,7 @@ impl Rule for UndefinedFormat {
         RuleId::new("FMT002")
     }
     fn name(&self) -> &'static str {
-        "Value lists used but never defined"
+        "Format used but never defined in this study"
     }
     fn looks_for(&self) -> &'static str {
         "Formats applied to data that are not created anywhere in this study"

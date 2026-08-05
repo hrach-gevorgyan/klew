@@ -28,7 +28,7 @@ impl Rule for UnresolvableReference {
         RuleId::new("TRACE001")
     }
     fn name(&self) -> &'static str {
-        "Dataset names built while the job runs"
+        "Dataset name comes from a macro variable, not the code"
     }
     fn looks_for(&self) -> &'static str {
         "Places where the name of a dataset is assembled from data, so where it came from cannot be read from the code"
@@ -214,7 +214,7 @@ impl Rule for ExternalInclude {
         RuleId::new("TRACE002")
     }
     fn name(&self) -> &'static str {
-        "Code brought in from outside the study"
+        "%INCLUDE from outside the study folder"
     }
     fn looks_for(&self) -> &'static str {
         "Files included from somewhere that is not kept with this study, so it is not reviewed or version-controlled alongside it"
@@ -278,7 +278,7 @@ impl Rule for UndefinedMacro {
         RuleId::new("TRACE003")
     }
     fn name(&self) -> &'static str {
-        "Shared code that is used but not found here"
+        "Macro called but not defined in this study"
     }
     fn looks_for(&self) -> &'static str {
         "Macros a program calls that are not defined anywhere Klew can see"
@@ -346,7 +346,7 @@ impl Rule for ExternalInput {
         RuleId::new("TRACE004")
     }
     fn name(&self) -> &'static str {
-        "Data this study starts from"
+        "Datasets read from outside this study (raw, transfer, another area)"
     }
     fn looks_for(&self) -> &'static str {
         "Datasets read here and created somewhere else: raw data, a transfer, or another study area"
@@ -442,7 +442,7 @@ impl Rule for GeneratedCode {
         RuleId::new("TRACE005")
     }
     fn name(&self) -> &'static str {
-        "Programs that write the code they run"
+        "The program writes SAS code and then runs it"
     }
     fn looks_for(&self) -> &'static str {
         "Programs that assemble SAS statements from data while running, so what they read and write is not in the file"

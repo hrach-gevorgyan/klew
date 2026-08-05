@@ -258,10 +258,6 @@ pub enum Evidence {
     ExternalInput {
         dataset: EntityId,
     },
-    /// DEAD002 — written and never read. May be a deliverable.
-    OrphanedOutput {
-        dataset: EntityId,
-    },
     /// HARD001
     HardcodedPath {
         path: String,
@@ -297,10 +293,6 @@ pub enum Evidence {
     EmptyArtifact {
         path: String,
         what: String,
-    },
-    /// RUN005
-    EmptyProgram {
-        program: String,
     },
     /// DOC001
     MissingHeader {

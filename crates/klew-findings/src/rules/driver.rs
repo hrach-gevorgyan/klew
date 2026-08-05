@@ -91,7 +91,7 @@ impl Rule for DriverOrder {
         RuleId::new("RISK006")
     }
     fn name(&self) -> &'static str {
-        "Programs run in an order the data contradicts"
+        "Program ran before the dataset it reads was created"
     }
     fn looks_for(&self) -> &'static str {
         "A driver that runs a program before the one that builds the data it reads"
@@ -254,7 +254,7 @@ impl Rule for UnreachableProgram {
         RuleId::new("DEAD004")
     }
     fn name(&self) -> &'static str {
-        "Programs nothing runs"
+        "Program nothing calls and nothing runs"
     }
     fn looks_for(&self) -> &'static str {
         "Programs no driver reaches, so whatever they produce is from whenever somebody last ran them by hand"

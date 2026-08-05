@@ -3,7 +3,7 @@ source: crates/klew-findings/tests/snapshots.rs
 assertion_line: 73
 expression: "render(\"messy_study\")"
 ---
-15 findings
+14 findings
 
 [Problem/Critical] GPP021 The log is redirected away from the run @ 8:1
   `proc printto log=` sends the log somewhere else for the rest of the session. Whatever the steps after it did, the run's own record of it is not in the file anybody will read afterwards.
@@ -71,14 +71,6 @@ expression: "render(\"messy_study\")"
 [Problem/Low] DOC002 %CHECK_DUP has no comment explaining it @ 1:1
   15 lines with nothing saying what it does or what to pass it. Every caller has to read the body to find out.
   do: One line for what it does, and one line per parameter saying what a valid value looks like.
-
-[Problem/Info] DEAD002 4 datasets created but nothing uses @ 7:9
-  Created here and read by nothing else. Normally a final deliverable, a QC or debug dataset, or something the next study area picks up — all fine.
-  do: Only worth acting on if it is none of those. A leftover work dataset from an earlier version costs run time and invites someone to read it by mistake.
-  - WORK.DUPCHECK @ macros/m_check_dup.sas:7
-  - QC.ADSL_DIFF @ programs/14_qc_adsl.sas:35
-  - WORK.ENROLLMENT @ programs/18_import_external.sas:10
-  - WORK.DEV_FLAGGED @ programs/18_import_external.sas:27
 
 [Problem/Info] EFF001 2 redundant sorts @ 33:1
   Sorted by `usubjid aestdtc` at line 33, then by the same variables again at line 37, and nothing changes the dataset in between. The second sort does no work. On a large dataset that is real run time for nothing.

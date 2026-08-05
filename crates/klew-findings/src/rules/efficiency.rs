@@ -29,7 +29,7 @@ impl Rule for RedundantSort {
         RuleId::new("EFF001")
     }
     fn name(&self) -> &'static str {
-        "The same data sorted twice the same way"
+        "PROC SORT repeated with the same BY and nothing changed between"
     }
     fn looks_for(&self) -> &'static str {
         "A dataset sorted by the same keys twice with nothing changed in between"

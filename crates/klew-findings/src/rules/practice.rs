@@ -29,7 +29,7 @@ impl Rule for InconsistentOptions {
         RuleId::new("GPP020")
     }
     fn name(&self) -> &'static str {
-        "Settings that differ between programs"
+        "OPTIONS settings differ between programs"
     }
     fn looks_for(&self) -> &'static str {
         "Study-wide options set differently in different files, so programs behave differently for no stated reason"
@@ -130,7 +130,7 @@ impl Rule for WeakCompare {
         RuleId::new("QC020")
     }
     fn name(&self) -> &'static str {
-        "Comparisons that cannot fail"
+        "PROC COMPARE narrowed by CRITERION, METHOD, ID or KEEP/DROP"
     }
     fn looks_for(&self) -> &'static str {
         "A PROC COMPARE narrowed until it would pass whether or not the two versions agree"
