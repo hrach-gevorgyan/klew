@@ -522,11 +522,65 @@ fn audit_result() -> AuditResult {
             skipped_because: None,
             unmatched_ignores: Vec::new(),
         }],
-        logs: Vec::new(),
-        artifacts: Vec::new(),
-        clones: Vec::new(),
-        comparisons: Vec::new(),
-        independence: Vec::new(),
+        // Populated, not empty. These five fields carried eight types that
+        // no roundtrip test named — RunArtifact, ArtifactKind, LogSummary,
+        // LogEntry, LogLevel, CloneGroup, Comparison, Independence — and
+        // every one is written into audit.json on each run and read back by
+        // the viewer. This crate's stated contract is a round-trip on every
+        // type, and an empty vec exercises the field without exercising
+        // anything that goes in it.
+        logs: vec![klew_model::LogSummary {
+            path: "logs/13_adam_adlb.log".to_string(),
+            program: Some("programs/13_adam_adlb.sas".to_string()),
+            errors: 2,
+            warnings: 1,
+            notes: 4,
+            entries: vec![klew_model::LogEntry {
+                level: klew_model::LogLevel::Error,
+                line: 118,
+                what: "a variable was read before it was set".to_string(),
+                text: "NOTE: Variable BTOXGRL is uninitialized.".to_string(),
+            }],
+            unreadable: false,
+            modified: Some(1_718_000_000),
+        }],
+        artifacts: vec![klew_model::RunArtifact {
+            path: "output/t_14_1_01_disp.rtf".to_string(),
+            kind: klew_model::ArtifactKind::Output,
+            program: Some("programs/tlf/t_14_1_01_disp.sas".to_string()),
+            bytes: 4096,
+            modified: Some(1_718_000_000),
+        }],
+        clones: vec![klew_model::CloneGroup {
+            id: 1,
+            occurrences: vec![span(), span()],
+            lines: 23,
+        }],
+        comparisons: vec![klew_model::Comparison {
+            program: EntityId(2),
+            base: "ADAM.ADLB".to_string(),
+            compare: "QC.ADLB".to_string(),
+            options: vec![
+                "criterion=0.00001".to_string(),
+                "method=relative".to_string(),
+            ],
+            exact: false,
+            id_variables: vec!["USUBJID".to_string(), "PARAMCD".to_string()],
+            narrowed: vec!["base keep=AVAL".to_string()],
+            unfair_because: vec![
+                "criterion".to_string(),
+                "method".to_string(),
+                "id".to_string(),
+                "var".to_string(),
+                "no listall".to_string(),
+            ],
+            at: span(),
+        }],
+        independence: vec![klew_model::Independence {
+            qc_program: EntityId(2),
+            production_program: EntityId(1),
+            similarity: 0.83,
+        }],
         diagnostics: vec![ParseDiagnostic {
             file: FileId(3),
             span: Some(span()),
