@@ -1,0 +1,34 @@
+# Findings this team has reviewed and decided not to act on.
+#
+# Nothing here is hidden: an accepted finding still appears in the report, with
+# the reason, who decided and when. In a regulated setting "reviewed, accepted,
+# because X, by Y, on Z" is the artifact an inspector asks for, and it is worth
+# more than the finding it dismisses.
+#
+# This is the only cross-run state Klew keeps, and it is a decision somebody
+# wrote down rather than a memory of a previous run. The key is rule, file and
+# title: if the rule changes what it reports, the key stops matching and the
+# finding comes back for a fresh decision, which is the intended behaviour.
+
+[[accepted]]
+key = '''TRACE002|transfer/90_define.sas|This study runs code from outside it: "\\corp-standards\sas\define_xml\v2_1\define_generator.sas"'''
+reason = '''
+The define.xml generator is a validated corporate standard, version 2.1,
+frozen for the duration of this study and covered by the standards group own
+validation package. The version in force is recorded in ADRG section 3.2.
+Copying it into the study would create a second copy to validate and to keep
+in step with the first.
+'''
+who    = "Biostatistics Lead"
+date   = "2024-03-11"
+
+[[accepted]]
+key = '''RISK001|adhoc/2024_01_09_dsur_counts.sas|11 other places depend on the dataset ADAM.ADAE'''
+reason = '''
+ADAE feeds every safety table, which is what ADAE is for. It is also the most
+heavily reviewed dataset in the study: an independent rebuild in SQL, a
+double-programmed table 14.3.1, and reconciliation against the safety database
+at every cut. The fan-in is the design and the mitigation already exists.
+'''
+who    = "Biostatistics Lead"
+date   = "2024-03-11"

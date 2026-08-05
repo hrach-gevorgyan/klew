@@ -1,0 +1,3 @@
+-- placeholder for RAW.vitals --
+This repository holds no study data. The real dataset is 3618 rows by 16
+variables and arrives from the EDC extract.

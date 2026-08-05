@@ -1,0 +1,3 @@
+-- placeholder for REF.meddra --
+This repository holds no study data. The real dataset is 14802 rows by 9
+variables and arrives from MedDRA 26.1, loaded by the coding group.

@@ -17,7 +17,7 @@ use serde::{Deserialize, Serialize};
 pub enum ArtifactKind {
     /// A `.log`.
     Log,
-    /// A `.lst`: the listing SAS writes for procedure output. For a QC
+    /// A `.lst`: the file SAS's LISTING destination writes. For a QC
     /// program this is where `PROC COMPARE` prints what differed, and without
     /// it the comparison's result exists nowhere a reviewer can read.
     Listing,
@@ -30,7 +30,7 @@ impl ArtifactKind {
     pub fn label(self) -> &'static str {
         match self {
             ArtifactKind::Log => "log",
-            ArtifactKind::Listing => "listing",
+            ArtifactKind::Listing => ".lst",
             ArtifactKind::Output => "output",
         }
     }

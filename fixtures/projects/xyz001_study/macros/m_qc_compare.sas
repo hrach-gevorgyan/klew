@@ -6,6 +6,10 @@
              out=   listing name, without extension
   Example  : %qc_compare(base=adam.adsl, comp=qc.adsl, out=qc_adsl);
   ----------------------------------------------------------------------------
+  The .lst is the file SAS's LISTING destination writes. It is not a listing in
+  the clinical sense — L 16.2.6 Adverse Events is a listing — and these go to
+  qc/compare/ rather than to the deliverables folder for exactly that reason.
+
   No CRITERION, no METHOD, no ID, no KEEP or DROP. Every one of those lets a
   comparison pass while the two datasets differ, and a QC step that cannot
   fail is not a check. LISTALL is here so a failure names what differed —
@@ -14,7 +18,7 @@
   ----------------------------------------------------------------------------*/
 %macro qc_compare(base=, comp=, out=);
 
-   ods listing file = "&root/listings/&out..lst";
+   ods listing file = "&root/qc/compare/&out..lst";
 
    proc compare base = &base compare = &comp listall;
    run;

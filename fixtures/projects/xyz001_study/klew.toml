@@ -17,9 +17,9 @@
 setup    = ["config"]
 macros   = ["macros"]
 programs = ["programs/sdtm", "programs/adam", "programs/tlf", "programs/drivers", "transfer"]
-qc       = ["qc"]
+qc       = ["qc"]   # the rebuilds; qc/compare holds the .lst evidence they leave
 logs     = ["logs"]
-output   = ["output", "listings"]
+output   = ["output", "qc/compare"]
 
 # --------------------------------------------------------------- outputs ---
 #

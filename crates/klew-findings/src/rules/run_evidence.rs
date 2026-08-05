@@ -1,7 +1,7 @@
 //! Rules about whether a run left the evidence it should have.
 //!
 //! Everything else in Klew reads code. These read the files *around* the code
-//! — the logs a run wrote and the listings it produced — and answer a question
+//! — the logs a run wrote and the `.lst` files it produced — and answer a question
 //! the source cannot: can this study show that each of its programs actually
 //! ran, and is anything here left over from one that no longer exists?
 //!
@@ -99,7 +99,7 @@ pub(crate) fn runs_proc_compare(program: &ProgramView) -> bool {
     )
 }
 
-/// The log or listing that belongs to this program.
+/// The log or `.lst` that belongs to this program.
 ///
 /// Two ways a file can belong to a program, and a study uses whichever its
 /// submit method implies:
@@ -110,7 +110,7 @@ pub(crate) fn runs_proc_compare(program: &ProgramView) -> bool {
 ///   the program itself, and no stem matches
 ///
 /// Only the first was checked. A shop using `printto` got "has no log" and
-/// "kept no listing" on every QC program, both High, with both files sitting
+/// "kept no .lst" on every QC program, both High, with both files sitting
 /// in the folder. The redirect is read from the same statement GPP021 already
 /// reports.
 fn artifact_for<'a>(
@@ -262,9 +262,15 @@ impl Rule for MissingLog {
     }
 }
 
-/// RUN002 — a QC program with no listing.
+/// RUN002 — a QC program whose comparison output was not kept.
 ///
-/// `PROC COMPARE` prints what differed to the listing. Without one, the only
+/// A `.lst` is what SAS's LISTING destination writes. It is not a listing in
+/// the clinical sense — L 16.2.6 Adverse Events is a listing, a deliverable
+/// with one row per record — and this rule is about neither producing nor
+/// missing one of those. The wording says `.lst` throughout so a statistical
+/// programmer reading the report is never asked to guess which is meant.
+///
+/// `PROC COMPARE` prints what differed to the `.lst`. Without one, the only
 /// record of the comparison is a return code nobody kept, and "the QC passed"
 /// rests on somebody's memory of watching it.
 pub struct MissingListing;
@@ -283,7 +289,7 @@ impl Rule for MissingListing {
         crate::rule::Aggregation::PerRule
     }
     fn thing(&self) -> &'static str {
-        "comparisons with no listing to show for them"
+        "comparisons whose .lst was not kept"
     }
     fn category(&self) -> FindingCategory {
         FindingCategory::Traceability
@@ -297,7 +303,7 @@ impl Rule for MissingListing {
     /// returning nothing made the report print `pass`, which is a claim
     /// this rule never earned.
     fn cannot_check(&self, context: &AnalysisContext) -> Option<String> {
-        (!has_any(context, ArtifactKind::Listing)).then(|| "no .lst listings were found, so there is nothing to check a comparison's output against".to_string())
+        (!has_any(context, ArtifactKind::Listing)).then(|| "no .lst files were found, so there is nothing to check a comparison's output against".to_string())
     }
     fn evaluate(&self, context: &AnalysisContext) -> Vec<Draft> {
         if !has_any(context, ArtifactKind::Listing) {
@@ -315,18 +321,18 @@ impl Rule for MissingListing {
                     span_of(program),
                     Evidence::MissingArtifact {
                         program: program.path.to_string(),
-                        what: "listing".to_string(),
+                        what: ".lst".to_string(),
                     },
                 )
-                .title(format!("{} compares, and kept no listing", program.path))
+                .title(format!("{} compares, and kept no .lst", program.path))
                 .labelled(program.path.to_string())
                 .detail(
-                    "PROC COMPARE prints what differed to the listing. Without one, the \
+                    "PROC COMPARE prints what differed to the .lst it writes. Without one, the \
                      only record of what this comparison found is a return code nobody \
                      kept, and the claim that QC passed rests on somebody remembering.",
                 )
                 .remedy(
-                    "Route the listing to a file and keep it with the other QC evidence. \
+                    "Route the .lst to a file and keep it with the other QC evidence. \
                      A comparison whose output was not kept cannot be shown to an \
                      auditor, whatever it found on the day.",
                 )

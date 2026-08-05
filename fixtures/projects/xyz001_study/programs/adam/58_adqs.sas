@@ -72,7 +72,17 @@ data work.adqs_base;
    drop _base;
 run;
 
-%locf(data=work.adqs_base, out=adam.adqs, by=USUBJID PARAMCD);
+%locf(data=work.adqs_base, out=work.adqs_locf, by=USUBJID PARAMCD);
+
+/* The permanent dataset is written here rather than by the macro, so the
+   final structure is visible in the program that owns it. */
+data adam.adqs;
+   set work.adqs_locf;
+   label AVAL  = "Analysis Value"
+         BASE  = "Baseline Value"
+         CHG   = "Change from Baseline"
+         DTYPE = "Derivation Type";
+run;
 
 proc sort data = adam.adqs;
    by USUBJID PARAMCD AVISITN;

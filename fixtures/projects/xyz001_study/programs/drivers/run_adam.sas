@@ -22,3 +22,5 @@
 %include "programs/adam/62_bds_builder.sas";
 %include "programs/adam/64_adex.sas";
 %include "programs/adam/66_adeg.sas";
+%include "programs/adam/70_admh.sas";
+%include "programs/adam/72_adcm.sas";

@@ -1,0 +1,3 @@
+-- placeholder for REF.ae_soc_order --
+This repository holds no study data. The real dataset is 27 rows by 3
+variables and arrives from the standards group SOC display order.

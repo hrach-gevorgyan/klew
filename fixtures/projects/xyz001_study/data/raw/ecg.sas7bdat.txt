@@ -1,0 +1,3 @@
+-- placeholder for RAW.ecg --
+This repository holds no study data. The real dataset is 8442 rows by 12
+variables and arrives from the central ECG vendor transfer.

@@ -2229,7 +2229,7 @@
 
     var host = section(
       "Independent checking",
-      "Two people program the same dataset from the specification and the results are compared. Whether a comparison passed is not something Klew can tell you — it reads the code and the folder, not the listing."
+      "Two people program the same dataset from the specification and the results are compared. Whether a comparison passed is not something Klew can tell you — it reads the code and the folder, not the .lst."
     );
 
     host.appendChild(
@@ -2248,7 +2248,7 @@
           n: checked.filter(function (r) {
             return !r.listing || !r.listing.bytes;
           }).length,
-          label: "left no usable listing",
+          label: "left no usable .lst",
           tone: "badish",
         },
       ])

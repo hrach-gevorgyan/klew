@@ -1,0 +1,3 @@
+-- placeholder for RAW.screenfail --
+This repository holds no study data. The real dataset is 87 rows by 9
+variables and arrives from the EDC extract.

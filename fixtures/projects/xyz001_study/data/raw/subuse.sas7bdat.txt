@@ -1,0 +1,3 @@
+-- placeholder for RAW.subuse --
+This repository holds no study data. The real dataset is 402 rows by 10
+variables and arrives from the EDC extract.

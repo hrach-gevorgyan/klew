@@ -1,0 +1,3 @@
+-- placeholder for REF.protocol_design --
+This repository holds no study data. The real dataset is 42 rows by 7
+variables and arrives from the protocol, entered once per amendment.

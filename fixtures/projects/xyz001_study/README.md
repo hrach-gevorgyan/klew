@@ -19,25 +19,42 @@ legitimate lookalike beside it that must stay silent. `coverage.rs` asserts
 both, so a rule that quietly stops working fails the suite instead of going
 unnoticed.
 
-It is also the standing performance fixture: 107 programs, ~5,000 lines, 209
-files, audited in about half a second against a target of two.
+It is also the standing performance fixture: **114 programs, 5,405 lines, 301
+files**, audited in about half a second against a target of two.
 
 ## Shape
 
 ```
-config/      00_setup  01_libnames  02_options  03_formats
-macros/      18 shared macros
+config/       00_setup  01_libnames  02_options  03_formats
+macros/       17 shared macros
 programs/
-  sdtm/      16 domains, DM through the trial design and supplemental qualifiers
-  adam/      10 datasets, ADSL first and everything else merging from it
-  tlf/       46 tables, listings and figures
-  drivers/   run_all, run_sdtm, run_adam, run_tlf
-qc/adam/     4 independent rebuilds and their comparisons
-transfer/    define.xml generation and the version 5 transport files
-adhoc/       2 dated one-offs
-archive/     2 superseded programs, still on disk
-logs/  listings/  output/  documents/
+  sdtm/       16 domains, DM through trial design and supplemental qualifiers
+  adam/       12 datasets, ADSL first and everything else merging from it
+  tlf/        46 tables, listings and figures
+  drivers/    run_all, run_sdtm, run_adam, run_tlf
+qc/
+  sdtm/       3 independent SDTM rebuilds
+  adam/       4 independent ADaM rebuilds
+  tlf/        2 double-programmed tables
+  compare/    the .lst files those comparisons leave
+transfer/     define.xml generation and the version 5 transport files
+adhoc/        2 dated one-offs
+archive/      2 superseded programs, still on disk
+logs/         one .log per program, plus three from the 2023-11 rename
+output/       the deliverables, define.xml, the transport files, and the
+              things nothing here builds
+data/         placeholders only; this repository holds no study data
+documents/    protocol, SAP, shells, specs, DMP
+klew.toml            layout, output wrapper, QC roles, thresholds, exclusions
+klew-baseline.toml   two findings reviewed and accepted, with reasons
 ```
+
+**A `.lst` is not a listing.** A `.lst` is what SAS's LISTING destination
+writes. A *listing* is a deliverable — `l_16_2_06_ae`, one row per record for
+the reviewer. They are different things and they live in different folders
+here for that reason. Klew's own wording was corrected alongside this fixture
+to say `.lst` wherever it means the file format: the viewer had been using the
+one word for both, on two cards of the same report.
 
 ## What is planted, and where
 
@@ -64,7 +81,7 @@ happens.
 | QC010 | `qc/adam/qc_advs.sas` | 82% the same code as the program it checks |
 | QC020 | `qc/adam/qc_adlb.sas` | `criterion=` + `method=relative` + `id` — it cannot fail |
 | RUN001 | `sdtm/30_sc.sas`, `adam/64_adex.sas` | added after the batch list was last edited; run by hand and never added back |
-| RUN002 | `qc/adam/qc_adlb.sas` | compares, and kept no listing |
+| RUN002 | `qc/adam/qc_adlb.sas` and the two table QCs | compare, and their `.lst` was never kept |
 | SAFE001 | 3 steps | including the LBSEQ pass that rebuilds SDTM.LB from itself |
 | SAFE010 | `sdtm/20_cm.sas` | the dose-unit lookup "applies to every record, so it is joined without a key" |
 | SAFE021 | `adam/64_adex.sas` | reads last run's dose pattern at the top, rebuilds it lower down |
@@ -73,22 +90,22 @@ happens.
 
 ### Medium
 
-DOC001 (3 headerless programs) · DUP001 (9 blocks, exact and renamed) ·
+DOC001 (3 headerless programs) · DUP001 (exact and renamed blocks) ·
 FMT001 (`$TRTF` says "XYZ Low Dose" in the archive and "XYZ 10 mg" now) ·
 GPP020 (`missing` and `orientation` disagree between files) ·
-RISK001 (ADAE and ADQS, with SDTM.DM excluded in `klew.toml`) ·
-RISK003 (`m_shared_lookup` and `m_shared_derive` include each other) ·
-RISK005 (an unclosed quote in the country table, an unclosed comment in the
-Hy's Law table) · RUN003 (3 logs from the 2023-11 rename) ·
-TRACE002 (the corporate define.xml generator) ·
-TRACE003 (`%tipping_point`, `%define_xml`) ·
+RISK001 (ADAE and ADQS, with SDTM.DM excluded in `klew.toml` and the ADAE row
+accepted in the baseline) · RISK003 (`m_shared_lookup` and `m_shared_derive`
+include each other) · RISK005 (an unclosed quote in the country table, an
+unclosed comment in the Hy's Law table) · RUN003 (3 logs from the 2023-11
+rename) · TRACE002 (the corporate define.xml generator, accepted in the
+baseline) · TRACE003 (`%tipping_point`, `%define_xml`) ·
 TRACE005 (`call execute` over a post-processing control table)
 
 ### Low and Info
 
-DEAD001 (`m_legacy_v1.sas`, all five macros) · DEAD004 (10 unreached
-programs) · DOC002 · DOC003 · MAINT001 (`%make_table`, 14 parameters) ·
-MAINT002 (the shift-table grading, 6 deep) · RISK002 (`m_tox_grade`) ·
+DEAD001 (`m_legacy_v1.sas`, all five macros) · DEAD004 (unreached programs) ·
+DOC002 · DOC003 · MAINT001 (`%make_table`, 14 parameters) ·
+MAINT002 (the shift-table grading) · RISK002 (`m_tox_grade`) ·
 SAFE011 (`t_14_3_15_labsumm.sas`, a merge with no `IN=` at all) ·
 SAFE020 (`sdtm/18_vs.sas`, `proc sort;` with no `data=`) ·
 EFF001 (`sdtm/26_eg.sas`) · FMT002 (`$CTCAEGR` from the corporate catalogue) ·
@@ -102,22 +119,23 @@ correct code that looks like a finding and must stay silent:
 - `%assert_exists(data=, minobs=1)` — a parameter called `data`, not a DATA
   step. This one **found a real bug in Klew** on the fixture's first parse.
 - `proc report data = &ds` — the DATA= option of a PROC, not a step.
-- `%std_titles`, `%std_foot`, `%pct` — called from everywhere, write nothing.
-- `%include "macros/m_shared_derive.sas"` resolves; the corporate UNC path
-  does not, and they are different findings.
+- `%std_titles`, `%std_foot`, `%pct`, `%big_n` — called from everywhere, and
+  none of them writes data.
+- `%include "macros/m_shared_derive.sas"` resolves; the corporate UNC path does
+  not, and they are different findings.
 - `merge work.mh_coded (in = inmh) sdtm.dm (…)` — one `IN=` on the side whose
   absence means something, which is idiomatic and not SAFE011.
 - ISO 8601 (`is8601da.`, `e8601dt.`) and `yymmddn8.` throughout — built in.
 - `catx("-", STUDYID, SITEID, SUBJID)` — building USUBJID, not hardcoding one.
 - `data _null_` writing `.csv` — output, not generated code.
-- `qc/adam/qc_adae.sas` — written in SQL against the spec, deliberately not in
-  the shape of the production DATA step. Independent QC, and it must not read
-  as a copy.
+- `qc/adam/qc_adae.sas` and the three SDTM rebuilds — written in SQL against
+  the specification, deliberately not in the shape of the production DATA step.
+  Independent QC, and it must not read as a copy.
 - A large commented-out block and a comments-only header — not RISK005.
 
 ## What the fixture also documents about Klew
 
-Two limitations show up here that no unit test would have surfaced:
+Three things show up here that no unit test would have surfaced:
 
 1. **`&root` defeats output resolution.** Every real study builds paths from a
    root macro variable, so `ods rtf file = "&root/output/&out..rtf"` is
@@ -129,3 +147,9 @@ Two limitations show up here that no unit test would have surfaced:
 2. **The layout vocabulary has no `sdtm`/`adam`/`tlf`.** All three are
    `programs`, so the run-order phases come from data dependencies rather than
    from the folder. That works here because the dependencies are real.
+
+3. **A dataset written only through a macro parameter has no visible
+   lineage.** `%locf(…, out=adam.advs)` made ADVS look like an external input
+   to the study that produced it. The programs here call the macro into a work
+   dataset and write the permanent one themselves, which is both better
+   practice and the only way the graph can see it.
