@@ -176,8 +176,6 @@ about a rule that fires on absence.
   study; the second is a figure whose program is gone. Klew cannot tell them
   apart, which is why the rule is Info and phrased as a question -- and why
   both are here rather than only the suspicious one.
-- **RUN005, a program with no code**, is not exercised here. `broken_study`
-  holds two, which is where an emptied-out file belongs.
 
 ## What it is not
 

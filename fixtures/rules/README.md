@@ -22,11 +22,9 @@ construct as its trigger, in a form that is fine:
 | RISK001 | Twelve dependents | Three dependents: real, nowhere near the threshold |
 | RISK002 | Complexity 22, no comments | Same complexity, documented — the rule needs both |
 | RISK003 | Two files including each other | A one-way include |
-| RISK004 | Complex, undocumented, two years old | Just as old and complex, and explained |
 | RISK005 | Unterminated string | An unknown PROC and an implicit step terminator: normal SAS |
 | DUP001 | Same 60-token block in two files | A shared header and a two-line idiom |
 | DEAD001 | Defined, never called | Called indirectly as `%&which` after being passed by name |
-| DEAD002 | Written, never read | Written and then read |
 | HARD001 | `C:\`, UNC and `/data/...` paths | Paths built from an environment root; a relative include; `"mg/dL"` |
 | MAINT001 | Eleven parameters | Five |
 | MAINT002 | Six levels of nesting | Three levels, twice — depth is the maximum, not the total |

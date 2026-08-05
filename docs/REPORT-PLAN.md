@@ -36,9 +36,9 @@ formats used but never defined.
 |---|---|---|
 | Every program measured | lines, decision points, comment share, nesting, used-by, unresolved names | `entities[].metrics` |
 | Risk, broken down | the score **and its six components**, so it can be argued with | `metrics.risk.components` |
-| Duplication | each clone group, both line ranges, size | DUP001, DUP002 |
+| Duplication | each clone group, both line ranges, size, and whether the copy is identical or renamed | DUP001 |
 | What it is made of | `DATA 121 · PROC SQL 51 · PROC SORT 60 …` | `metrics.step_census` |
-| Staleness | involved files nobody has touched | RISK004 |
+| Staleness | how long each involved file has gone untouched, as a clause on the row | RISK002 |
 
 Checks: complexity against comments · stale and complex · deep nesting · too
 many parameters · copied code (twice) · missing explanation (three) · settings

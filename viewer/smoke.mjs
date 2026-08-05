@@ -251,10 +251,49 @@ function run(path) {
   return { path, screens: found.tabs.length + found.footLinks.length, failures };
 }
 
+/* No name may be defined twice, and nothing may be defined and never called.
+ *
+ * `app.js` is one long scope, so a second `function results()` silently
+ * replaces the first for the whole file — no error, no warning, and the
+ * surviving one may do something quite different. That happened: two
+ * `results()` differed by a filter, and the one that won dropped the rule that
+ * an analysis dataset which ships is not a table. The comment explaining the
+ * decision sat above the dead copy.
+ *
+ * The dead half of the check is what catches it early. A function nothing
+ * calls is usually residue from a rewritten card, and residue is where the
+ * next shadowed name comes from.
+ */
+function auditSource() {
+  const source = readFileSync(new URL("./app.js", import.meta.url), "utf8");
+  const defined = new Map();
+  for (const match of source.matchAll(/function\s+([A-Za-z_$][\w$]*)\s*\(/g)) {
+    defined.set(match[1], (defined.get(match[1]) ?? 0) + 1);
+  }
+
+  const problems = [];
+  for (const [name, count] of defined) {
+    if (count > 1) {
+      problems.push(`${name} is defined ${count} times — the last one silently wins`);
+      continue;
+    }
+    const uses = source.match(new RegExp(`\\b${name.replace(/\$/g, "\\$")}\\b`, "g")) ?? [];
+    if (uses.length <= count) problems.push(`${name} is defined and never called`);
+  }
+  return problems;
+}
+
 const paths = process.argv.slice(2);
 if (paths.length === 0) {
   console.error("usage: node viewer/smoke.mjs <audit.json> [...]");
   process.exit(2);
+}
+
+const sourceProblems = auditSource();
+if (sourceProblems.length) {
+  console.error("FAIL viewer/app.js");
+  for (const problem of sourceProblems) console.error(`       ${problem}`);
+  process.exit(1);
 }
 
 let bad = 0;

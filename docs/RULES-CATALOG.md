@@ -573,7 +573,7 @@ purpose.
    a heading, a column, or a title on screen (D040).
 1. **Deterministic text.** `detail` is generated from a template over structured `evidence`. Never free prose, never AI-generated. The same input always produces the same string.
 2. **Always locatable.** Every finding has at least one `SourceSpan`.
-3. **Acknowledge uncertainty.** Where a rule is heuristic (DEAD001, DEAD002, DEAD004), the text says so. Overclaiming destroys trust faster than missing a finding.
+3. **Acknowledge uncertainty.** Where a rule is heuristic (DEAD001, DEAD004), the text says so. Overclaiming destroys trust faster than missing a finding.
 4. **No individual attribution.** Per D010 — findings describe code, never people.
 5. **Suppressible, and the suppression has to work.** Every rule can be
    disabled or have its severity overridden in `klew.toml`, and

@@ -302,8 +302,8 @@ writes = ["ADAM.ADSL", "WORK.MASTER"]
 diagnostics = []
 notes = """
 modify reads and writes the same dataset in one step. Recording only the write
-produces a false DEAD002 (written but never read) on entirely normal code —
-a false positive on a rule whose whole value is precision.
+loses the read, and every rule that asks who consumes a dataset is then wrong
+about entirely normal code.
 """
 
 [files."conditional_step.sas"]

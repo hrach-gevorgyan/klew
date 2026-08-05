@@ -134,17 +134,6 @@
    * Read from the check's own category and severity rather than from a list of
    * rule IDs, so a new check lands somewhere sensible without this file being
    * edited — and so nothing on screen depends on an identifier. */
-  function groupOf(finding) {
-    var sev = finding.severity;
-    var cat = finding.category;
-    if (cat === "Maintainability" || cat === "Documentation") return "harder";
-    if (sev === "Critical" || sev === "High") {
-      return cat === "Traceability" ? "later" : "wrong";
-    }
-    if (sev === "Medium") return "later";
-    return "harder";
-  }
-
   var CHECK_BY_RULE = {};
   (DATA.checks || []).forEach(function (c) {
     CHECK_BY_RULE[c.rule] = c;
@@ -230,12 +219,6 @@
     });
   }
 
-  function programsOf(role) {
-    return entitiesOf("Program").filter(function (e) {
-      return e.role === role;
-    });
-  }
-
   /* Renders a section that may throw without taking the page with it. A report
    * showing eight sections and one error is far more use than a blank page. */
   function safely(render, root) {
@@ -268,17 +251,6 @@
    * Deliberately not a score. No 0–100, no letter grade, no composite: an
    * invented number is the fastest way to lose a reader who knows the study,
    * and unlike a fraction it cannot be checked. */
-  function healthRow(what, done, total) {
-    return el("div", { class: "health-row" }, [
-      el("div", { class: "health-what", text: what }),
-      el("div", {
-        class: "health-n" + (total && done < total ? " warnish" : " goodish"),
-        text: done + " of " + total,
-      }),
-      dots(done, total),
-    ]);
-  }
-
 
 
   /* A section, foldable.
@@ -330,15 +302,6 @@
 
   // ------------------------------------------------------------------ facts
 
-  function outputKind(entity) {
-    var name = String(entity.name || "").toUpperCase();
-    if (name.indexOf("F_") === 0) return "figure";
-    if (name.indexOf("L_") === 0) return "listing";
-    if (name.indexOf("T_") === 0) return "table";
-    if (name.indexOf(".CSV") > -1 || name.indexOf(".XPT") > -1) return "data transfer";
-    return "output";
-  }
-
   function deliverableRows() {
     return (DATA.deliverables || []).map(function (d) {
       var entity = byId[d.output] || {};
@@ -362,14 +325,6 @@
     return deliverableRows().filter(function (d) {
       return d.type !== "analysis dataset";
     });
-  }
-
-  function qcByDataset() {
-    var map = {};
-    (DATA.qc_coverage || []).forEach(function (q) {
-      map[q.dataset] = q.qc_programs || [];
-    });
-    return map;
   }
 
   // ==================================================== What's in this study
@@ -1314,18 +1269,6 @@
     return entity ? String(entity.raw_name || entity.name).replace(/^.*\//, "") : "?";
   }
 
-  function results() {
-    return (DATA.deliverables || []).map(function (d) {
-      var entity = byId[d.output] || {};
-      return {
-        entity: entity,
-        name: entity.name || "?",
-        type: outputKind(entity),
-        traceable: d.traceable,
-        steps: d.steps || [],
-      };
-    });
-  }
 
   function outputKind(entity) {
     var name = String(entity.name || "").toUpperCase();
