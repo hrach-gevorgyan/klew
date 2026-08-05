@@ -347,6 +347,34 @@ impl<'a> Scanner<'a> {
             return;
         }
 
+        // The other constant suffixes belong to the literal too.
+        //
+        //     where astdt between '01JAN2023'd and '31DEC2023'd;
+        //     flag  = '0A'x;
+        //     stamp = '01JAN2024:00:00:00'dt;
+        //
+        // Only `n` was absorbed, so each of these lexed as a string followed
+        // by a stray word. No wrong fact came of it — the extractor reads
+        // these steps correctly either way — but a bare `d` standing where a
+        // date constant was written is a trap for any rule that looks at
+        // words near an expression, and the date form appears in every study
+        // that subsets a period.
+        //
+        // `dt` is two letters and is checked first, so `'…'dt` does not lex
+        // as a date constant with a trailing `t`.
+        if terminated {
+            let width = match (self.byte(i), self.byte(i + 1)) {
+                (Some(b'd' | b'D'), Some(b't' | b'T')) if !is_ident_continue(self.byte(i + 2)) => 2,
+                (Some(b'x' | b'X' | b'b' | b'B' | b'd' | b'D' | b't' | b'T'), next)
+                    if !is_ident_continue(next) =>
+                {
+                    1
+                }
+                _ => 0,
+            };
+            i += width;
+        }
+
         self.pos = i;
         self.at_statement_start = false;
         self.push(start, TokenKind::Str { quote, terminated });
