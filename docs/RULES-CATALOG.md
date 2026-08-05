@@ -162,7 +162,17 @@ that had never seen an order. It now reports as not run, with the reason.
 
 ### HARD001 — Hardcoded path
 **Severity:** High
-**Detects:** Absolute filesystem paths in `libname`, `filename`, or `%include` (`C:\`, `/home/`, `\\server\`).
+**Detects:** Absolute filesystem paths — `C:`, `/`, `\server` — written as a
+string anywhere, and written **without quotes** as the value of a `%let`.
+
+The unquoted form was added after a probe: quoting is optional in a `%let` and
+plenty of shops do not bother, so `%let outpath = /prod/studies/abc/output;` —
+the single most common way a study names the machine it runs on — was
+invisible to the rule that exists to find exactly that. `messy_study` had one
+nobody had noticed.
+
+The near-misses are the ordinary `%let`: a division (`num/den`), a value built
+from another macro variable (`&root./listings`), and a plain word.
 **Why it matters:** The single most common reason a study won't run on another machine, which directly impairs reproducibility.
 
 ### MAINT001 — Excessive macro parameters

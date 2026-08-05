@@ -2825,6 +2825,12 @@
       "Below this share of comment lines, a program counts as undocumented",
     "DOC003.min_loc":
       "Programs shorter than this are not asked for comments",
+    "QC010.shingle_tokens":
+      "How long a run of code has to match before it counts as shared between a QC program and the one it checks",
+    "QC010.notable_ratio":
+      "Share of matching code at which a QC program is worth a second look",
+    "QC010.review_ratio":
+      "Share at which a QC program is close enough to the original that the comparison proves little",
     "DUP001.min_tokens":
       "The shortest run of code that counts as a duplicate",
     "MAINT001.max_params":

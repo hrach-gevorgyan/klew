@@ -181,14 +181,97 @@ pub fn hardcoded_path_spans(
     tokens: &[Token],
     source: &str,
 ) -> Vec<(klew_model::SourceSpan, String)> {
-    tokens
+    let mut found: Vec<(klew_model::SourceSpan, String)> = tokens
         .iter()
         .filter(|t| matches!(t.kind, TokenKind::Str { .. }))
         .filter_map(|t| {
-            let text = t.text(source).trim_matches(|c| c == '"' || c == '\x27');
+            let text = t.text(source).trim_matches(|c| c == '"' || c == '\'');
             looks_like_path(text).then(|| (t.span, text.to_string()))
         })
-        .collect()
+        .collect();
+
+    found.extend(unquoted_let_paths(tokens, source));
+    found.sort_by_key(|(span, _)| (span.line_start, span.col_start));
+    found.dedup_by(|a, b| a.0.line_start == b.0.line_start && a.1 == b.1);
+    found
+}
+
+/// `%let outpath = /prod/studies/abc/output;` — a path with no quotes round it.
+///
+/// The scan above reads string tokens, and this is not one. Quoting is optional
+/// in a `%let` and plenty of shops do not bother, so the single most common way
+/// a study names the machine it runs on was invisible to the rule that exists
+/// to find exactly that.
+///
+/// The value is read out of the source between the `=` and the `;` rather than
+/// by joining tokens back together: `/prod/studies` lexes as five of them, and
+/// any rule for reassembling them is a rule for getting it wrong.
+fn unquoted_let_paths(tokens: &[Token], source: &str) -> Vec<(klew_model::SourceSpan, String)> {
+    let mut out = Vec::new();
+    let live: Vec<usize> = (0..tokens.len())
+        .filter(|i| !tokens[*i].is_trivia())
+        .collect();
+
+    for (n, &i) in live.iter().enumerate() {
+        if !tokens[i].text(source).eq_ignore_ascii_case("%let") {
+            continue;
+        }
+        // %let NAME = value ;
+        let Some(&eq) = live.get(n + 2) else { continue };
+        if tokens[eq].text(source) != "=" {
+            continue;
+        }
+        let Some(end) = live[n + 3..]
+            .iter()
+            .copied()
+            .find(|k| tokens[*k].kind == TokenKind::Semicolon)
+        else {
+            continue;
+        };
+
+        let from = tokens[eq].span.col_end as usize;
+        let _ = from;
+        let start_byte = tokens[live[n + 3]].span;
+        let end_span = tokens[end].span;
+        let Some(text) = slice_between(source, start_byte, end_span) else {
+            continue;
+        };
+        let text = text.trim();
+
+        // A quoted value is already reported by the scan above, and reporting
+        // it here as well would double every one of them.
+        if text.starts_with('"') || text.starts_with('\'') {
+            continue;
+        }
+        if looks_like_path(text) {
+            out.push((tokens[live[n + 3]].span, text.to_string()));
+        }
+    }
+
+    out
+}
+
+/// The source from the start of `first` up to the start of `last`.
+fn slice_between(
+    source: &str,
+    first: klew_model::SourceSpan,
+    last: klew_model::SourceSpan,
+) -> Option<&str> {
+    let start = offset_of(source, first.line_start, first.col_start)?;
+    let end = offset_of(source, last.line_start, last.col_start)?;
+    (start <= end).then(|| source.get(start..end)).flatten()
+}
+
+/// Byte offset of a 1-based line and column.
+fn offset_of(source: &str, line: u32, col: u32) -> Option<usize> {
+    let mut offset = 0usize;
+    for (index, text) in source.lines().enumerate() {
+        if index as u32 + 1 == line {
+            return Some(offset + col.saturating_sub(1) as usize);
+        }
+        offset += text.len() + 1;
+    }
+    None
 }
 
 /// Absolute filesystem paths written into the source.
@@ -259,6 +342,45 @@ mod tests {
             1,
             "the header above %macro counts"
         );
+    }
+
+    #[test]
+    fn an_unquoted_path_in_a_let_is_a_hardcoded_path() {
+        // How most studies write their root. It is not a string token, so a
+        // scan of string literals alone never saw it — and this is the single
+        // most common way a study names the machine it runs on.
+        let source = "%let outpath = /prod/studies/abc/output;\n";
+        let result = lexed(source);
+        let found = hardcoded_path_spans(&result.tokens, &result.source);
+
+        assert_eq!(found.len(), 1, "{found:?}");
+        assert_eq!(found[0].1, "/prod/studies/abc/output");
+    }
+
+    #[test]
+    fn a_quoted_path_in_a_let_is_still_found_once() {
+        // Both scans can see this one. It must be reported once, not twice.
+        let source = "%let root = \"/prod/studies/abc\";\n";
+        let result = lexed(source);
+        let found = hardcoded_path_spans(&result.tokens, &result.source);
+
+        assert_eq!(found.len(), 1, "{found:?}");
+    }
+
+    #[test]
+    fn a_let_that_is_not_a_path_is_left_alone() {
+        // The near-misses. A division, a value built from another macro
+        // variable, and a plain word are all ordinary and none is a path.
+        for source in [
+            "%let ratio = num/den;\n",
+            "%let out = &root./listings;\n",
+            "%let studyid = ABC001;\n",
+            "%let n = 42;\n",
+        ] {
+            let result = lexed(source);
+            let found = hardcoded_path_spans(&result.tokens, &result.source);
+            assert!(found.is_empty(), "{source} produced {found:?}");
+        }
     }
 
     #[test]

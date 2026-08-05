@@ -111,7 +111,12 @@ pub fn comparisons(context: &AnalysisContext) -> Vec<klew_model::Comparison> {
 pub fn independence(context: &AnalysisContext) -> Vec<klew_model::Independence> {
     use klew_model::EdgeKind;
 
-    let shingle = context.thresholds.count("QC010.shingle", 8) as usize;
+    // The same key and the same default the rule uses, which is what the
+    // catalogue documents as the method. This read `QC010.shingle`,
+    // defaulting to 8, so one copied QC program came out as 61% in the
+    // finding and 58% on the card — and a study tuning either key moved one
+    // number and not the other.
+    let shingle = context.thresholds.count("QC010.shingle_tokens", 5) as usize;
 
     // Which program writes each dataset. A QC program reads what production
     // wrote, and that is how the pair is found.

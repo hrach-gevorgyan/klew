@@ -35,6 +35,12 @@ const DEFAULT_THRESHOLDS: &[(&str, f32)] = &[
     ("DOC003.comment_ratio_threshold", 0.05),
     ("DOC003.min_loc", 50.0),
     ("DUP001.min_tokens", 50.0),
+    // Documented in the catalogue since QC010 was written and registered
+    // nowhere, so the report's own list of numbers did not contain the
+    // three that decide whether a QC program counts as a copy.
+    ("QC010.shingle_tokens", 5.0),
+    ("QC010.notable_ratio", 0.25),
+    ("QC010.review_ratio", 0.50),
     ("MAINT001.max_params", 10.0),
     ("MAINT002.max_nesting_depth", 5.0),
     ("RISK001.fan_in_threshold", 10.0),
