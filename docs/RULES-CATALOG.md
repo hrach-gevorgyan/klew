@@ -81,6 +81,28 @@ Matching on the word `execute` alone would fire on every pass-through query in
 every study that talks to a database, which is why the rule matches `call`
 followed by `execute`.
 
+### TRACE006 — %INCLUDE of a file that is not in this study
+**Severity:** High
+**Detects:** an `%include` whose path is relative to the study and matches no
+file in it.
+**Evidence:** the target as written, and the program that includes it
+**Why it matters:** SAS stops at the include, so the program does not run. What
+it was meant to produce either came from somewhere else or has not been
+produced at all — and a folder that looks complete is the reason nobody
+noticed.
+**Why it is separate from TRACE002:** the graph interns any unmatched include
+as an external file, which is honest — it is not a file Klew has — but it is
+not a statement about *where* the file lives. TRACE002 read it as one and
+reported `macros/does_not_exist.sas` as code from outside the study that
+somebody else owns and could change. Nobody owns it. Two questions, asked of
+two different people, with two different answers.
+**Near-miss:** a path carrying a macro variable, such as `&root/macros/setup.sas`.
+Klew cannot know where `&root` points, so it cannot say the file is absent —
+claiming a program is unrunnable on the strength of a name it could not resolve
+is the confident wrongness this family exists to avoid. Those stay with
+TRACE002. So do absolute paths, UNC shares, drive letters, and anything
+climbing out with `..`.
+
 
 ## Risk
 

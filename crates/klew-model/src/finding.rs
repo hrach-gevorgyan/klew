@@ -186,6 +186,12 @@ pub enum Evidence {
     ExternalInclude {
         target: String,
     },
+    /// TRACE006 — an `%include` naming a file inside the study that is not
+    /// there. Distinct from `ExternalInclude`: nobody owns this one, and the
+    /// program will not run.
+    MissingInclude {
+        target: String,
+    },
     /// FMT001 — one format name, several `PROC FORMAT` definitions. Every
     /// definition is carried, because the finding is the disagreement between
     /// them rather than any one of them.

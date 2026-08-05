@@ -206,6 +206,34 @@ fn remedy_for(reason: UnresolvableReason) -> &'static str {
     }
 }
 
+/// Whether an `%include` target leaves the study, as written.
+///
+/// The graph interns any include it cannot match to a program as an
+/// `ExternalFile`, which is honest — it is not a file Klew has. It is not a
+/// statement about *where* the file lives, and TRACE002 read it as one:
+/// `macros/does_not_exist.sas` was reported as code from outside the study
+/// that somebody else owns and could change. Nobody owns it. It is absent.
+///
+/// Four ways a path genuinely leaves: an absolute unix path, a UNC share, a
+/// drive letter, or a relative path that climbs out. Anything carrying a macro
+/// variable goes here too — Klew cannot know where `&root` points, so it
+/// cannot say the file is missing, and claiming a program is unrunnable on the
+/// strength of a name it could not resolve is exactly the confident wrongness
+/// this family exists to avoid.
+fn leaves_the_study(raw: &str) -> bool {
+    let path = raw.trim().trim_matches(|c| c == '"' || c == '\'');
+
+    path.contains('&')
+        || path.contains('%')
+        || path.starts_with('/')
+        || path.starts_with('\\')
+        || path.starts_with("..")
+        || path
+            .as_bytes()
+            .get(1)
+            .is_some_and(|c| *c == b':' && path.as_bytes()[0].is_ascii_alphabetic())
+}
+
 /// TRACE002 — the study depends on code that is not versioned with it.
 pub struct ExternalInclude;
 
@@ -235,6 +263,11 @@ impl Rule for ExternalInclude {
             .filter_map(|edge| {
                 let target = context.graph.entity(edge.to)?;
                 if target.kind != EntityKind::ExternalFile {
+                    return None;
+                }
+                // A relative path inside the study that resolves to nothing is
+                // TRACE006's finding, not this one.
+                if !leaves_the_study(&target.raw_name) {
                     return None;
                 }
 
@@ -557,6 +590,86 @@ fn generated_calls(program: &ProgramView) -> Vec<(&'static str, klew_model::Sour
 
     out.extend(written_programs(program));
     out
+}
+
+/// TRACE006 — an `%include` naming a file that should be in this study and is
+/// not.
+///
+/// Split out of TRACE002, which reported it as code from outside the study
+/// that somebody else owns and could change without telling anyone. Nobody
+/// owns it. It is absent, and the program that includes it does not run —
+/// which is a different question, asked of a different person, with a
+/// different answer.
+pub struct MissingInclude;
+
+impl Rule for MissingInclude {
+    fn id(&self) -> RuleId {
+        RuleId::new("TRACE006")
+    }
+    fn name(&self) -> &'static str {
+        "%INCLUDE of a file that is not in this study"
+    }
+    fn looks_for(&self) -> &'static str {
+        "Files included by a relative path inside the study where no such file exists, so the program cannot run as it stands"
+    }
+    fn aggregation(&self) -> crate::rule::Aggregation {
+        crate::rule::Aggregation::PerRule
+    }
+    fn thing(&self) -> &'static str {
+        "included files that are not here"
+    }
+    fn category(&self) -> FindingCategory {
+        FindingCategory::Traceability
+    }
+    fn default_severity(&self) -> Severity {
+        Severity::High
+    }
+
+    fn evaluate(&self, context: &AnalysisContext) -> Vec<Draft> {
+        context
+            .graph
+            .edges()
+            .iter()
+            .filter(|edge| edge.kind == EdgeKind::Includes)
+            .filter_map(|edge| {
+                let target = context.graph.entity(edge.to)?;
+                if target.kind != EntityKind::ExternalFile || leaves_the_study(&target.raw_name) {
+                    return None;
+                }
+                if context.is_ignored("TRACE006", &target.raw_name) {
+                    return None;
+                }
+
+                let including = context.file_path(edge.at.file);
+                Some(
+                    DraftBuilder::at(
+                        edge.at,
+                        Evidence::MissingInclude {
+                            target: target.raw_name.clone(),
+                        },
+                    )
+                    .title(format!(
+                        "{including} includes {}, which is not in this study",
+                        target.raw_name
+                    ))
+                    .labelled(format!("{} — from {including}", target.raw_name))
+                    .detail(
+                        "The path is relative to the study and no file of that name is here. \
+                         SAS stops at the include, so this program does not run — and whatever \
+                         it was meant to produce came from somewhere else or has not been \
+                         produced at all.",
+                    )
+                    .remedy(
+                        "Find out whether the file was renamed, moved, or never committed. If \
+                         the run that produced the current outputs had it, the copy that ran is \
+                         the one that belongs here.",
+                    )
+                    .about(edge.to)
+                    .build(),
+                )
+            })
+            .collect()
+    }
 }
 
 /// A `file` statement whose destination is a `.sas` file.

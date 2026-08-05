@@ -1,8 +1,6 @@
 //! Rules about structural risk.
 
-use klew_model::{
-    DiagnosticKind, EdgeKind, EntityKind, Evidence, FindingCategory, RuleId, Severity,
-};
+use klew_model::{DiagnosticKind, EntityKind, Evidence, FindingCategory, RuleId, Severity};
 
 use crate::{
     context::AnalysisContext,
@@ -42,7 +40,7 @@ impl Rule for SinglePointOfFailure {
             .filter(|entity| !is_expected_hub(entity))
             // A macro that writes no data cannot make a number wrong, however
             // many programs call it.
-            .filter(|entity| entity.kind != EntityKind::Macro || writes_data(context, entity.id))
+            .filter(|entity| entity.kind != EntityKind::Macro || writes_data(context, entity))
             .filter_map(|entity| {
                 let fan_in = context.graph.fan_in(entity.id);
                 if fan_in < threshold {
@@ -86,13 +84,12 @@ impl Rule for SinglePointOfFailure {
                          its own it carries more weight than it can hold.",
                         entity.name
                     ))
-                    // Severity scales: twice the threshold is a different
-                    // conversation from just over it.
-                    .severity(if fan_in >= threshold * 2 {
-                        Severity::Critical
-                    } else {
-                        Severity::High
-                    })
+                    // One severity, and it is the one the rule advertises.
+                    // This scaled to High and Critical while the rule declared
+                    // Medium, so the checklist row understated every finding
+                    // beneath it. Fan-in is on the row; a reader who wants to
+                    // know how widely a mistake would reach can read the
+                    // number rather than infer it from a badge.
                     .about(entity.id)
                     .about_all(dependents)
                     .build(),
@@ -134,15 +131,81 @@ fn is_expected_hub(entity: &klew_model::Entity) -> bool {
 /// utility macro counts how widely a good idea was reused; fan-in on a macro
 /// that derives a variable counts how many results one mistake reaches. Only
 /// the second is what RISK001 means to say (D040).
-fn writes_data(context: &AnalysisContext, macro_id: klew_model::EntityId) -> bool {
-    context.graph.edges().iter().any(|edge| {
-        edge.from == macro_id
-            && edge.kind == EdgeKind::Writes
-            && context
-                .graph
-                .entity(edge.to)
-                .is_some_and(|target| target.kind == EntityKind::Dataset)
-    })
+///
+/// **Read from the macro's body, not from a graph edge.** This asked whether
+/// the macro entity owned a `Writes` edge, and writes are attributed to the
+/// program file — every macro in every fixture owns none, including a
+/// derivation macro twelve programs call. The macro half of the rule fired on
+/// nothing, anywhere.
+fn writes_data(context: &AnalysisContext, entity: &klew_model::Entity) -> bool {
+    context
+        .programs
+        .iter()
+        .flat_map(|program| {
+            program
+                .parsed
+                .blocks
+                .iter()
+                .flat_map(|block| block.walk())
+                .map(move |block| (program, block))
+        })
+        .filter(|(_, block)| {
+            matches!(&block.kind, klew_sas::BlockKind::MacroDef { name, .. }
+                if name.eq_ignore_ascii_case(&entity.name))
+        })
+        .any(|(program, block)| creates_a_dataset(program, block.span))
+}
+
+/// Whether anything between these lines creates a named dataset.
+///
+/// The discriminator D040 wanted. `%std_titles` sets titles, `%assert_exists`
+/// runs a `data _null_` and stops — neither can put a wrong number in an
+/// output however many programs call it. A `data adam.adlb` or a `create
+/// table` can.
+///
+/// `_NULL_` is the case worth naming: it is a DATA step that deliberately
+/// writes nowhere, and it is how most assertion and logging macros are built.
+fn creates_a_dataset(program: &crate::context::ProgramView, span: klew_model::SourceSpan) -> bool {
+    let source = &program.lexed.source;
+    let tokens = &program.lexed.tokens;
+
+    let significant: Vec<usize> = (0..tokens.len())
+        .filter(|i| {
+            tokens.get(*i).is_some_and(|t| {
+                !t.is_trivia()
+                    && t.span.line_start >= span.line_start
+                    && t.span.line_end <= span.line_end
+            })
+        })
+        .collect();
+
+    for (position, index) in significant.iter().enumerate() {
+        let Some(token) = tokens.get(*index) else {
+            continue;
+        };
+        let word = token.text(source).to_ascii_lowercase();
+        let next = significant
+            .get(position + 1)
+            .and_then(|i| tokens.get(*i))
+            .map(|t| t.text(source).to_ascii_lowercase());
+
+        match word.as_str() {
+            // `data x;` creates one; `data _null_;` deliberately does not.
+            // `data _null_;` deliberately writes nowhere, and a bare `data;`
+            // names no output either. Anything else creates a dataset.
+            "data" => match next.as_deref() {
+                Some("_null_") | Some(";") | None => continue,
+                Some(_) => return true,
+            },
+            // `create table x as ...`
+            "create" if next.as_deref() == Some("table") => return true,
+            // `proc sort ... out=x;`, `proc transpose ... out=x;`
+            "out" if next.as_deref() == Some("=") => return true,
+            _ => continue,
+        }
+    }
+
+    false
 }
 
 /// RISK002 — complex *and* undocumented. Either alone is usually fine.

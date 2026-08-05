@@ -199,7 +199,18 @@ fn a_macro_that_writes_data_is_still_a_finding() {
         writes_data,
         "some data-writing macro must qualify once the bar is low enough: {named:?}"
     );
-    assert!(hubs.iter().all(|f| f.severity >= Severity::High));
+    // One severity, and it is the one the rule declares. This asserted High or
+    // above while `default_severity` said Medium, so the checklist row
+    // understated every finding beneath it. How widely a mistake reaches is on
+    // the row as a fan-in count, which is a number a reader can weigh rather
+    // than a badge they have to trust.
+    assert!(
+        hubs.iter().all(|f| f.severity == Severity::Medium),
+        "{:?}",
+        hubs.iter()
+            .map(|f| (&f.title, f.severity))
+            .collect::<Vec<_>>()
+    );
 }
 
 /// The setup folder is where a path *should* be written down, and HARD001

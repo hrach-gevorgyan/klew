@@ -22,6 +22,7 @@ pub fn all() -> Vec<Box<dyn Rule>> {
     vec![
         Box::new(traceability::UnresolvableReference),
         Box::new(traceability::ExternalInclude),
+        Box::new(traceability::MissingInclude),
         Box::new(traceability::UndefinedMacro),
         Box::new(traceability::ExternalInput),
         Box::new(traceability::GeneratedCode),

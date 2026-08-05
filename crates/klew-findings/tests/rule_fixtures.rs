@@ -45,6 +45,11 @@ const CASES: &[Case] = &[
         age_seconds: 0,
     },
     Case {
+        rule: "TRACE006",
+        thresholds: &[],
+        age_seconds: 0,
+    },
+    Case {
         rule: "TRACE004",
         thresholds: &[],
         age_seconds: 0,

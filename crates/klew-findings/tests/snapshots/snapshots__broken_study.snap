@@ -9,13 +9,13 @@ expression: "render(\"broken_study\")"
   On another machine, on the validation server, or after a folder move, these fail — or worse, silently point at the wrong data.
   do: Set the root once in a %let at the top of the study (or in the autoexec) and build this path from it, so moving the study means changing one line.
 
+[Problem/High] TRACE006 programs/missing_include.sas includes "macros/does_not_exist.sas", which is not in this study @ 6:1
+  The path is relative to the study and no file of that name is here. SAS stops at the include, so this program does not run — and whatever it was meant to produce came from somewhere else or has not been produced at all.
+  do: Find out whether the file was renamed, moved, or never committed. If the run that produced the current outputs had it, the copy that ran is the one that belongs here.
+
 [Problem/Medium] DOC001 programs/not_really_sas.sas does not say what it is for @ 1:1
   There is no comment in the first 20 lines. Anyone opening this file — including you in a year — has to read the whole thing to work out what it produces and what it needs to run.
   do: Four lines at the top is enough: what it produces, what it reads, which spec or SAP section it implements, and anything surprising about how it does it.
-
-[Problem/Medium] TRACE002 This study runs code from outside it: "macros/does_not_exist.sas" @ 6:1
-  Line 6 of programs/missing_include.sas pulls in `"macros/does_not_exist.sas"`, which lives outside the folder being audited. Whoever owns that file can change it without touching this study, and a rerun a year from now may not do what it does today.
-  do: Either copy the file into the study and include it from there, or record which version it was in the program header. If it is a shared standard macro library, that is normal — say so in the header so the next reader does not have to work it out.
 
 [Problem/Medium] TRACE002 This study runs code from outside it: "/data/shared/global_macros/setup.sas" @ 7:1
   Line 7 of programs/missing_include.sas pulls in `"/data/shared/global_macros/setup.sas"`, which lives outside the folder being audited. Whoever owns that file can change it without touching this study, and a rerun a year from now may not do what it does today.
