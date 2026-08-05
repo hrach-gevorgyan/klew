@@ -142,7 +142,37 @@ Tests are written in the same session as the code. Not "later."
 
 **Every rule needs two fixtures:** one that triggers it, one near-miss that must not. The near-miss is the one that matters — anyone can make a rule fire.
 
-**Assert real values.** `assert!(result.is_ok())` is not a test. Assert the extracted dataset names, the computed complexity, the exact finding count.
+**But the pair is necessary, not sufficient.** Measured over this project's
+whole history, a `RULES/{ID}_trigger.sas` fixture has **never once** found a
+defect. It cannot: it is written by the same person, in the same sitting, to
+make that rule fire. It proves the detector works on the shape its author had
+in mind. Every defect ever found here came from one of three things:
+
+1. reading the rule against a **realistic study**, not a fixture
+2. reading the **report** as the person it lands on
+3. grepping for a **shape** across all rules at once
+
+So a rule is not done when its two fixtures pass. It is done when it has been
+run against `xyz001_study` and its output read as a statistical programmer
+would read it — is this row work, or noise? That question has found more
+defects than every other method combined.
+
+**Assert requirements, not behaviour.** `assert!(result.is_ok())` is not a
+test. Neither is `assert_eq!(count, 9)` where 9 is whatever the code printed
+when the test was written — that freezes a bug into the suite and makes the
+suite defend it. This has happened here: `assert_eq!(adlb.errors, 9)` held a
+misclassification in place until somebody read the log by hand.
+
+Every number in an assertion must be derivable from the requirement, and the
+comment above it must say how. If you cannot say why the number is what it is
+without running the code, the test is recording, not checking.
+
+**Test the measurement, not only the rule that reads it.** A metric with no
+test of its own is a rule that cannot be trusted, because a wrong measurement
+looks exactly like a correct rule. `comment_ratio` was exercised only through
+DOC003, and for as long as both existed it counted no file header at all — so
+the best-documented programs in a study scored worst, and both the metric and
+the rule looked fine.
 
 **Golden expectations are hand-written from reading the SAS.** Never generated from Klew's own output — that just freezes bugs into the suite permanently.
 

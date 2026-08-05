@@ -14,6 +14,74 @@ Design principle: **it is always better to emit a diagnostic than to quietly ski
 
 ---
 
+## What actually finds defects
+
+Measured over this project's history, by what exposed each one:
+
+| Method | Defects found |
+|---|---|
+| A `RULES/{ID}_trigger.sas` fixture | **0** |
+| Reading a rule against a realistic study | ~15 |
+| Reading the report as the person it lands on | 8 |
+| Grepping for one *shape* across all rules | ~6 |
+
+A trigger fixture has never found a defect and structurally cannot. It is
+written by the same person, in the same sitting, to make one rule fire. It
+proves the detector works on the shape its author imagined. It says nothing
+about what the rule does to code nobody wrote for it.
+
+Keep writing them — they catch regressions, which is a different job. But do
+not mistake a green trigger/near-miss pair for a working rule.
+
+### The four causes, and what to do about each
+
+**1. Validation against code written to be validated.**
+Run every rule against `xyz001_study` before calling it done. That fixture is
+a whole study, raw extract to submission, and every rule fires on it from a
+cause a clinical programmer would recognise.
+
+**2. Nobody read the output as its reader.**
+`.lst` used for both a SAS destination and a clinical listing; `&ORIENT`
+reported as a conflicting option value; a remedy telling a programmer to add
+code already on their screen. Every one was obvious on sight to a statistical
+programmer and invisible in the Rust. See the review protocol below.
+
+**3. Assertions that record rather than check.**
+`assert_eq!(adlb.errors, 9)` where 9 was whatever the code printed. When the
+classification was wrong, the test defended it. Every number in an assertion
+must be derivable from the requirement, with a comment saying how.
+
+**4. Measurements with no test of their own.**
+`comment_ratio` was only ever exercised through DOC003. For as long as both
+existed it counted no file header, so the best-documented programs scored
+worst — and the metric and the rule each looked fine. A metric needs a direct
+test with a hand-worked expected value.
+
+---
+
+## The review protocol
+
+The single highest-yield activity. Run it on a rule when it is written, and on
+the whole report before a phase gate.
+
+For each finding on `xyz001_study`:
+
+1. **Open the code it points at.** Not the rule — the SAS.
+2. **Ask: is this work, or noise?** Would a programmer act on it, or argue
+   with it? If they would argue, they are usually right.
+3. **Read the remedy as the person who has to do it.** Does it ask for
+   something already done? Something that is not theirs? Something impossible?
+4. **Check the count.** "3 programs" — name all three. A row that cannot be
+   named is a row that was not checked.
+5. **Ask what the rule did not say.** The `VAR` narrowing on `PROC COMPARE`
+   was missing for months; the finding looked complete because what was absent
+   left no trace.
+
+Record the verdict per finding: real / mis-worded / artefact / gap. An artefact
+is a bug in the rule. A gap is a bug too, and harder to see.
+
+---
+
 ## Test layers
 
 ### 1. Unit tests — pure functions
@@ -96,8 +164,8 @@ Run against a genuine sanitized study before each release. Manually review every
 | `klew-lexer` | ~95% | Highest risk of silent breakage |
 | `klew-sas` | ~90% | Complex, error-prone |
 | `klew-graph` | ~90% | Correctness is invisible if wrong |
-| `klew-metrics` | ~95% | Pure functions, easy to test |
-| `klew-findings` | 100% of rules | Every rule needs positive + near-miss |
+| `klew-metrics` | ~95%, **each measure tested directly** | A wrong measurement looks exactly like a correct rule |
+| `klew-findings` | 100% of rules, **each read as output on `xyz001_study`** | Every rule needs positive + near-miss, and neither finds real defects |
 | `klew-report` | ~70% | Rendering, verified manually |
 | `klew-cli` | ~50% | Thin orchestration |
 
