@@ -135,12 +135,37 @@ pub fn line_counts(tokens: &[Token]) -> LineCounts {
 pub fn cyclomatic_complexity(tokens: &[Token], source: &str) -> u32 {
     let mut complexity = 1u32;
 
-    for token in tokens {
+    // `do i = 1 to n;` is a loop and a branch. `if x then do;` is not — the
+    // IF is the decision and the DO only groups what it guards, so counting
+    // both would double every conditional in every program. The two are told
+    // apart by what follows: an iterative DO names an index and assigns to it.
+    let significant: Vec<usize> = (0..tokens.len())
+        .filter(|i| tokens.get(*i).is_some_and(|t| !t.is_trivia()))
+        .collect();
+    let is_iterative_do = |position: usize| -> bool {
+        let after = |offset: usize| {
+            significant
+                .get(position + offset)
+                .and_then(|i| tokens.get(*i))
+                .map(|t| t.text(source).to_string())
+                .unwrap_or_default()
+        };
+        // `do i = …` — a name, then `=`.
+        !after(1).is_empty() && after(2) == "="
+    };
+
+    for (position, index) in significant.iter().enumerate() {
+        let Some(token) = tokens.get(*index) else {
+            continue;
+        };
         let branch = match token.kind {
-            TokenKind::Word => matches!(
-                token.text(source).to_ascii_lowercase().as_str(),
-                "if" | "when" | "while" | "until" | "and" | "or"
-            ),
+            TokenKind::Word => {
+                let word = token.text(source).to_ascii_lowercase();
+                matches!(
+                    word.as_str(),
+                    "if" | "when" | "while" | "until" | "and" | "or"
+                ) || (word == "do" && is_iterative_do(position))
+            }
             TokenKind::MacroCall => matches!(
                 token.text(source).to_ascii_lowercase().as_str(),
                 "%if" | "%while" | "%until"
@@ -163,15 +188,42 @@ pub fn max_nesting_depth(tokens: &[Token], source: &str) -> u32 {
     let mut depth = 0u32;
     let mut deepest = 0u32;
 
-    for token in tokens {
+    // The next significant token decides what two of these words mean.
+    let significant: Vec<usize> = (0..tokens.len())
+        .filter(|i| tokens.get(*i).is_some_and(|t| !t.is_trivia()))
+        .collect();
+    let next_text = |position: usize| -> String {
+        significant
+            .get(position + 1)
+            .and_then(|i| tokens.get(*i))
+            .map(|t| t.text(source).to_ascii_lowercase())
+            .unwrap_or_default()
+    };
+
+    for (position, index) in significant.iter().enumerate() {
+        let Some(token) = tokens.get(*index) else {
+            continue;
+        };
         let text = token.text(source).to_ascii_lowercase();
         match token.kind {
             TokenKind::Word => match text.as_str() {
-                "do" | "select" => {
+                "do" => {
                     depth = depth.saturating_add(1);
                     deepest = deepest.max(depth);
                 }
-                "end" => depth = depth.saturating_sub(1),
+                // `select` is two different words. The SAS statement —
+                // `select (expr);` or `select;` — opens a block that `end`
+                // closes. The SQL clause — `select a, b from …` — opens
+                // nothing and has no `end` anywhere, so counting it added a
+                // level per PROC SQL step that never came back down: three
+                // ordinary queries measured three levels deep.
+                "select" if matches!(next_text(position).as_str(), "(" | ";") => {
+                    depth = depth.saturating_add(1);
+                    deepest = deepest.max(depth);
+                }
+                // `set adam.adsl end = eof;` names the last-record flag and
+                // closes nothing. Inside a DO block it closed one anyway.
+                "end" if next_text(position) != "=" => depth = depth.saturating_sub(1),
                 _ => {}
             },
             TokenKind::MacroCall => match text.as_str() {
