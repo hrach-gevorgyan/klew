@@ -121,6 +121,7 @@ fn audit_of(files: &[(&str, &str)], include_snippets: bool) -> AuditResult {
             severity_overrides: Default::default(),
             rule_ignores: Default::default(),
             no_snippets: !include_snippets,
+            scan: "everything".to_string(),
         },
         sources: source_text,
         include_snippets,
@@ -215,6 +216,79 @@ fn a_closing_script_tag_in_the_data_cannot_break_out() {
         "the data block must not contain a closing script tag"
     );
     assert!(block.contains(r"<\/script"), "it should be escaped instead");
+}
+
+#[test]
+fn the_viewer_source_cannot_end_its_own_script_block() {
+    // The data block was escaped and the script block was not, so a comment in
+    // app.js that mentioned a closing script tag ended it: the browser drew the
+    // remaining 170 KB of JavaScript as text on the page, threw nothing, and
+    // logged nothing. Nothing in the suite runs a browser, and the stub DOM
+    // harness never sees the HTML, so only this can catch it.
+    //
+    // Every script block, not just the viewer's: whichever one lets a closing
+    // tag through is the one that breaks the report.
+    let html = render_html(&audit_of(&[("a.sas", PROGRAM)], true)).expect("render");
+
+    // Counted, not walked. Walking each block and asking whether it contains a
+    // closing tag can never fail: the block is *defined* as ending at the first
+    // one, which is exactly what the browser does and exactly what the bug
+    // does. An extra closing tag is the thing that gives it away.
+    let opens = html.matches("<script").count();
+    let closes = html.matches("</script>").count();
+    assert_eq!(
+        opens, closes,
+        "{closes} closing script tags against {opens} opening ones — something \
+         inside a block ends it early, and everything after it renders as text"
+    );
+
+    // The data, the review record, the two-line bootstrap and the viewer. A
+    // count nobody checks would let this pass over an empty document.
+    assert_eq!(opens, 4, "the report should carry four script blocks");
+}
+
+#[test]
+fn a_reviewed_report_carries_the_decisions_it_was_saved_with() {
+    // What makes the review record invisible to the reader: the report holds
+    // it, so there is no JSON file to keep beside the study, and the next run
+    // reads the decisions back out of the report itself.
+    let mut audit = audit_of(&[("a.sas", PROGRAM)], true);
+    let key = audit.findings.first().expect("a finding").key.clone();
+    audit.findings[0].review = Some(klew_model::Review {
+        status: klew_model::ReviewStatus::Closed,
+        reason: "Reviewed against the spec.".to_string(),
+        who: "A. Lead".to_string(),
+        date: "2026-08-06".to_string(),
+    });
+    // A decision about something this run did not find must survive too, or the
+    // first save after a rule is switched off deletes it.
+    audit.reviews_unmatched = vec![klew_model::ReviewEntry {
+        key: "GONE001|b.sas|Something that no longer fires".to_string(),
+        review: klew_model::Review {
+            status: klew_model::ReviewStatus::InReview,
+            reason: String::new(),
+            who: "A. Lead".to_string(),
+            date: "2026-08-06".to_string(),
+        },
+    }];
+
+    let html = render_html(&audit).expect("render");
+    let start = html
+        .find(r#"id="klew-review">"#)
+        .expect("the review block is present")
+        + r#"id="klew-review">"#.len();
+    let block = &html[start..start + html[start..].find("</script>").expect("it ends")];
+
+    let record: serde_json::Value = serde_json::from_str(block).expect("valid JSON");
+    let reviews = record["reviews"].as_array().expect("a list");
+    assert_eq!(reviews.len(), 2, "both decisions travel in the report");
+    assert!(reviews
+        .iter()
+        .any(|r| r["key"] == key && r["status"] == "closed"));
+    assert!(reviews.iter().any(
+        |r| r["key"] == "GONE001|b.sas|Something that no longer fires"
+            && r["status"] == "in_review"
+    ));
 }
 
 #[test]

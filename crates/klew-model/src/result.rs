@@ -217,6 +217,12 @@ pub struct ConfigSnapshot {
     pub rule_ignores: BTreeMap<String, Vec<String>>,
     /// True when `--no-snippets` was in effect.
     pub no_snippets: bool,
+    /// How the study was read: every folder, or only the declared ones.
+    ///
+    /// In the report because it decides what was looked at, and a reader who
+    /// does not know which mode produced a figure cannot use the figure.
+    #[serde(default)]
+    pub scan: String,
 }
 
 /// One check in the catalogue, and what it found here.

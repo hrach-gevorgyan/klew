@@ -1927,8 +1927,69 @@ deleted; `AuditResult::reviews_unmatched` carries them through so the report
 can write the record whole.
 
 What this does **not** change: Klew still has no memory of previous runs (D041).
+
+Superseded in part by D045: the file it describes is now carried inside the
+report rather than kept beside the study.
 The review file is a decision a person recorded, in version control, next to
 the code — not a cache of what the tool said last time.
+
+---
+
+## D045 — the report holds its own review, and says how much it read
+
+**Status:** accepted
+
+**Schema:** 0.6.0 — additive. `ConfigSnapshot` gains `scan`.
+
+**Context:** two objections to D044, both right.
+
+- **The review file should not exist for the user.** A statistical programmer
+  opens a report, works through it and hands it on. P21 gives them one file;
+  D044 gave them a report *and* a JSON to keep beside the study, remember to
+  send, and not lose. Writing a blank one at audit time would have been worse
+  than useless: a browser saves into Downloads, so the copy the next run reads
+  would be the empty one.
+- **Detection cannot be trusted to find the folders.** Every study is laid out
+  differently — logs in three places, programs under four — so a guess is a
+  guess, and a tool that quietly audits the wrong folders is worse than one
+  that asks.
+
+**Decision:**
+
+The report carries its review in a `klew-review` block beside the data, and
+rewrites that block when it is saved. Everything drawn goes inside `#app`, so
+saving is: empty `#app`, serialise the document, hand back the bytes. What
+comes out is a report that opens and draws itself again — one artifact, 22 KB
+larger than the one that went in. `klew audit` reads the decisions back out of
+it: `--review <file>`, or the `audit.html` already in the output folder, so
+re-running never loses a decision and no overwrite warning is needed.
+
+`klew-review.json` stays as the format and as a fallback for a team that would
+rather keep it in version control. Nothing writes one.
+
+Two scan modes, because there are two honest answers and no way to guess
+between them. `mode = "everything"`, the default, reads every `.sas` under the
+root: nothing is missed, an archive folder and a vendor drop come in with it,
+and the run says how many files it took in so the noise is accounted for.
+`mode = "declared"` reads only the folders `[layout]` names and reports how
+many `.sas` files it left outside them, because "we did not look there" is a
+fact about an audit and belongs in it. A typo in the mode fails the run.
+
+**Consequences:**
+
+Found while testing this rather than by reasoning about it: a comment in
+`app.js` containing a literal closing script tag ended the inline block. The
+browser drew the remaining 170 KB of JavaScript as text on the page, threw
+nothing and logged nothing. The data blocks had been escaped since the first
+report and the viewer source never was; both are now.
+
+The test for it counts opening tags against closing ones. The obvious test —
+walk each block, assert it contains no closing tag — can never fail, because
+the block is *defined* as ending at the first one. It was written that way
+first, passed against the live bug, and had to be rewritten.
+
+The exe this is all for does not exist yet. What it needs from Klew now does:
+point at a folder, show the report, let the reviewer work inside it.
 
 ---
 

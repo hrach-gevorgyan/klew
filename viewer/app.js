@@ -1010,22 +1010,41 @@
 
   /* What the file said, by finding key. The baseline this session is measured
    * against. */
-  var REVIEWED_ON_DISK = {};
-  FINDINGS.forEach(function (f) {
-    if (f.review && f.key) REVIEWED_ON_DISK[f.key] = f.review;
-  });
-
-  /* Dispositions in the file that matched no finding in this run.
+  /* What this report was saved holding.
    *
-   * They belong to no row and are shown nowhere, and they are kept anyway,
-   * because Save review writes the whole record and can only write what it
-   * holds. Without them a save made after a run with a rule switched off — or
-   * a folder excluded, or a file renamed — would hand back a file with every
-   * decision about it quietly deleted. A stale entry is worth telling the
-   * reader about; it is never worth throwing away on their behalf. */
-  (DATA.reviews_unmatched || []).forEach(function (entry) {
-    if (entry && entry.key && entry.review) REVIEWED_ON_DISK[entry.key] = entry.review;
-  });
+   * The report carries its own review record, in a block beside the data, and
+   * rewrites that block when it is saved. So the reviewer handles one file and
+   * never a JSON: they open a report, close findings, press Save, and hand on
+   * a report — the way a P21 report is one file you send to somebody.
+   *
+   * Read from the block rather than assembled from the findings, because the
+   * block is the whole record. It holds decisions about findings this run did
+   * not produce as well, and those have to survive a save or the first person
+   * to press it deletes them. */
+  var REVIEWED_ON_DISK = {};
+  (function () {
+    var held = (window.KLEW_REVIEW || {}).reviews || [];
+    held.forEach(function (entry) {
+      if (!entry || !entry.key || !entry.status || entry.status === "open") return;
+      REVIEWED_ON_DISK[entry.key] = {
+        status: entry.status,
+        reason: entry.reason || "",
+        who: entry.who || "",
+        date: entry.date || "",
+      };
+    });
+
+    /* A report written before reports carried the block. The findings still
+     * hold what matched them, which is most of it. */
+    if (!held.length) {
+      FINDINGS.forEach(function (f) {
+        if (f.review && f.key) REVIEWED_ON_DISK[f.key] = f.review;
+      });
+      (DATA.reviews_unmatched || []).forEach(function (entry) {
+        if (entry && entry.key && entry.review) REVIEWED_ON_DISK[entry.key] = entry.review;
+      });
+    }
+  })();
 
   var REVIEWS = {};
   Object.keys(REVIEWED_ON_DISK).forEach(function (key) {
@@ -1189,21 +1208,38 @@
         class: "review-bar-what",
         text:
           plural(unsaved, "finding") +
-          " dispositioned in this browser and not yet in klew-review.json.",
+          " dispositioned in this browser and not yet saved into the report.",
       })
     );
 
-    var save = el("button", { type: "button", class: "review-save", text: "Save review" });
-    save.addEventListener("click", saveReviewFile);
+    var save = el("button", { type: "button", class: "review-save", text: "Save report" });
+    save.addEventListener("click", saveReport);
     reviewBar.appendChild(save);
   }
 
-  /* Writes klew-review.json, in the shape the next run reads.
+  /* Saves the report, with the decisions inside it.
    *
-   * A download rather than anything cleverer: this report reaches no network
-   * by design, and the file has to land beside the study where a colleague and
-   * the next run can both see it. */
-  function saveReviewFile() {
+   * One artifact. The reviewer opens a report, closes findings, presses this,
+   * and gets a report back — no sidecar file to keep beside the study, to
+   * remember to send, or to lose. The next run reads the decisions out of it.
+   *
+   * The trick is that the page can rebuild itself: everything on screen was
+   * drawn from the data block at load, so emptying what was drawn leaves the
+   * original document — head, data, review, script — and serialising that is a
+   * report that opens and draws itself again. Without the emptying the saved
+   * file would carry both the data and a copy of everything drawn from it, and
+   * would grow every time it was saved. */
+  function saveReport() {
+    var block = document.getElementById("klew-review");
+    if (!block) {
+      saidAfterSaving(
+        "This report was written by an older Klew that cannot hold a review. " +
+          "Re-run the audit to get one that can.",
+        null
+      );
+      return;
+    }
+
     var reviews = Object.keys(REVIEWS)
       .sort()
       .map(function (key) {
@@ -1217,11 +1253,34 @@
         };
       });
 
-    var text = JSON.stringify({ reviews: reviews }, null, 2) + "\n";
-    var name = "klew-review.json";
+    /* Escaped exactly as klew-report escapes it, so a reason mentioning a
+     * closing script tag cannot end the block and take the rest of the file
+     * with it. The reader undoes this on the way back in. */
+    block.textContent = JSON.stringify({ reviews: reviews }).split("</").join("<\\/");
 
+    var app = document.getElementById("app");
+    var drawer = document.getElementById("klew-detail");
+    var bar = reviewBar;
+    var text;
     try {
-      var blob = new Blob([text], { type: "application/json" });
+      /* The panel and the save bar are appended to <body>, so they are not
+       * inside #app and have to be taken out by hand. A saved report that
+       * opened with somebody else's source panel already on screen would be a
+       * strange thing to hand to an inspector. */
+      if (drawer && drawer.parentNode) drawer.parentNode.removeChild(drawer);
+      if (bar && bar.parentNode) bar.parentNode.removeChild(bar);
+      if (app) app.textContent = "";
+      text = "<!DOCTYPE html>\n" + document.documentElement.outerHTML;
+    } finally {
+      /* Whatever happened, the reader gets their page back. */
+      if (bar) document.body.appendChild(bar);
+      if (drawer) document.body.appendChild(drawer);
+      mount();
+    }
+
+    var name = reportName();
+    try {
+      var blob = new Blob([text], { type: "text/html" });
       var url = URL.createObjectURL(blob);
       var link = el("a", { href: url, download: name });
       document.body.appendChild(link);
@@ -1231,25 +1290,27 @@
         URL.revokeObjectURL(url);
       }, 0);
     } catch (error) {
-      /* Downloads blocked, or a browser old enough to lack Blob. The review is
-       * still recoverable — showing the text beats losing it, and it is shown
-       * in the page rather than in a dialog a policy can suppress. */
-      saidAfterSaving(
-        "This browser would not write the file. Copy the text below into " +
-          name +
-          " beside the study.",
-        text
-      );
+      saidAfterSaving("This browser would not write the report: " + error.message, null);
       return;
     }
 
-    saidAfterSaving(
-      "Saved " +
-        name +
-        ". Put it beside the study, in the same folder as klew.toml, and the next " +
-        "run will read it back.",
-      null
-    );
+    REVIEWED_ON_DISK = {};
+    Object.keys(REVIEWS).forEach(function (key) {
+      REVIEWED_ON_DISK[key] = REVIEWS[key];
+    });
+    refreshReviewBar();
+  }
+
+  /* What the saved report is called.
+   *
+   * The name it already has, so saving over the original is one click in the
+   * browser's own dialog. A browser that will not overwrite adds its own
+   * "(1)", which is the browser's convention and not something to invent a
+   * different one for. */
+  function reportName() {
+    var here = String(window.location && window.location.pathname ? window.location.pathname : "");
+    var last = here.split("/").pop();
+    return last && /\.html?$/i.test(last) ? last : "audit.html";
   }
 
   /* What the save did, said in the page.

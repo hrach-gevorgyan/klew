@@ -101,6 +101,12 @@ pub enum ConfigError {
     UnknownLogPattern { path: PathBuf, value: String },
 
     #[error(
+        "{path}: [layout] mode = \"{value}\": expected \"everything\" (read every \
+         .sas under the study) or \"declared\" (read only the folders named here)"
+    )]
+    UnknownScanMode { path: PathBuf, value: String },
+
+    #[error(
         "{path}: [rules.{rule}] severity_override = \"{value}\": expected one of \
          info, low, medium, high, critical"
     )]
@@ -133,6 +139,8 @@ pub struct Config {
     /// The study's folder structure. Empty unless `[layout]` was written;
     /// detection fills it in later, at the point the file list is known.
     pub layout: klew_model::Layout,
+    /// How much of the folder to read. See ScanMode.
+    pub scan: ScanMode,
     /// Log patterns this study has switched off, as written in the config.
     pub log_ignores: Vec<String>,
 }
@@ -158,6 +166,7 @@ impl Default for Config {
             roles: klew_graph::RoleConfig::default(),
             qc_scope: Default::default(),
             layout: klew_model::Layout::default(),
+            scan: ScanMode::default(),
             log_ignores: Vec::new(),
         }
     }
@@ -201,6 +210,7 @@ impl Config {
             severity_overrides: self.severity_overrides.clone(),
             rule_ignores: self.rule_ignores.clone(),
             no_snippets,
+            scan: self.scan.word().to_string(),
         }
     }
 }
@@ -232,6 +242,40 @@ struct RawLogs {
     ignore: Vec<String>,
 }
 
+/// How much of the folder Klew reads.
+///
+/// Two answers, because there are two honest ones and no way to guess between
+/// them. Every study is laid out differently, so detection is a suggestion and
+/// never a fact.
+#[derive(Debug, Default, Clone, Copy, PartialEq, Eq)]
+pub enum ScanMode {
+    /// Read every `.sas` under the root, wherever it is.
+    ///
+    /// Nothing is missed, and the cost is noise: a folder of vendor code, an
+    /// archive of last year's programs and a colleague's scratch directory are
+    /// all read as part of the study, and everything the study does not build
+    /// is reported as unexplained. The run says how much it took in, so the
+    /// noise is at least accounted for.
+    #[default]
+    Everything,
+    /// Read only what `[layout]` declares, and say what was left out.
+    ///
+    /// For a study whose structure is written down. Programs outside the
+    /// declared folders are not analysed and not silently dropped either — the
+    /// count is reported, because "we did not look there" is a fact about the
+    /// audit that belongs in it.
+    Declared,
+}
+
+impl ScanMode {
+    pub fn word(self) -> &'static str {
+        match self {
+            ScanMode::Everything => "everything",
+            ScanMode::Declared => "declared",
+        }
+    }
+}
+
 /// Where the study keeps its things.
 ///
 /// Every field is a list of directories, project-relative. Writing any of them
@@ -241,6 +285,9 @@ struct RawLogs {
 #[derive(Debug, Default, Deserialize)]
 #[serde(deny_unknown_fields)]
 struct RawLayout {
+    /// "everything" or "declared". Absent means everything.
+    #[serde(default)]
+    mode: Option<String>,
     #[serde(default)]
     setup: Vec<String>,
     #[serde(default)]
@@ -442,6 +489,20 @@ impl RawConfig {
         }
         config.log_ignores = self.logs.ignore.clone();
 
+        // A typo is refused rather than defaulted. Silently reading "declred"
+        // as "everything" would mean auditing folders the study said to leave
+        // out, and reporting on a colleague's scratch directory as if it were
+        // production code.
+        config.scan = match self.layout.mode.as_deref() {
+            None | Some("everything") => ScanMode::Everything,
+            Some("declared") => ScanMode::Declared,
+            Some(other) => {
+                return Err(ConfigError::UnknownScanMode {
+                    path: path.to_path_buf(),
+                    value: other.to_string(),
+                })
+            }
+        };
         config.layout = self.layout.into_layout();
 
         for entry in self.outputs.macros {

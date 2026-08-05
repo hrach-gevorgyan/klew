@@ -606,6 +606,7 @@ fn audit_result() -> AuditResult {
             severity_overrides: BTreeMap::from([("DUP001".to_string(), Severity::High)]),
             rule_ignores: BTreeMap::from([("RISK001".to_string(), vec!["ADAM.ADSL".to_string()])]),
             no_snippets: false,
+            scan: "everything".to_string(),
         },
     }
 }

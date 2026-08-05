@@ -75,8 +75,8 @@ be wrong → something that should ship is missing → a result cannot be traced
 worth doing and it can wait.
 
 Every row can be set to Open, In review or Closed as it is read. Closing
-asks for a reason and a name; Save review writes `klew-review.json` beside the
-study, and the next run reads it back. Closed findings stay on the page, faded
+asks for a reason and a name; Save report writes the report back out with the
+decisions inside it, and the next run reads them out of that report. Closed findings stay on the page, faded
 and with the reason showing — only the count drops.
 
 Also: the checks that ran and found nothing.

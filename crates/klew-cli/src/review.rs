@@ -64,6 +64,31 @@ impl ReviewRecord {
         ReviewRecord::parse(&text)
     }
 
+    /// Reads the decisions out of a report somebody has reviewed.
+    ///
+    /// This is the normal path. A reviewer opens `audit.html`, closes findings,
+    /// presses Save, and hands on a report — one file, the way a P21 report is
+    /// one file. Nobody should have to know a review record exists, so the next
+    /// run reads it out of the report rather than asking for a JSON beside the
+    /// study.
+    ///
+    /// Scanned for rather than parsed as HTML: the block is written by
+    /// `klew-report` with a known id, and pulling one script's text out by
+    /// markers cannot go wrong in the ways a hand-rolled HTML parser can.
+    pub fn from_report(path: &Path) -> Result<ReviewRecord, ReviewError> {
+        let text = std::fs::read_to_string(path)
+            .map_err(|error| ReviewError::Unreadable(error.to_string()))?;
+        let Some(json) = embedded_review(&text) else {
+            // A file that is not a Klew report, or one written before reports
+            // carried their review. Neither is an error: it holds no decisions,
+            // which is exactly what an empty record means.
+            return Ok(ReviewRecord::default());
+        };
+        // Undoes the escaping html.rs applies so a value containing `</script>`
+        // cannot close the block early.
+        ReviewRecord::parse(&json.replace(r"<\/", "</"))
+    }
+
     pub fn parse(text: &str) -> Result<ReviewRecord, ReviewError> {
         // An empty file is a review record with nothing in it, not a parse
         // error. Saving from the report before dispositioning anything is a
@@ -175,6 +200,17 @@ impl ReviewRecord {
         out.sort_unstable();
         out
     }
+}
+
+/// The text of the report's `klew-review` block, if it has one.
+fn embedded_review(html: &str) -> Option<&str> {
+    const OPEN: &str = r#"<script type="application/json" id="klew-review">"#;
+    const CLOSE: &str = "</script>";
+
+    let start = html.find(OPEN)? + OPEN.len();
+    let rest = &html[start..];
+    let end = rest.find(CLOSE)?;
+    Some(&rest[..end])
 }
 
 #[cfg(test)]
@@ -320,6 +356,43 @@ mod tests {
         let record = ReviewRecord::parse(ONE).expect("parses");
         let stale = record.unmatched(&["HARD001|b.sas|Other".to_string()]);
         assert_eq!(stale.len(), 1, "the MedDRA close matched nothing");
+    }
+
+    #[test]
+    fn decisions_are_read_out_of_a_reviewed_report() {
+        // The whole point of embedding: the reviewer hands on a report, and the
+        // next run picks the decisions up from it without anybody handling a
+        // JSON file.
+        let html = format!(
+            "<html><body><script type=\"application/json\" id=\"klew-data\">{{}}</script>\
+             <script type=\"application/json\" id=\"klew-review\">{ONE}</script>\
+             <script>window.KLEW_DATA = 1;</script></body></html>"
+        );
+        let record =
+            ReviewRecord::parse(embedded_review(&html).expect("block is found")).expect("parses");
+        assert_eq!(record.closed(), 1);
+        assert!(record.review_of(KEY).is_some());
+    }
+
+    #[test]
+    fn a_reason_containing_a_script_tag_survives_the_round_trip() {
+        // html.rs escapes `</` so a reason cannot close the block early. If the
+        // unescaping here did not match, a study whose reason mentions
+        // `</script>` would take the record with it.
+        let escaped = r#"{"reviews":[{"key":"A|a.sas|t","status":"closed",
+            "reason":"the macro writes a literal <\/script> into the RTF","who":"w","date":"d"}]}"#;
+        let record = ReviewRecord::parse(&escaped.replace(r"<\/", "</")).expect("parses");
+        assert_eq!(
+            record.review_of("A|a.sas|t").expect("matched").reason,
+            "the macro writes a literal </script> into the RTF"
+        );
+    }
+
+    #[test]
+    fn a_file_that_is_not_a_klew_report_holds_no_decisions() {
+        // Pointed at last year's RTF, or a report from before reports carried
+        // their review. Neither is an error — both hold nothing.
+        assert!(embedded_review("<html><body>a table</body></html>").is_none());
     }
 
     #[test]

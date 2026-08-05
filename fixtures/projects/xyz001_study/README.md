@@ -46,7 +46,10 @@ output/       the deliverables, define.xml, the transport files, and the
 data/         placeholders only; this repository holds no study data
 documents/    protocol, SAP, shells, specs, DMP
 klew.toml            layout, output wrapper, QC roles, thresholds, exclusions
-klew-review.json     two findings closed and one in review, with reasons
+klew-review.json     two findings closed and one in review, with reasons.
+                     A report normally carries this itself; the file is kept
+                     here to exercise the fallback for a team that would
+                     rather keep it in version control
 ```
 
 **A `.lst` is not a listing.** A `.lst` is what SAS's LISTING destination

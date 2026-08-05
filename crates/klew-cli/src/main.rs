@@ -40,12 +40,35 @@ AUDIT OPTIONS:
                         without it Klew reports that no logs were given,
                         never that no errors were found
     --now <unix>        fix the clock, for a reproducible run
+    --review <file>     a report somebody has reviewed, to carry its decisions
+                        forward. Without it, an audit.html already in the
+                        output folder is used, so re-running never loses a
+                        decision
 
 Open the report and set a finding to In review or Closed as you work through
-them. Save review writes klew-review.json beside the project, and the next run
-reads it back. Closing needs a reason, who closed it and when — a close with
-no rationale is refused. Closed findings stay in the report, marked as closed;
-they are never hidden, and only they come out of the count.
+them, then press Save report. The decisions are stored inside the report
+itself — there is no file to keep beside the study — and the next run reads
+them back out of it. Closing needs a reason, who closed it and when; a close
+with no rationale is refused. Closed findings stay in the report, marked as
+closed: they are never hidden, and only they come out of the count.
+
+HOW MUCH IS READ
+    Every .sas under the study, by default. Nothing is missed, and an archive
+    folder or a vendor drop is read as part of the study — so anything no
+    program here builds is reported as unexplained.
+
+    A study whose structure is written down can say so instead:
+
+        [layout]
+        mode     = \"declared\"
+        programs = [\"pgm/sdtm\", \"pgm/adam\", \"pgm/tlf\"]
+        qc       = [\"pgm/qc\"]
+        logs     = [\"logs\", \"saslogs\"]
+        output   = [\"output/tables\", \"output/listings\"]
+
+    Then only those folders are read, and the run says how many .sas files it
+    left outside them. Detection fills this in as a starting point; it is a
+    suggestion, never an answer, because every study is laid out differently.
 
 OPTIONS:
     --output <file>     write the diagram to a file instead of stdout
@@ -397,6 +420,7 @@ fn audit_command(args: &[String]) -> Result<(), String> {
     let mut output = PathBuf::from(".");
     let mut include_snippets = true;
     let mut logs: Option<PathBuf> = None;
+    let mut review_from: Option<PathBuf> = None;
     // The system clock unless `--now` overrides it. This defaulted to zero,
     // so every report Klew has produced was stamped 1 January 1970 -- a report
     // that cannot say when it was produced is one nobody can file.
@@ -415,6 +439,12 @@ fn audit_command(args: &[String]) -> Result<(), String> {
             "--output-dir" => {
                 i += 1;
                 output = PathBuf::from(args.get(i).ok_or("--output-dir needs a path")?);
+            }
+            "--review" => {
+                i += 1;
+                review_from = Some(PathBuf::from(
+                    args.get(i).ok_or("--review needs a reviewed audit.html")?,
+                ));
             }
             "--now" => {
                 i += 1;
@@ -461,18 +491,95 @@ fn audit_command(args: &[String]) -> Result<(), String> {
     config.layout = klew_cli::layout::resolve(&config.layout, &sas_paths, &other);
     report_layout(&config.layout, configured);
 
-    // A malformed review record stops the run. Ignoring it would mean
+    // What the two modes mean in practice, said before the run rather than
+    // left for the reader to infer from the findings.
+    //
+    // Reading everything misses nothing and takes in an archive folder, a
+    // vendor drop and somebody's scratch directory along with the study — and
+    // every file the study does not build then shows up as unexplained.
+    // Reading only the declared folders is quiet and leaves things out. Both
+    // are honest; neither is guessable, so both say what they did.
+    let files = match config.scan {
+        klew_cli::config::ScanMode::Everything => {
+            if !other.is_empty() {
+                eprintln!(
+                    "reading everything under the study: {} SAS file(s) and {} other \
+                     file(s) seen. Anything here that no program builds is reported as \
+                     unexplained — set [layout] mode = \"declared\" to read only the \
+                     folders you name.",
+                    files.len(),
+                    other.len()
+                );
+            }
+            files
+        }
+        klew_cli::config::ScanMode::Declared => {
+            let (inside, outside): (Vec<_>, Vec<_>) = files
+                .into_iter()
+                .partition(|file| config.layout.area(&file.path).is_some());
+            if !outside.is_empty() {
+                // Named, not just counted. "17 programs were not read" is a
+                // fact about the audit, and the reader has to be able to see
+                // whether the one they care about is among them.
+                let mut names: Vec<&str> = outside.iter().map(|f| f.path.as_str()).collect();
+                names.sort_unstable();
+                eprintln!(
+                    "reading declared folders only: {} SAS file(s) outside them were not \
+                     read, starting with {}",
+                    names.len(),
+                    names.iter().take(3).copied().collect::<Vec<_>>().join(", ")
+                );
+            }
+            inside
+        }
+    };
+
+    // Where the decisions come from, in the order a person would expect.
+    //
+    // A reviewed report first, because that is what the reviewer actually
+    // handed back: one file, with the decisions inside it. `--review` names one
+    // explicitly; otherwise the report about to be overwritten in the output
+    // folder is the one being replaced, and its decisions must survive that.
+    //
+    // A malformed record stops the run either way. Ignoring it would mean
     // reporting findings the reviewer believes they have already closed, which
     // is exactly how a report loses its readers.
-    let reviews = klew_cli::review::ReviewRecord::load(&root).map_err(|error| error.to_string())?;
-    if !reviews.is_empty() {
-        eprintln!(
-            "{}: {} in review, {} closed",
-            klew_cli::review::FILE_NAME,
-            reviews.in_review(),
-            reviews.closed()
-        );
-    }
+    let previous = review_from.clone().or_else(|| {
+        let beside = output.join("audit.html");
+        beside.is_file().then_some(beside)
+    });
+
+    let reviews = match &previous {
+        Some(path) => {
+            let record = klew_cli::review::ReviewRecord::from_report(path)
+                .map_err(|error| format!("{}: {error}", path.display()))?;
+            if !record.is_empty() {
+                eprintln!(
+                    "{}: {} in review, {} closed, carried forward",
+                    path.display(),
+                    record.in_review(),
+                    record.closed()
+                );
+            }
+            record
+        }
+        // No previous report. `klew-review.json` beside the study is still read
+        // — it is the same record, and a team that keeps it in version control
+        // rather than passing reports around should not be broken for it.
+        None => {
+            let record =
+                klew_cli::review::ReviewRecord::load(&root).map_err(|error| error.to_string())?;
+            if !record.is_empty() {
+                eprintln!(
+                    "{}: {} in review, {} closed",
+                    klew_cli::review::FILE_NAME,
+                    record.in_review(),
+                    record.closed()
+                );
+            }
+            record
+        }
+    };
 
     let mut audit = klew_cli::audit::run(
         &root,
