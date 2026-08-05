@@ -778,6 +778,19 @@ impl<'a> Extractor<'a> {
             return;
         };
         let destination = self.word_at(second).to_string();
+
+        // `ods graphics / imagename="f_15_02_lsmean" imagefmt=png;` — how
+        // every figure in every study is produced. It is not a file
+        // destination: the file lands in whatever `ods listing gpath=` points
+        // at, and `listing` is deliberately excluded from the destination list
+        // because counting it would double every output. So the graphics
+        // statement is read on its own, and without this no figure in any
+        // study was ever a deliverable.
+        if destination.eq_ignore_ascii_case("graphics") {
+            self.extract_ods_graphics(second, to);
+            return;
+        }
+
         if !crate::outputs::is_file_destination(&destination) {
             return;
         }
@@ -805,6 +818,67 @@ impl<'a> Extractor<'a> {
             self.push_output(&raw, OutputKind::from_hint(&destination), span);
             return;
         }
+    }
+
+    /// `ods graphics / imagename="f_15_02_lsmean" imagefmt=png;`
+    ///
+    /// The figure half of a TLF package. `imagename` is the file's stem and
+    /// `imagefmt` its extension; the folder comes from `ods listing gpath=`,
+    /// which is not read here because deliverables are matched on the stem.
+    ///
+    /// `ods graphics on;` and `ods graphics / reset width=9in;` name nothing
+    /// and produce nothing — counting those would invent a deliverable in
+    /// every program that draws anything.
+    fn extract_ods_graphics(&mut self, from: usize, to: usize) {
+        let mut name: Option<(String, klew_model::SourceSpan)> = None;
+        let mut format = String::new();
+
+        let mut i = from;
+        while i < to {
+            let Some(key) = self.next_significant(i, to) else {
+                break;
+            };
+            let word = self.word_at(key).to_ascii_lowercase();
+            let Some(equals) = self.next_significant(key + 1, to) else {
+                break;
+            };
+            if self.text_at(equals) != "=" {
+                i = key + 1;
+                continue;
+            }
+            let Some(value) = self.next_significant(equals + 1, to) else {
+                break;
+            };
+
+            match word.as_str() {
+                "imagename" => {
+                    name = Some((self.text_at(value).to_string(), self.span_of(value)));
+                }
+                "imagefmt" => {
+                    format = self.text_at(value).trim_matches(['"', '\'']).to_string();
+                }
+                _ => {}
+            }
+            i = value + 1;
+        }
+
+        let Some((raw, span)) = name else {
+            return;
+        };
+        // The quotes come off so the extension can be appended, and go back on
+        // so the name is stored the way every other output is.
+        let stem = raw.trim_matches(['"', '\'']);
+        if stem.is_empty() {
+            return;
+        }
+        let format = if format.is_empty() {
+            "png".to_string()
+        } else {
+            format
+        };
+        let file = format!("\"{stem}.{format}\"");
+
+        self.push_output(&file, OutputKind::from_hint(&format), span);
     }
 
     /// `proc export data=adam.adsl outfile="transfer/adsl.csv" dbms=csv;`

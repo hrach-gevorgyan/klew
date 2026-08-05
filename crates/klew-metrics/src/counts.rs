@@ -64,7 +64,20 @@ pub fn with_header_comment(tokens: &[Token], start: usize) -> usize {
 /// A line that holds both code and a trailing comment counts as both — the
 /// two figures answer different questions and are not meant to sum to `loc`.
 pub fn line_counts(tokens: &[Token]) -> LineCounts {
-    let Some(first) = tokens.iter().find(|t| !t.is_trivia()).or(tokens.first()) else {
+    // The first token that is not *whitespace* — which means a leading
+    // comment block is inside the span rather than before it.
+    //
+    // This used to skip all trivia, and comments are trivia, so the span began
+    // at the first line of code and every line of the file header fell outside
+    // it. A twenty-three line header on a hundred-line macro measured four per
+    // cent, from two inline comments further down. DOC003 and RISK002 were
+    // reporting the best-documented programs in a study as undocumented, and
+    // the more a team wrote in their headers the worse they scored.
+    let Some(first) = tokens
+        .iter()
+        .find(|t| t.kind != TokenKind::Whitespace)
+        .or(tokens.first())
+    else {
         return LineCounts::default();
     };
     let Some(last) = tokens.last() else {
