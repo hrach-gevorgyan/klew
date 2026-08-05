@@ -199,11 +199,62 @@ pub fn options_in(program: &ProgramView) -> Vec<OptionSetting> {
 /// destination, which is how a program *ends* a redirect. Firing on that would
 /// flag the fix rather than the fault, so only a `log=` counts.
 pub fn log_redirects(program: &ProgramView) -> Vec<SourceSpan> {
+    let restores = log_restores(program);
+
     printto_targets(program)
         .into_iter()
         .filter(|target| target.stream == PrintToStream::Log)
+        // A redirect the program puts back is not a run with no log. It is a
+        // programmer keeping one noisy step out of the reviewer's way, which
+        // is what a good study does:
+        //
+        //     proc printto log = "&root/logs/detail.log" new;  run;
+        //     proc freq ...;                                   run;
+        //     proc printto;                                    run;
+        //
+        // Only a restore *after* the redirect counts. One before it happened
+        // when there was nothing to put back.
+        .filter(|target| !restores.iter().any(|r| r.line_start > target.at.line_start))
         .map(|target| target.at)
         .collect()
+}
+
+/// Where a program puts the log back.
+///
+/// A bare `proc printto;` — no `log=`, no `print=` — resets both destinations
+/// to default. `proc printto print=x;` sets the listing and leaves the log
+/// exactly where it was, so it does not restore anything.
+fn log_restores(program: &ProgramView) -> Vec<SourceSpan> {
+    let source = &program.lexed.source;
+    let tokens = &program.lexed.tokens;
+    let mut out = Vec::new();
+
+    for block in &program.parsed.blocks {
+        let BlockKind::ProcStep { name } = &block.kind else {
+            continue;
+        };
+        if !name.eq_ignore_ascii_case("PRINTTO") {
+            continue;
+        }
+        let range = block.tokens.start as usize..(block.tokens.end as usize).min(tokens.len());
+        let Some(step) = tokens.get(range) else {
+            continue;
+        };
+
+        let names_a_destination = step.iter().enumerate().any(|(i, token)| {
+            let word = token.text(source);
+            (word.eq_ignore_ascii_case("log") || word.eq_ignore_ascii_case("print"))
+                && (i + 1..step.len())
+                    .find(|k| !step[*k].is_trivia())
+                    .is_some_and(|k| step[k].text(source) == "=")
+        });
+
+        if !names_a_destination {
+            out.push(block.span);
+        }
+    }
+
+    out
 }
 
 /// Which output stream a `proc printto` sends somewhere else.
@@ -594,6 +645,13 @@ pub struct Compare {
     /// `"base drop=x y"`. A variable that was never compared is a variable
     /// nobody validated.
     pub narrowed: Vec<String>,
+    /// The variables on a `var` statement, as written.
+    ///
+    /// The strongest narrowing `PROC COMPARE` has. `var AVAL BASE CHG;` on a
+    /// thirty-variable dataset checks three of them and passes without having
+    /// looked at the other twenty-seven — a wider hole than `criterion=`,
+    /// which at least compares everything and only forgives small differences.
+    pub var_variables: Vec<String>,
     pub at: SourceSpan,
 }
 
@@ -636,6 +694,7 @@ pub fn compares_in(program: &ProgramView) -> Vec<Compare> {
             method: None,
             id_variables: Vec::new(),
             narrowed: Vec::new(),
+            var_variables: Vec::new(),
             at: block.span,
         };
 
@@ -656,6 +715,12 @@ pub fn compares_in(program: &ProgramView) -> Vec<Compare> {
             // `var` list is not an id statement.
             if text.eq_ignore_ascii_case("id") && starts_statement(step, i, source) {
                 compare.id_variables = words_until_semicolon(step, i, source);
+            }
+            // Same rule for : only at a statement start. VAR is a real
+            // column name — it is what PROC TRANSPOSE calls its output — and
+            // one appearing in an ID list is not a VAR statement.
+            if text.eq_ignore_ascii_case("var") && starts_statement(step, i, source) {
+                compare.var_variables = words_until_semicolon(step, i, source);
             }
             for (keyword, slot) in [
                 ("base", 0usize),

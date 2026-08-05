@@ -29,8 +29,8 @@ quit;
    the QC build sorts parameters alphabetically and production keeps the
    panel order from the lab transfer. */
 proc compare base = adam.adlb compare = qc.adlb
-             criterion = 0.00001 method = relative
-             id USUBJID PARAMCD;
+             criterion = 0.00001 method = relative;
+   id USUBJID PARAMCD;
    var AVAL BASE CHG;
 run;
 

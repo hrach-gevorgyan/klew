@@ -27,6 +27,9 @@ use crate::context::AnalysisContext;
 /// * `id` — pairs rows by key, so a different order, or a row missing from one
 ///   side, can pass
 /// * `keep/drop` — variables removed from the comparison entirely
+/// * `var` — only the named variables are compared, and the rest were never
+///   looked at. The widest hole of the five: `var AVAL BASE CHG;` on a
+///   thirty-variable dataset passes on three.
 /// * `no listall` — the log names no values, so a failure leaves no record of
 ///   what differed
 ///
@@ -47,6 +50,9 @@ pub fn unfair_because(compare: &crate::rules::statements::Compare) -> Vec<String
     }
     if !compare.narrowed.is_empty() {
         reasons.push("keep/drop".to_string());
+    }
+    if !compare.var_variables.is_empty() {
+        reasons.push("var".to_string());
     }
     if !compare.has_listall && !compare.has_allobs {
         reasons.push("no listall".to_string());

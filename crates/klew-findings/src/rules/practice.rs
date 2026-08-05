@@ -58,6 +58,15 @@ impl Rule for InconsistentOptions {
                 if setting.value.is_empty() {
                     continue;
                 }
+                // `options orientation = &orient;` inside a wrapper macro is a
+                // parameter, not a second value. It resolves to whatever the
+                // caller passed, which cannot be read from the source and so
+                // cannot be shown to conflict with anything. Reporting it put
+                // "LANDSCAPE at 02_options.sas, &ORIENT at m_make_table.sas"
+                // on a card, which names nothing a programmer can reconcile.
+                if setting.value.contains('&') || setting.value.contains('%') {
+                    continue;
+                }
                 settings
                     .entry(setting.name)
                     .or_default()

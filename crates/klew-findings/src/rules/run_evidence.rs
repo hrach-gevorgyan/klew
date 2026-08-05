@@ -145,6 +145,55 @@ fn artifact_for<'a>(
         .find(|a| a.kind == kind && file_stem(&a.path).is_some_and(|stem| named.contains(&stem)))
 }
 
+/// Whether this program sends its procedure output to a file of its own.
+///
+/// `ods listing file="…"` or `proc printto print="…"`. Either one means the
+/// programmer arranged to keep the comparison's output, so a missing file is
+/// a question about the run rather than about the code.
+fn routes_a_listing(program: &ProgramView) -> bool {
+    let has_printto = crate::rules::statements::printto_targets(program)
+        .into_iter()
+        .any(|t| t.stream == crate::rules::statements::PrintToStream::Print && !t.path.is_empty());
+    if has_printto {
+        return true;
+    }
+
+    // `ods listing file = "..."`. Read from the token stream because ODS is a
+    // statement rather than a step and never appears as a block.
+    let source = &program.lexed.source;
+    let tokens = &program.lexed.tokens;
+    let significant: Vec<usize> = (0..tokens.len())
+        .filter(|i| tokens.get(*i).is_some_and(|t| !t.is_trivia()))
+        .collect();
+
+    for (position, index) in significant.iter().enumerate() {
+        let Some(token) = tokens.get(*index) else {
+            continue;
+        };
+        if !token.text(source).eq_ignore_ascii_case("ods") {
+            continue;
+        }
+        let next = significant.get(position + 1).and_then(|i| tokens.get(*i));
+        if !next.is_some_and(|t| t.text(source).eq_ignore_ascii_case("listing")) {
+            continue;
+        }
+        // `ods listing close;` closes it; `ods listing file="x";` opens one.
+        let mut k = position + 2;
+        while let Some(t) = significant.get(k).and_then(|i| tokens.get(*i)) {
+            let word = t.text(source);
+            if word == ";" {
+                break;
+            }
+            if word.eq_ignore_ascii_case("file") {
+                return true;
+            }
+            k += 1;
+        }
+    }
+
+    false
+}
+
 /// Whether any program in the study names this file in a `proc printto`.
 fn claimed_by_a_redirect(context: &AnalysisContext, path: &str, kind: ArtifactKind) -> bool {
     let stream = match kind {
@@ -317,6 +366,15 @@ impl Rule for MissingListing {
             .filter(|program| artifact_for(context, program.path, ArtifactKind::Listing).is_none())
             .filter(|program| !context.is_ignored("RUN002", program.path))
             .map(|program| {
+                // Two different situations, and they ask different people for
+                // different things. A program with no `ods listing` and no
+                // `proc printto print=` never tried to keep the output: the
+                // remedy is code. A program that routes one and has no file on
+                // disk did its part — the run did not — and telling that
+                // programmer to "route the .lst to a file" is advice to add
+                // what is already on the screen in front of them.
+                let routes_it = routes_a_listing(program);
+
                 DraftBuilder::at(
                     span_of(program),
                     Evidence::MissingArtifact {
@@ -324,18 +382,27 @@ impl Rule for MissingListing {
                         what: ".lst".to_string(),
                     },
                 )
-                .title(format!("{} compares, and kept no .lst", program.path))
+                .title(if routes_it {
+                    format!("{} routes a .lst and none was kept", program.path)
+                } else {
+                    format!("{} compares, and kept no .lst", program.path)
+                })
                 .labelled(program.path.to_string())
                 .detail(
                     "PROC COMPARE prints what differed to the .lst it writes. Without one, the \
                      only record of what this comparison found is a return code nobody \
                      kept, and the claim that QC passed rests on somebody remembering.",
                 )
-                .remedy(
+                .remedy(if routes_it {
+                    "The program routes its output to a file, so this is about the run rather \
+                     than the code: either it was not run since the last cut, or the file was \
+                     written somewhere that is not kept with the study. Find out which before \
+                     the comparison is cited as evidence."
+                } else {
                     "Route the .lst to a file and keep it with the other QC evidence. \
                      A comparison whose output was not kept cannot be shown to an \
-                     auditor, whatever it found on the day.",
-                )
+                     auditor, whatever it found on the day."
+                })
                 .about(program.entity)
                 .build()
             })
@@ -657,6 +724,13 @@ impl Rule for MissingDeliverable {
             // reports that, and claiming the file is missing on top of it
             // would be asserting something Klew does not know.
             .filter(|entity| resolvable(&entity.resolution))
+            // A file written outside the study is not a deliverable of it. A
+            // `proc export` to `C:\temp\…` or to a partner's FTP share is a
+            // one-off dump, and reporting it as "produced, and not in the
+            // output folder" asks somebody to put a scratch file into the
+            // submission. HARD001 already reports that path, correctly, as a
+            // location that works on one machine.
+            .filter(|entity| !crate::rules::traceability::leaves_the_study(&entity.raw_name))
             .filter(|entity| !present.contains(&deliverable_key(&entity.name)))
             .filter(|entity| !context.is_ignored("RUN006", &entity.name))
             .filter_map(|entity| {

@@ -68,7 +68,6 @@ const PATTERNS: &[(LogLevel, &str, &str)] = &[
         "division by zero",
     ),
     (LogLevel::Error, "NOTE: Invalid", "invalid data or argument"),
-    (LogLevel::Error, "WARNING", "warning"),
     (
         LogLevel::Error,
         "Character values have been converted to numeric",
@@ -78,16 +77,6 @@ const PATTERNS: &[(LogLevel, &str, &str)] = &[
         LogLevel::Error,
         "Numeric values have been converted to character",
         "a number read as text",
-    ),
-    (
-        LogLevel::Error,
-        "Missing values were generated",
-        "missing values were generated",
-    ),
-    (
-        LogLevel::Error,
-        "was not found or could not be loaded",
-        "a format or catalogue entry was missing",
     ),
     (
         LogLevel::Error,
@@ -111,6 +100,30 @@ const PATTERNS: &[(LogLevel, &str, &str)] = &[
         "a point plotted off the axis",
     ),
     // ---- worth a check, and rarely the whole story -------------------
+    //
+    // These two were in the section above. Both are ordinary in a study that
+    // is working: `if a > b` where a is missing generates a missing value,
+    // and does so thousands of times in a real run; a format that could not
+    // be loaded prints the variable unformatted and, under `options
+    // nofmterr`, carries on. Neither is evidence that an output is wrong,
+    // and putting them on a Critical card beside a step that stopped is how
+    // a reader learns to skim the card that also holds the real ones.
+    (
+        LogLevel::Note,
+        "Missing values were generated",
+        "missing values were generated",
+    ),
+    // SAS writes this two ways depending on where it happens:
+    //   ERROR: The format  was not found or could not be loaded.
+    //   WARNING: Format  not found or couldn't be loaded for variable X.
+    // The shared text is what both have; matching either wording alone left
+    // the other unclassified, which is how the original pattern —
+    // "was not found or could not be loaded" — matched nothing at all.
+    (
+        LogLevel::Note,
+        "not found or c",
+        "a format or catalogue entry was missing",
+    ),
     (
         LogLevel::Note,
         "will be overwritten by",
@@ -131,6 +144,14 @@ const PATTERNS: &[(LogLevel, &str, &str)] = &[
         "duplicate key values were deleted",
         "duplicate keys dropped by a sort",
     ),
+    // ---- last, because the loop stops at the first match ------------
+    //
+    // A catch-all above a specific pattern makes the specific one
+    // unreachable: every WARNING line was classified as "warning" and the
+    // rows below — a format that would not load, a value that did not fit
+    // its format — were never reached. Anything still here is a warning
+    // Klew has no more precise word for, and those are worth reading.
+    (LogLevel::Error, "WARNING", "warning"),
 ];
 
 /// Lines that match a pattern and mean nothing — or the opposite of it.
@@ -353,27 +374,53 @@ mod tests {
     }
 
     #[test]
-    fn the_seventeen_that_need_fixing_all_land_in_one_band() {
+    fn the_lines_that_make_an_output_wrong_all_land_in_one_band() {
         // The split is the domain expert's, not SAS's. Every line below is a
         // NOTE: or a WARNING: — SAS's two mildest words — and each means
         // something is wrong. Banding by SAS's own word would file them
-        // alongside the four that are usually nothing.
+        // alongside the ones that are usually nothing.
         let log = "NOTE: Variable AGEGR1 is uninitialized.\n\
                    NOTE: MERGE statement has more than one data set with repeats of BY values.\n\
                    NOTE: Division by zero detected at line 88.\n\
                    NOTE: Invalid argument to function INPUT at line 12.\n\
                    NOTE: Numeric values have been converted to character values.\n\
-                   NOTE: Missing values were generated as a result of an operation.\n\
-                   NOTE: Format LBSTRESU was not found or could not be loaded.\n\
                    NOTE: Values are unequal in 3 records.\n\
                    WARNING: Data point 412 outside the axis range.\n\
                    ATTN: check the derivation below.\n";
         let entries = scan_for_test(log);
 
-        assert_eq!(entries.len(), 10, "{entries:?}");
+        assert_eq!(entries.len(), 8, "{entries:?}");
         assert!(
             entries.iter().all(|e| e.level == LogLevel::Error),
-            "all seventeen patterns share one band: {entries:?}"
+            "these share one band: {entries:?}"
+        );
+    }
+
+    #[test]
+    fn two_lines_that_were_in_that_band_are_only_worth_a_check() {
+        // Both used to be graded with the eight above, and neither belongs
+        // there.
+        //
+        // `if a > b` where `a` is missing generates a missing value, and a
+        // real run does it thousands of times — reporting it as evidence an
+        // output is wrong is over-claiming on the study's most common note.
+        //
+        // A format that would not load prints the variable unformatted and,
+        // under `options nofmterr`, carries on. Worth a look; not a wrong
+        // number.
+        //
+        // Demoted, not dropped: both still appear, under the band that says
+        // "worth a check" rather than the one that says the output is wrong.
+        let entries = scan_for_test(
+            "NOTE: Missing values were generated as a result of an operation.\n\
+             NOTE: Format LBSTRESU was not found or could not be loaded.\n\
+             WARNING: Format $SITEGRP not found or couldn't be loaded for variable SITEGRP.\n",
+        );
+
+        assert_eq!(entries.len(), 3, "{entries:?}");
+        assert!(
+            entries.iter().all(|e| e.level == LogLevel::Note),
+            "{entries:?}"
         );
     }
 

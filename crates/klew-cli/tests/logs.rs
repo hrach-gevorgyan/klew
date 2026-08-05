@@ -67,12 +67,24 @@ fn logs_produce_findings() {
         .iter()
         .find(|l| l.path.contains("13_adam_adlb"))
         .expect("the messy log");
-    // Nine now, not five: the type conversion, the missing format, the
-    // generated missing values and the WARNING moved up into the band that
-    // needs fixing. The length-200 note and the zero-observation note stayed
-    // behind in the four worth a check.
-    assert_eq!(adlb.errors, 9, "{:?}", adlb.entries);
-    assert_eq!(adlb.notes, 2, "length 200 and a step with no rows");
+    // Seven, not nine. Two came back down after a review of what Critical is
+    // supposed to mean:
+    //
+    //   NOTE: Missing values were generated as a result of performing an
+    //         operation.
+    //   NOTE: Format LBSTRESU was not found or could not be loaded.
+    //
+    // The first is what `if a > b` does when `a` is missing, which a real run
+    // does thousands of times; the second prints the variable unformatted and,
+    // under `options nofmterr`, carries on. Neither is evidence that an output
+    // is wrong, and both sat on a Critical card next to a step that stopped.
+    //
+    // Demoted, not dropped — hence four worth a check rather than two.
+    assert_eq!(adlb.errors, 7, "{:?}", adlb.entries);
+    assert_eq!(
+        adlb.notes, 4,
+        "length 200, a step with no rows, the missing values and the format"
+    );
 
     // The counts are per pattern, not one total. Eleven problems in a log is
     // a number nobody can act on; two of one kind and one of another is a

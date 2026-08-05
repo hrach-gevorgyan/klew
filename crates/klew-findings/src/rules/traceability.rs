@@ -232,7 +232,7 @@ fn is_work(name: &str) -> bool {
 /// cannot say the file is missing, and claiming a program is unrunnable on the
 /// strength of a name it could not resolve is exactly the confident wrongness
 /// this family exists to avoid.
-fn leaves_the_study(raw: &str) -> bool {
+pub(crate) fn leaves_the_study(raw: &str) -> bool {
     let path = raw.trim().trim_matches(|c| c == '"' || c == '\'');
 
     path.contains('&')

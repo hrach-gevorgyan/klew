@@ -76,11 +76,16 @@ fn with_logs_the_log_checks_run_and_find_what_they_always_found() {
 
     let log001 = check(&audit, "LOG001");
     assert!(log001.ran);
-    assert_eq!(log001.instances, 9, "the nine that were always there");
+    // Eight, not nine. One log's only graded line was a format that would not
+    // load, which is now a note worth a check rather than evidence an output
+    // is wrong — so that log leaves this card and joins the other one. The
+    // point of the test is that the checks still *run* and still find things;
+    // the split between the two bands is a separate decision.
+    assert_eq!(log001.instances, 8, "the logs that need fixing");
 
     let log003 = check(&audit, "LOG003");
     assert!(log003.ran);
-    assert_eq!(log003.instances, 3);
+    assert_eq!(log003.instances, 4, "and the ones worth a check");
 }
 
 #[test]

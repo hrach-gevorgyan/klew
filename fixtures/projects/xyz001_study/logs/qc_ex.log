@@ -1,0 +1,16 @@
+1                                              The SAS System                     15:15
+
+NOTE: Copyright (c) 2016-2023 SAS Institute Inc., Cary, NC, USA.
+NOTE: SAS (r) Proprietary Software 9.4 (TS1M7)
+
+1          %include "qc/sdtm/qc_ex.sas";
+
+NOTE: There were 585 observations read from the data set WORK.SRC.
+NOTE: The data set WORK.RES has 83 observations and 13 variables.
+NOTE: DATA statement used (Total process time):
+      real time           2.90 seconds
+      cpu time            2.03 seconds
+
+NOTE: SAS Institute Inc., SAS Campus Drive, Cary, NC USA 27513-2414
+NOTE: The SAS System used:
+      real time           4.00 seconds
