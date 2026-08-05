@@ -246,10 +246,16 @@ Groups already reported by DUP001 are excluded, so duplication is never counted 
 Operations where the code compiles, the log is clean, and the result is wrong or unrecoverable. That is why these outrank style.
 
 ### SAFE001 — Source dataset overwritten
-**Severity:** Critical
+**Severity:** High
 **Detects:** A step that reads a permanent dataset and writes the same name.
 **Evidence:** the dataset
 **Why it matters:** `data sdtm.ae; set sdtm.ae;` destroys its own input. There is no prior version to compare against and no way back short of re-running everything upstream — which in a locked study can mean asking for a data transfer again.
+
+**Why High and not Critical:** the dataset can be rebuilt — it is a step
+somebody redoes, not a wrong number already sitting in an output. And the
+WORK form is not reported at all: `data work.ds; set work.ds; a = 1; run;` is
+how a variable gets added after a merge without disturbing it, and is
+ordinary.
 
 ### SAFE002 — Permanent dataset written by more than one program
 **Severity:** Critical
@@ -273,7 +279,7 @@ written. `CROSS JOIN` is the same product asked for on purpose. Commas in the
 select list of a single-table query are columns.
 **Why it matters:** SAS then joins record 1 to record 1, record 2 to record 2. Correct only if both inputs are already sorted identically and have exactly the same rows, and nothing checks that.
 
-### QC010 — QC program resembles the code it checks
+### QC010 — QC code copied from the program it checks
 **Severity:** High
 **Detects:** A program running `PROC COMPARE` whose code is substantially the same as a program producing a dataset it reads.
 **Evidence:** both program paths and the similarity ratio
@@ -296,7 +302,7 @@ Built on the diagnostics the extractor already emits for this, so the finding an
 **Evidence:** the dataset, both line numbers
 **Why it matters:** The read gets whatever the previous run left behind. The first run fails or reads nothing; every run after that reads the last run's numbers, which is worse because it succeeds. One step doing both is SAFE001, not this.
 
-### QC020 — Comparison that cannot show the two versions agree
+### QC020 — Comparisons that cannot fail
 **Severity:** High
 **Detects:** `PROC COMPARE` narrowed by any of five things, in a fixed order, strictest first: `criterion=`, `method=absolute`, an `id` statement, `keep=`/`drop=` on either side, or neither `listall` nor `allobs`.
 **Why it matters:** A validation compare is supposed to compare everything and accept nothing less than an exact match. Each of these takes part of that away — a tolerance accepts values that differ, an `id` pairs rows by key so a different order or a missing row can pass, `keep=`/`drop=` removes variables from the comparison, and without `listall` a failure names nothing that differed.

@@ -40,7 +40,7 @@ impl Rule for SourceOverwritten {
         FindingCategory::Risk
     }
     fn default_severity(&self) -> Severity {
-        Severity::Critical
+        Severity::High
     }
 
     fn evaluate(&self, context: &AnalysisContext) -> Vec<Draft> {
@@ -438,10 +438,10 @@ impl Rule for QcIndependence {
         RuleId::new("QC010")
     }
     fn name(&self) -> &'static str {
-        "Checking programs that look copied from the program they check"
+        "QC code copied from the program it checks"
     }
     fn looks_for(&self) -> &'static str {
-        "Independent checks whose code closely resembles what they are meant to be checking, so the comparison proves little"
+        "A QC program written by copying the original instead of from the specification, so the comparison cannot fail"
     }
     fn aggregation(&self) -> crate::rule::Aggregation {
         crate::rule::Aggregation::PerRule

@@ -130,10 +130,10 @@ impl Rule for WeakCompare {
         RuleId::new("QC020")
     }
     fn name(&self) -> &'static str {
-        "Comparisons that allow differences"
+        "Comparisons that cannot fail"
     }
     fn looks_for(&self) -> &'static str {
-        "Checks set to tolerate a margin, or which do not list what differed, so they can pass while the numbers disagree"
+        "A PROC COMPARE narrowed until it would pass whether or not the two versions agree"
     }
     fn aggregation(&self) -> crate::rule::Aggregation {
         crate::rule::Aggregation::PerRule
