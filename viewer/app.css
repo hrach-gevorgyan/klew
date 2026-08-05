@@ -2252,3 +2252,156 @@ body.searching .sheet {
     display: none;
   }
 }
+
+/* ---------------------------------------------------------------------------
+   Review: where each finding stands, and the code behind a line number.
+   ------------------------------------------------------------------------ */
+
+.review {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: 8px;
+  margin: 12px 0 4px;
+}
+
+.review-state {
+  border: 1px solid var(--line);
+  background: var(--paper);
+  color: var(--ink-2);
+  border-radius: 999px;
+  padding: 4px 12px;
+  font: inherit;
+  font-size: 12.5px;
+  cursor: pointer;
+}
+
+.review-state:hover {
+  border-color: var(--ink-3);
+  color: var(--ink);
+}
+
+/* The state a finding is actually in, filled rather than outlined. One tone
+   per meaning: being looked at is not the same as dealt with, and a reader
+   scanning the column must not have to read the word to tell them apart. */
+.review-state.is-on {
+  border-color: transparent;
+  background: var(--accent-soft);
+  color: var(--accent-ink);
+  font-weight: 600;
+}
+
+.review-state.is-on:first-child {
+  background: var(--paper-2);
+  color: var(--ink);
+}
+
+.review-who {
+  font-size: 12px;
+  color: var(--ink-3);
+}
+
+.review-why {
+  flex-basis: 100%;
+  font-size: 12.5px;
+  color: var(--ink-2);
+  border-left: 2px solid var(--line);
+  padding-left: 10px;
+}
+
+/* Closed findings stay on the page and stop competing for attention. Faded,
+   not hidden: what was closed is as interesting to a reviewer as what was
+   fixed, and a report that drops findings on request cannot be evidence. */
+.work-row.is-closed {
+  opacity: 0.55;
+}
+
+.work-row.is-closed:hover,
+.work-row.is-closed:focus-within {
+  opacity: 1;
+}
+
+/* Fixed to the bottom, because the reader is somewhere in a long list when
+   they need it and scrolling to a header to save is how a review gets lost. */
+.review-bar {
+  position: fixed;
+  z-index: 40;
+  left: 50%;
+  bottom: 20px;
+  transform: translateX(-50%);
+  display: flex;
+  align-items: center;
+  gap: 14px;
+  max-width: min(720px, calc(100vw - 40px));
+  padding: 11px 16px;
+  border: 1px solid var(--line);
+  border-radius: 999px;
+  background: var(--chrome);
+  backdrop-filter: saturate(180%) blur(20px);
+  box-shadow: 0 6px 24px rgba(0, 0, 0, 0.12);
+}
+
+.review-bar-what {
+  font-size: 13px;
+  color: var(--ink-2);
+}
+
+.review-save {
+  border: 0;
+  border-radius: 999px;
+  padding: 6px 16px;
+  background: var(--accent);
+  color: #fff;
+  font: inherit;
+  font-size: 13px;
+  font-weight: 600;
+  cursor: pointer;
+  white-space: nowrap;
+}
+
+/* The file itself. Scrolls in its own box so a long line of SAS never makes
+   the page scroll sideways. */
+.source {
+  margin: 0;
+  font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+  font-size: 12.5px;
+  line-height: 1.65;
+  overflow-x: auto;
+  white-space: pre;
+  tab-size: 4;
+}
+
+.source-line {
+  display: block;
+}
+
+.source-number {
+  display: inline-block;
+  width: 4em;
+  padding-right: 1em;
+  text-align: right;
+  color: var(--ink-3);
+  user-select: none;
+}
+
+/* The lines the finding is about. Tinted rather than boxed: a border here
+   shifts every character on the row by a pixel against its neighbours. */
+.source-line.is-here {
+  background: var(--accent-soft);
+}
+
+.source-line.is-here .source-number {
+  color: var(--accent-ink);
+  font-weight: 600;
+}
+
+@media print {
+  /* A save button on paper is furniture. */
+  .review-bar {
+    display: none;
+  }
+
+  .work-row.is-closed {
+    opacity: 1;
+  }
+}

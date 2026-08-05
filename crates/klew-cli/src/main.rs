@@ -41,10 +41,11 @@ AUDIT OPTIONS:
                         never that no errors were found
     --now <unix>        fix the clock, for a reproducible run
 
-Findings the team has reviewed and accepted go in klew-baseline.toml beside
-the project. Each entry needs a reason, who accepted it and when — an
-acceptance without a rationale is refused. Accepted findings stay in the
-report, marked as accepted; they are never hidden.
+Open the report and set a finding to In review or Closed as you work through
+them. Save review writes klew-review.json beside the project, and the next run
+reads it back. Closing needs a reason, who closed it and when — a close with
+no rationale is refused. Closed findings stay in the report, marked as closed;
+they are never hidden, and only they come out of the count.
 
 OPTIONS:
     --output <file>     write the diagram to a file instead of stdout
@@ -460,15 +461,16 @@ fn audit_command(args: &[String]) -> Result<(), String> {
     config.layout = klew_cli::layout::resolve(&config.layout, &sas_paths, &other);
     report_layout(&config.layout, configured);
 
-    // A malformed baseline stops the run. Ignoring it would mean reporting
-    // findings the team believes they have already accepted, which is exactly
-    // how a report loses its readers.
-    let baseline = klew_cli::baseline::Baseline::load(&root).map_err(|error| error.to_string())?;
-    if !baseline.is_empty() {
+    // A malformed review record stops the run. Ignoring it would mean
+    // reporting findings the reviewer believes they have already closed, which
+    // is exactly how a report loses its readers.
+    let reviews = klew_cli::review::ReviewRecord::load(&root).map_err(|error| error.to_string())?;
+    if !reviews.is_empty() {
         eprintln!(
-            "{}: {} accepted finding(s)",
-            klew_cli::baseline::FILE_NAME,
-            baseline.len()
+            "{}: {} in review, {} closed",
+            klew_cli::review::FILE_NAME,
+            reviews.in_review(),
+            reviews.closed()
         );
     }
 
@@ -479,7 +481,7 @@ fn audit_command(args: &[String]) -> Result<(), String> {
         &klew_cli::audit::AuditOptions {
             include_snippets,
             now,
-            baseline,
+            reviews,
             logs,
             other_paths: other.clone(),
         },
@@ -514,12 +516,22 @@ fn report_summary(audit: &klew_model::AuditResult, include_snippets: bool) {
     use klew_model::{FindingKind, Severity};
 
     let metrics = &audit.metrics;
+    // Closed findings are out of the count and still in the report. A count
+    // that included them could not go down when a reviewer dispositioned
+    // something, which is the one thing the review record exists to let them
+    // do. In review stays in: somebody looking at a finding has not dealt with
+    // it, and a count that said otherwise could be driven to zero without a
+    // line of SAS changing.
     let problems: Vec<_> = audit
         .findings
         .iter()
-        .filter(|f| f.kind == FindingKind::Problem)
+        .filter(|f| f.kind == FindingKind::Problem && !f.is_closed())
         .collect();
-    let limits = audit.findings.len() - problems.len();
+    let limits = audit
+        .findings
+        .iter()
+        .filter(|f| f.kind == FindingKind::Limitation)
+        .count();
 
     let plural = |n: u32, word: &str| {
         if n == 1 {
@@ -567,9 +579,20 @@ fn report_summary(audit: &klew_model::AuditResult, include_snippets: bool) {
         }
     }
 
-    let accepted = audit.findings.iter().filter(|f| f.is_accepted()).count();
-    if accepted > 0 {
-        eprintln!("{accepted} finding(s) reviewed and accepted in the baseline");
+    let status_count = |status| {
+        audit
+            .findings
+            .iter()
+            .filter(|f| f.status() == status)
+            .count()
+    };
+    let looking = status_count(klew_model::ReviewStatus::InReview);
+    let closed = status_count(klew_model::ReviewStatus::Closed);
+    if looking > 0 {
+        eprintln!("{looking} finding(s) in review — counted above, not yet dealt with");
+    }
+    if closed > 0 {
+        eprintln!("{closed} finding(s) closed by a reviewer — in the report, out of the count");
     }
 
     if limits > 0 {

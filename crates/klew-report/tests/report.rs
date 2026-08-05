@@ -83,6 +83,7 @@ fn audit_of(files: &[(&str, &str)], include_snippets: bool) -> AuditResult {
             id: FileId(i as u32),
             path: (*path).to_string(),
             content_hash: format!("{i:016x}"),
+            source: None,
         })
         .collect();
 
@@ -131,7 +132,7 @@ fn sample_findings() -> Vec<klew_model::Finding> {
         id: FindingId(0),
         rule: RuleId::new("HARD001"),
         kind: FindingKind::Problem,
-        acceptance: None,
+        review: None,
         key: "HARD001|a.sas|Hardcoded path".to_string(),
         severity: Severity::Medium,
         category: FindingCategory::Maintainability,

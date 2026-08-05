@@ -1,6 +1,6 @@
 //! Assembling `AuditResult` — the versioned contract (`CONSTRAINTS.md` C9).
 
-use std::collections::HashMap;
+use std::collections::{HashMap, HashSet};
 
 use klew_graph::ProjectGraph;
 use klew_metrics::ProjectAnalysis;
@@ -24,9 +24,9 @@ pub struct ReportInput<'a> {
     pub roles: std::collections::BTreeMap<klew_model::EntityId, klew_model::ProgramRole>,
     /// Which libraries QC coverage is reported for. ADaM by default.
     pub qc_scope: klew_graph::QcScope,
-    /// Notes from outside the graph — currently baseline acceptances that
-    /// matched nothing. Carried in the report so they reach the reader rather
-    /// than scrolling past on a terminal.
+    /// Notes from outside the graph — currently review entries that matched
+    /// nothing. Carried in the report so they reach the reader rather than
+    /// scrolling past on a terminal.
     pub extra_diagnostics: Vec<klew_model::ParseDiagnostic>,
     pub files: Vec<FileEntry>,
     pub graph: &'a ProjectGraph,
@@ -125,7 +125,12 @@ pub fn build(input: ReportInput) -> AuditResult {
             code_identity: input.code_identity,
             hash_algorithm: input.hash_algorithm,
         },
-        files: input.files,
+        files: with_source(
+            input.files,
+            &findings,
+            &input.sources,
+            input.include_snippets,
+        ),
         entities,
         edges: input.graph.edges().to_vec(),
         findings,
@@ -150,6 +155,51 @@ pub fn build(input: ReportInput) -> AuditResult {
             .collect(),
         config: input.config,
     }
+}
+
+/// Carries the text of every file a finding points at into the report.
+///
+/// Every location in the report is a path and a line number, and a line number
+/// the reader cannot look at is a reference to evidence rather than the
+/// evidence itself. It also fixes something a per-finding snippet cannot: a
+/// finding aggregating nine duplicated blocks has one snippet, taken from the
+/// first, and the other eight rows showed it too — nine rows, the same nine
+/// lines. With the file present each occurrence renders its own.
+///
+/// Only files a finding points at, so the size of the report tracks the number
+/// of problems rather than the size of the codebase. Nothing at all under
+/// `--no-snippets`, which is the flag for a report that travels under looser
+/// controls than the code it describes.
+fn with_source(
+    files: Vec<FileEntry>,
+    findings: &[Finding],
+    sources: &HashMap<FileId, String>,
+    include_snippets: bool,
+) -> Vec<FileEntry> {
+    if !include_snippets {
+        return files;
+    }
+
+    let wanted: HashSet<FileId> = findings
+        .iter()
+        .flat_map(|finding| {
+            finding
+                .locations
+                .iter()
+                .chain(finding.instances.iter().map(|i| &i.at))
+        })
+        .map(|span| span.file)
+        .collect();
+
+    files
+        .into_iter()
+        .map(|mut entry| {
+            if wanted.contains(&entry.id) {
+                entry.source = sources.get(&entry.id).cloned();
+            }
+            entry
+        })
+        .collect()
 }
 
 /// The lines around a finding, for a reader who cannot open the file.

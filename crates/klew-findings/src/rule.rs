@@ -218,9 +218,10 @@ pub(crate) fn finalize(
         id,
         rule,
         kind,
-        // Status, key and acceptance need the file table, which rules do not
-        // have. The CLI fills them in once the report is being assembled.
-        acceptance: None,
+        // The key, and the review keyed by it, need the file table — which
+        // rules do not have. The CLI fills both in once the report is being
+        // assembled.
+        review: None,
         key: String::new(),
         severity: draft.severity.unwrap_or(severity),
         category,

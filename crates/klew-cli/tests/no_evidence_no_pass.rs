@@ -32,7 +32,7 @@ fn audit(logs: Option<PathBuf>) -> klew_model::AuditResult {
         &klew_cli::audit::AuditOptions {
             include_snippets: false,
             now: 0,
-            baseline: Default::default(),
+            reviews: Default::default(),
             logs,
             other_paths: other,
         },
@@ -121,7 +121,7 @@ fn a_study_with_no_output_folder_is_not_a_study_with_no_missing_outputs() {
         &klew_cli::audit::AuditOptions {
             include_snippets: false,
             now: 0,
-            baseline: Default::default(),
+            reviews: Default::default(),
             logs: None,
             other_paths: other,
         },

@@ -33,7 +33,7 @@ fn audit() -> klew_model::AuditResult {
         &klew_cli::audit::AuditOptions {
             include_snippets: true,
             now: 0,
-            baseline: Default::default(),
+            reviews: Default::default(),
             logs: Some(fixture("fixtures/projects/abc001_study/logs")),
             other_paths: other,
         },

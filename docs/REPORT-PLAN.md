@@ -74,8 +74,12 @@ is downstream of it, and the fix. Ranked by consequence: a number that ships may
 be wrong → something that should ship is missing → a result cannot be traced →
 worth doing and it can wait.
 
-Also: the checks that ran and found nothing, and findings accepted in
-`klew-baseline.toml` with their reason, who and when.
+Every row can be set to Open, In review or Closed as it is read. Closing
+asks for a reason and a name; Save review writes `klew-review.json` beside the
+study, and the next run reads it back. Closed findings stay on the page, faded
+and with the reason showing — only the count drops.
+
+Also: the checks that ran and found nothing.
 
 All 46 checks surface here. The other menus link into this list.
 

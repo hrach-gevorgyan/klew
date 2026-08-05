@@ -1849,6 +1849,78 @@ from source, never migrated.
 
 ---
 
+## D044 — the reviewer works in the report, and the report carries the code
+
+**Status:** accepted
+
+**Schema:** 0.6.0 — `Finding::acceptance` becomes `Finding::review`, and
+`FileEntry` gains `source`.
+
+**Context:** two complaints, one week apart, that turned out to be the same
+complaint.
+
+- **`klew-baseline.toml` was a waiver list a person hand-wrote.** It held one
+  bit — accepted or not — and to set it somebody had to leave the report, open
+  a TOML file, and copy a key of the form `rule|file|title` without mistyping
+  it. Nobody reviews that way. A reviewer reads a finding and says one of three
+  things about it: I have not looked yet, I am looking, or this is dealt with —
+  and the middle one, which is the state most findings are in on the day
+  anybody asks, could not be expressed at all.
+- **Every location in the report was a line number nobody could look at.**
+  `programs/adam/54_adlb.sas:118` is a reference to evidence, not evidence.
+  Reading a finding meant finding the study folder and opening the file, which
+  is exactly the work the report exists to save. Worse, the per-finding
+  `snippet` was captured once from the first location while a finding
+  aggregating nine duplicated blocks renders nine rows — so all nine showed the
+  first block's code under nine different paths and line numbers.
+
+**Decision:**
+
+`klew-review.json`, written by the report's **Save review** button and read by
+the next run. Three states — open, in review, closed — and closing requires a
+reason, a name and a date, refused at load if missing, exactly as the baseline
+required. Only closed comes out of the count of things to fix; in review does
+not, because a count that could be driven to zero by saying "I am looking at
+it" measures nothing.
+
+Held in two places, which are not equals. The file beside the study is the
+record: it is what the next run reads, what a colleague sees, and what an
+inspector is shown. The browser's storage holds dispositions not yet exported,
+so that closing a tab halfway through does not lose the morning's work — and
+the report says so in a bar it cannot be missed in, because a reviewer must
+never be looking at a decision that exists nowhere but their own browser
+without being told.
+
+`FileEntry::source` carries the text of every file a finding points at.
+Every location becomes clickable, opening the file at that line; each
+occurrence renders its own lines rather than the finding's first. Only files
+with findings, so report size tracks the number of problems rather than the
+size of the codebase; nothing at all under `--no-snippets`, which is already
+the flag for a report travelling under looser controls than the code.
+
+**Consequences:**
+
+The count of things to fix now genuinely excludes closed findings. It did not
+before: `report_summary` filtered on `kind == Problem` and nothing else, so an
+accepted finding stayed in the total that `DECISIONS.md` said it was excluded
+from — a documented behaviour that had never been implemented, because nothing
+asserted it.
+
+On `xyz001_study` the report grows from 1.02 MB to 1.12 MB. On a study with ten
+thousand programs and findings across most of them it would be large; that is
+the case `--no-snippets` exists for, and it is stated in the CLI help rather
+than guessed at with a size cap nobody could predict.
+
+A consumer reading `finding.acceptance` breaks. Acceptable: reports are
+regenerated from source, never migrated, and the field meant one of three
+things the new one distinguishes.
+
+What this does **not** change: Klew still has no memory of previous runs (D041).
+The review file is a decision a person recorded, in version control, next to
+the code — not a cache of what the tool said last time.
+
+---
+
 ## Template for new entries
 
 ```

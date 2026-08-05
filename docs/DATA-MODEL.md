@@ -257,8 +257,7 @@ pub struct Finding {
     pub id: FindingId,
     pub rule: RuleId,
     pub kind: FindingKind,       // a defect, or a limit of the analysis
-    pub status: FindingStatus,   // Accepted comes from klew-baseline.toml
-    pub acceptance: Option<Acceptance>,   // reason, who, date
+    pub review: Option<Review>,  // open / in review / closed, from klew-review.json
     pub key: String,             // stable across runs; excludes the line number
     pub severity: Severity,
     pub category: FindingCategory,

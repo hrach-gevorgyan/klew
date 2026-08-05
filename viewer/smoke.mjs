@@ -278,6 +278,70 @@ function run(path) {
     walkChecks(found.main);
   }
 
+  // A row's code must be the code at that row's line.
+  //
+  // The snippet was captured once per finding, from its first location, while
+  // a finding aggregating nine duplicated blocks renders nine rows. All nine
+  // showed the first block — the same lines nine times, each under a different
+  // path and line number, which is worse than no code at all: it is evidence
+  // for a claim about somewhere else. Nothing structural caught it, because
+  // every row rendered perfectly.
+  const rowsWithCode = [];
+  const walkRows = (node) => {
+    const cls = node?.attributes?.class ?? "";
+    if (typeof cls === "string" && cls.split(" ").includes("work-row")) {
+      const texts = [];
+      const gather = (n) => {
+        const c = n?.attributes?.class ?? "";
+        const classes = typeof c === "string" ? c.split(" ") : [];
+        if (classes.includes("work-at")) texts.push(["at", allText(n)]);
+        if (classes.includes("work-code")) texts.push(["code", allText(n)]);
+        for (const child of n?.children ?? []) gather(child);
+      };
+      gather(node);
+      const at = texts.find((t) => t[0] === "at")?.[1];
+      const code = texts.find((t) => t[0] === "code")?.[1];
+      if (at && code) rowsWithCode.push({ at, code });
+    }
+    for (const child of node?.children ?? []) walkRows(child);
+  };
+  const allText = (node) => {
+    const out = [];
+    const walk = (n) => {
+      if (n?._text) out.push(String(n._text));
+      for (const child of n?.children ?? []) walk(child);
+    };
+    walk(node);
+    return out.join("\n");
+  };
+
+  for (const tab of [...found.tabs, ...found.footLinks]) {
+    try {
+      tab.click();
+    } catch {
+      continue;
+    }
+    walkRows(found.main);
+  }
+
+  // A check that matches nothing passes, and reads exactly like a check that
+  // matched everything. This prints what it actually looked at.
+  if (process.env.KLEW_SMOKE_ROWS) {
+    console.error(`${path}: ${rowsWithCode.length} row(s) with a numbered listing`);
+  }
+
+  for (const row of rowsWithCode) {
+    const line = Number(String(row.at).trim().split(":").pop());
+    // Only the numbered listings this check can read. A log excerpt is
+    // evidence of a different shape and carries no line gutter.
+    const numbers = [...String(row.code).matchAll(/^\s*(\d+) \|/gm)].map((m) => Number(m[1]));
+    if (!Number.isFinite(line) || !numbers.length) continue;
+    if (line < numbers[0] || line > numbers[numbers.length - 1]) {
+      const said = `a row at line ${line} shows code from lines ${numbers[0]}–${numbers[numbers.length - 1]}`;
+      if (!failures.includes(said)) failures.push(said);
+    }
+  }
+
   // The wording is the product here, and it is the one thing no assertion can
   // check. KLEW_SMOKE_TEXT=1 prints what a reader actually sees on each
   // screen, so the sentences can be read against a real project rather than

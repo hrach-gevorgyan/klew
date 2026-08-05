@@ -16,8 +16,8 @@ pub struct AuditOptions {
     pub include_snippets: bool,
     /// Unix seconds. Passed in so a run is reproducible and testable.
     pub now: i64,
-    /// Reviewed-and-accepted findings, from `klew-baseline.toml`.
-    pub baseline: crate::baseline::Baseline,
+    /// How each finding was dispositioned, from `klew-review.json`.
+    pub reviews: crate::review::ReviewRecord,
     /// Where the run logs are, if Klew was given them. Optional: everything
     /// degrades to "no logs were provided", never to "no errors found".
     pub logs: Option<std::path::PathBuf>,
@@ -226,7 +226,7 @@ pub fn run(
     let comparisons = klew_findings::comparisons(&context);
     let independence = klew_findings::independence(&context);
 
-    // Identity, acceptance and comparison all key off the file table, so it is
+    // Identity, review and comparison all key off the file table, so it is
     // built before the findings are annotated rather than after.
     let file_entries: Vec<FileEntry> = files
         .iter()
@@ -235,6 +235,10 @@ pub fn run(
             id: FileId(index as u32),
             path: file.path.clone(),
             content_hash: crate::identity::content_hash(&file.bytes),
+            // Filled in by the report for the files a finding points at, so
+            // that carrying source is a decision made where the findings are
+            // known rather than a copy of every file in the study.
+            source: None,
         })
         .collect();
 
@@ -254,19 +258,19 @@ pub fn run(
             .unwrap_or("");
         finding.key = klew_model::Finding::key(finding.rule.as_str(), path, &finding.title);
 
-        if let Some(acceptance) = options.baseline.acceptance_of(&finding.key) {
-            finding.acceptance = Some(acceptance.clone());
+        if let Some(review) = options.reviews.review_of(&finding.key) {
+            finding.review = Some(review.clone());
         }
     }
 
-    // A baseline entry that matches nothing is a small liability: either the
-    // finding was fixed and the waiver should go, or a rule changed underneath
-    // it and the team believes something is accepted that is no longer being
+    // A review entry that matches nothing is a small liability: either the
+    // finding was fixed and the entry should go, or a rule changed underneath
+    // it and the team believes something is closed that is no longer being
     // checked. Reported as a diagnostic so it travels in the report rather
     // than only appearing on someone's terminal.
     let live_keys: Vec<String> = findings.iter().map(|f| f.key.clone()).collect();
     let stale: Vec<String> = options
-        .baseline
+        .reviews
         .unmatched(&live_keys)
         .into_iter()
         .map(str::to_string)
@@ -308,10 +312,10 @@ pub fn run(
                 span: None,
                 kind: klew_model::DiagnosticKind::UnknownConstruct,
                 message: format!(
-                    "{}: the accepted finding `{key}` no longer matches anything. \
+                    "{}: the reviewed finding `{key}` no longer matches anything. \
                      Either it was fixed and the entry can go, or a rule changed \
-                     and something you believe is accepted is no longer checked.",
-                    crate::baseline::FILE_NAME
+                     and something you believe is closed is no longer checked.",
+                    crate::review::FILE_NAME
                 ),
             })
             .collect(),

@@ -47,15 +47,41 @@ pub enum FindingKind {
     Limitation,
 }
 
-/// A recorded decision that a finding is understood and not going to be acted
-/// on. The rationale is the point — in a regulated setting "reviewed, accepted,
+/// Where a finding stands with the person reviewing it.
+///
+/// Three states rather than the two a waiver list gives you. "Somebody is
+/// looking at this" is a real state that a report with only accepted-or-not
+/// cannot express, and it is the state most findings are actually in on the
+/// day anybody asks.
+#[derive(Debug, Default, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "snake_case")]
+#[non_exhaustive]
+pub enum ReviewStatus {
+    /// Nobody has dispositioned it. The state every finding starts in.
+    #[default]
+    Open,
+    /// Being looked at. Still counts as something to fix — a finding under
+    /// review is not a finding dealt with.
+    InReview,
+    /// Dispositioned: fixed, or reviewed and accepted with a reason. Excluded
+    /// from the count of things to fix, never removed from the report.
+    Closed,
+}
+
+/// A reviewer's disposition of one finding.
+///
+/// The rationale is the point — in a regulated setting "reviewed, closed,
 /// because X, by Y, on Z" is the artifact an inspector asks for, and it is
 /// worth more than the finding it dismisses.
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
-pub struct Acceptance {
+pub struct Review {
+    pub status: ReviewStatus,
+    /// Required to close. An unexplained close is precisely what the review
+    /// record exists to prevent, so it is refused rather than defaulted.
+    #[serde(default)]
     pub reason: String,
     pub who: String,
-    /// As written in the baseline file. Free text so an organisation's own
+    /// As written by whoever recorded it. Free text so an organisation's own
     /// date convention survives; Klew does not parse or validate it.
     pub date: String,
 }
@@ -80,15 +106,17 @@ pub struct Finding {
     pub rule: RuleId,
     #[serde(default)]
     pub kind: FindingKind,
-    /// Set when `klew-baseline.toml` matched this finding: the team reviewed
-    /// it, decided not to act, and recorded why. Still reported, never hidden
-    /// — a tool that silently drops findings cannot be audit evidence.
+    /// Set when `klew-review.json` beside the study dispositioned this
+    /// finding. `None` means open. Closed findings are still reported, marked,
+    /// never hidden — a tool that silently drops findings cannot be audit
+    /// evidence, and what was closed is as interesting to a reviewer as what
+    /// was fixed.
     ///
-    /// This is the only cross-run state Klew keeps, and it is a decision the
-    /// team wrote down rather than a memory of a previous run. Klew has no
+    /// This is the only cross-run state Klew keeps, and it is a decision a
+    /// person recorded rather than a memory of a previous run. Klew has no
     /// memory of previous runs by design: one run, one report (D041).
     #[serde(default)]
-    pub acceptance: Option<Acceptance>,
+    pub review: Option<Review>,
     /// Stable across runs and insensitive to line-number drift, so a finding
     /// can be recognised as the same one after the file around it is edited.
     /// See `Finding::key`.
@@ -123,9 +151,18 @@ pub struct Finding {
 }
 
 impl Finding {
-    /// Whether the team reviewed this and decided not to act.
-    pub fn is_accepted(&self) -> bool {
-        self.acceptance.is_some()
+    /// Where this stands with the reviewer. Unreviewed is open.
+    pub fn status(&self) -> ReviewStatus {
+        self.review
+            .as_ref()
+            .map_or(ReviewStatus::Open, |r| r.status)
+    }
+
+    /// Whether it has been dispositioned, and so is out of the count of things
+    /// to fix. In review is not: somebody looking at a finding has not yet
+    /// dealt with it.
+    pub fn is_closed(&self) -> bool {
+        self.status() == ReviewStatus::Closed
     }
 
     /// Identity across runs: rule, file, and title.

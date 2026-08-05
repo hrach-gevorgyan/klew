@@ -43,7 +43,7 @@ fn audit() -> klew_model::AuditResult {
         &klew_cli::audit::AuditOptions {
             include_snippets: false,
             now: 0,
-            baseline: Default::default(),
+            reviews: Default::default(),
             logs: Some(root.join("logs")),
             other_paths: other,
         },

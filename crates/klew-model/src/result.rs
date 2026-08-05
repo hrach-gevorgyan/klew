@@ -12,7 +12,7 @@ use crate::{
 };
 
 /// Semver. Breaking changes require a bump and a `DECISIONS.md` entry (D005).
-pub const SCHEMA_VERSION: &str = "0.5.0";
+pub const SCHEMA_VERSION: &str = "0.6.0";
 
 /// The root of `audit.json` — a versioned public contract (`CONSTRAINTS.md` C9).
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
@@ -149,6 +149,19 @@ pub struct FileEntry {
     /// exactly that. See `ProjectMeta::code_identity`.
     #[serde(default)]
     pub content_hash: String,
+    /// The file's own text, so the report can show a line without the reader
+    /// opening the study.
+    ///
+    /// Carried only for files a finding points at, and dropped entirely under
+    /// `--no-snippets`. Every location in the report is a path and a line
+    /// number, and a line number nobody can look at is a reference to evidence
+    /// rather than the evidence; carrying the whole file is also what lets an
+    /// occurrence show its *own* lines instead of the first occurrence's.
+    ///
+    /// `None` and empty are different: `None` means the source was not
+    /// carried, an empty string means the file is empty.
+    #[serde(default)]
+    pub source: Option<String>,
 }
 
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]

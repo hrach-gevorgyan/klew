@@ -341,8 +341,8 @@ fn schema_version_is_pinned() {
     // The version lives in the name of this test and stops matching the moment
     // it moves — it read `schema_version_is_0_3_0` while asserting 0.4.0. Kept
     // out of the name now, so the one place it is written is the assertion.
-    assert_eq!(SCHEMA_VERSION, "0.5.0");
-    assert_eq!(audit_result().schema_version, "0.5.0");
+    assert_eq!(SCHEMA_VERSION, "0.6.0");
+    assert_eq!(audit_result().schema_version, "0.6.0");
 }
 
 #[test]
@@ -373,7 +373,8 @@ fn finding() -> Finding {
         id: FindingId(1),
         rule: RuleId::new("TRACE001"),
         kind: klew_model::FindingKind::Limitation,
-        acceptance: Some(klew_model::Acceptance {
+        review: Some(klew_model::Review {
+            status: klew_model::ReviewStatus::Closed,
             reason: "The name comes from the transfer spec, not this code.".to_string(),
             who: "A. Lead".to_string(),
             date: "2026-07-01".to_string(),
@@ -480,6 +481,7 @@ fn audit_result() -> AuditResult {
             id: FileId(3),
             path: "adam/adsl.sas".to_string(),
             content_hash: "a1b2c3d4e5f60718".to_string(),
+            source: Some("data adam.adsl;\n   set sdtm.dm;\nrun;\n".to_string()),
         }],
         entities: vec![Entity {
             id: EntityId(1),

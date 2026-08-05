@@ -26,7 +26,7 @@ fn audit(now: i64) -> klew_model::AuditResult {
         &klew_cli::audit::AuditOptions {
             include_snippets: false,
             now,
-            baseline: Default::default(),
+            reviews: Default::default(),
             logs: None,
             other_paths: other,
         },

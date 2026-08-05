@@ -1,0 +1,45 @@
+{
+  "_comment": [
+    "Where each finding stands with the person reviewing it. Written by the",
+    "report's Save review button, not by hand.",
+    "",
+    "Nothing here is hidden: a closed finding still appears in the report, with",
+    "the reason, who closed it and when. In a regulated setting 'reviewed,",
+    "closed, because X, by Y, on Z' is the artifact an inspector asks for, and",
+    "it is worth more than the finding it dismisses.",
+    "",
+    "This is the only cross-run state Klew keeps, and it is a decision somebody",
+    "recorded rather than a memory of a previous run. The key is rule, file and",
+    "title: if the rule changes what it reports, the key stops matching and the",
+    "finding comes back for a fresh decision, which is the intended behaviour.",
+    "",
+    "Two things here are for the test corpus and not what a saved file looks",
+    "like. This comment, which the report does not write. And the last entry,",
+    "whose key says 11 other places where the live finding now says 12 — left",
+    "deliberately stale so a run over this study exercises the report of a",
+    "decision that no longer matches anything."
+  ],
+  "reviews": [
+    {
+      "key": "TRACE002|transfer/90_define.sas|This study runs code from outside it: \"\\\\corp-standards\\sas\\define_xml\\v2_1\\define_generator.sas\"",
+      "status": "closed",
+      "reason": "The define.xml generator is a validated corporate standard, version 2.1, frozen for the duration of this study and covered by the standards group's own validation package. The version in force is recorded in ADRG section 3.2. Copying it into the study would create a second copy to validate and to keep in step with the first.",
+      "who": "Biostatistics Lead",
+      "date": "2024-03-11"
+    },
+    {
+      "key": "QC010|qc/adam/qc_advs.sas|qc/adam/qc_advs.sas is 83% the same code as programs/adam/56_advs.sas",
+      "status": "in_review",
+      "reason": "Asked the QC programmer to rewrite the PARAMCD derivation from the spec rather than from the production program. Reopening at the next data cut.",
+      "who": "Biostatistics Lead",
+      "date": "2024-03-12"
+    },
+    {
+      "key": "RISK001|adhoc/2024_01_09_dsur_counts.sas|11 other places depend on the dataset ADAM.ADAE",
+      "status": "closed",
+      "reason": "ADAE feeds every safety table, which is what ADAE is for. It is also the most heavily reviewed dataset in the study: an independent rebuild in SQL, a double-programmed table 14.3.1, and reconciliation against the safety database at every cut. The fan-in is the design and the mitigation already exists.",
+      "who": "Biostatistics Lead",
+      "date": "2024-03-11"
+    }
+  ]
+}

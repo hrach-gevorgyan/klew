@@ -46,7 +46,7 @@ output/       the deliverables, define.xml, the transport files, and the
 data/         placeholders only; this repository holds no study data
 documents/    protocol, SAP, shells, specs, DMP
 klew.toml            layout, output wrapper, QC roles, thresholds, exclusions
-klew-baseline.toml   two findings reviewed and accepted, with reasons
+klew-review.json     two findings closed and one in review, with reasons
 ```
 
 **A `.lst` is not a listing.** A `.lst` is what SAS's LISTING destination
@@ -94,11 +94,11 @@ DOC001 (3 headerless programs) · DUP001 (exact and renamed blocks) ·
 FMT001 (`$TRTF` says "XYZ Low Dose" in the archive and "XYZ 10 mg" now) ·
 GPP020 (`missing` and `orientation` disagree between files) ·
 RISK001 (ADAE and ADQS, with SDTM.DM excluded in `klew.toml` and the ADAE row
-accepted in the baseline) · RISK003 (`m_shared_lookup` and `m_shared_derive`
+closed in the review record) · RISK003 (`m_shared_lookup` and `m_shared_derive`
 include each other) · RISK005 (an unclosed quote in the country table, an
 unclosed comment in the Hy's Law table) · RUN003 (3 logs from the 2023-11
-rename) · TRACE002 (the corporate define.xml generator, accepted in the
-baseline) · TRACE003 (`%tipping_point`, `%define_xml`) ·
+rename) · TRACE002 (the corporate define.xml generator, closed in the review
+record) · TRACE003 (`%tipping_point`, `%define_xml`) ·
 TRACE005 (`call execute` over a post-processing control table)
 
 ### Low and Info

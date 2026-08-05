@@ -20,7 +20,8 @@ pub use diagnostic::{DiagnosticKind, ParseDiagnostic};
 pub use edge::{Edge, EdgeKind, StepContext, StepKind};
 pub use entity::{Entity, EntityKind, OutputKind, ProgramRole};
 pub use finding::{
-    Acceptance, Evidence, Finding, FindingCategory, FindingInstance, FindingKind, Severity,
+    Evidence, Finding, FindingCategory, FindingInstance, FindingKind, Review, ReviewStatus,
+    Severity,
 };
 pub use ids::{EntityId, FileId, FindingId, RuleId};
 pub use layout::{Area, Layout};

@@ -39,7 +39,7 @@
    * quietly renders it anyway produces a document that looks authoritative and
    * is wrong — the one outcome this project treats as worse than an error. */
   var SUPPORTED_MAJOR = 0;
-  var SUPPORTED_MINOR = 5;
+  var SUPPORTED_MINOR = 6;
 
   // ---------------------------------------------------------------- indexes
 
@@ -49,8 +49,13 @@
   });
 
   var fileById = {};
+  var sourceById = {};
   (DATA.files || []).forEach(function (f) {
     fileById[f.id] = f.path;
+    /* Present only for files a finding points at, and absent entirely from a
+     * report written with --no-snippets. Null and empty are different: no
+     * source carried, versus an empty file. */
+    if (typeof f.source === "string") sourceById[f.id] = f.source;
   });
 
   var edgesFrom = {};
@@ -771,6 +776,11 @@
     var checks = DATA.checks || [];
     if (!checks.length) return;
 
+    /* Rows from a previous visit to this screen are gone from the document.
+     * Keeping them would mean redrawing nodes nobody can see, and the list
+     * growing on every switch between screens. */
+    ROWS = {};
+
     var byRule = {};
     worklist().forEach(function (item) {
       (byRule[item.finding.rule] = byRule[item.finding.rule] || []).push(item);
@@ -861,7 +871,15 @@
 
     var list = el("ol", { class: "work" });
     items.forEach(function (item) {
-      list.appendChild(workRow(item));
+      var node = workRow(item);
+      /* Registered here rather than inside workRow, which is also called to
+       * redraw: registering there would add a second entry for every row every
+       * time one was clicked. */
+      (ROWS[item.finding.key] = ROWS[item.finding.key] || []).push({
+        node: node,
+        item: item,
+      });
+      list.appendChild(node);
     });
     host.appendChild(list);
     return host;
@@ -872,16 +890,33 @@
    * same colour and the same wording for as long as this page existed. */
   function statusWord(check) {
     if (!check.ran) return "not run";
-    if (check.accepted && !check.instances) return "accepted";
     if (!check.instances) return "pass";
+    if (allClosed(check)) return "closed";
     return plural(check.instances, "finding");
   }
 
   function statusTone(check) {
     if (!check.ran) return "muted";
-    if (check.accepted && !check.instances) return "muted";
     if (!check.instances) return "ok";
+    if (allClosed(check)) return "muted";
     return "badish";
+  }
+
+  /* A check whose every finding a reviewer has dispositioned.
+   *
+   * Not a pass — it found something, and saying "pass" would erase the
+   * decision along with the finding. Quiet, because there is nothing left to
+   * do on this line and it should stop competing with the lines that have.
+   *
+   * This branch used to read `check.accepted`, a field no CheckSummary has
+   * ever carried, so it was dead from the day it was written and no screen
+   * ever showed the word. */
+  function allClosed(check) {
+    var mine = FINDINGS.filter(function (f) {
+      return f.rule === check.rule;
+    });
+    if (!mine.length) return false;
+    return mine.every(isClosed);
   }
 
   function passWords(check) {
@@ -950,6 +985,252 @@
     if (missing.indexOf(name) > -1) return 2;
     if (f.category === "Traceability") return 3;
     return 4;
+  }
+
+  /* ---- Review: where each finding stands with the person reading it ----
+   *
+   * Two places hold it, and they are not equals. `klew-review.json` beside the
+   * study is the record: it is what the next run reads, what a colleague sees,
+   * and what an inspector is shown. The browser's storage holds edits that
+   * have not been saved to that file yet, so that closing a tab halfway
+   * through a review does not lose the morning's work.
+   *
+   * So the file always wins on load, and anything in storage that disagrees
+   * with it is shown as unsaved rather than silently applied — a reviewer must
+   * never be looking at a disposition that exists nowhere but their own
+   * browser without being told. */
+  var REVIEW_STATES = [
+    { key: "open", word: "Open", hint: "Nobody has looked at this yet." },
+    { key: "in_review", word: "In review", hint: "Being looked at. Still counts as a thing to fix." },
+    { key: "closed", word: "Closed", hint: "Fixed, or reviewed and accepted. Needs a reason." },
+  ];
+
+  var REVIEW_STORE_KEY =
+    "klew-review:" + ((DATA.project && DATA.project.root) || "") + ":" + ((DATA.project && DATA.project.name) || "");
+
+  /* What the file said, by finding key. The baseline this session is measured
+   * against. */
+  var REVIEWED_ON_DISK = {};
+  FINDINGS.forEach(function (f) {
+    if (f.review && f.key) REVIEWED_ON_DISK[f.key] = f.review;
+  });
+
+  var REVIEWS = {};
+  Object.keys(REVIEWED_ON_DISK).forEach(function (key) {
+    REVIEWS[key] = REVIEWED_ON_DISK[key];
+  });
+
+  /* Rows on screen, by finding key, so that setting a disposition on one
+   * occurrence updates every row of the same finding. */
+  var ROWS = {};
+
+  function storage() {
+    /* A report opened straight off a filesystem, or in a browser with storage
+     * switched off, throws on the first access rather than returning null. The
+     * review still works for the length of the session; only the autosave is
+     * lost, and the banner tells the reader to save the file. */
+    try {
+      return window.localStorage || null;
+    } catch (error) {
+      return null;
+    }
+  }
+
+  function loadUnsaved() {
+    var store = storage();
+    if (!store) return;
+    var raw = null;
+    try {
+      raw = store.getItem(REVIEW_STORE_KEY);
+    } catch (error) {
+      return;
+    }
+    if (!raw) return;
+    var held = null;
+    try {
+      held = JSON.parse(raw);
+    } catch (error) {
+      /* Storage this report wrote and cannot read back is not worth a stack
+       * trace on the reader's screen; the file on disk is still authoritative
+       * and the review starts from it. */
+      return;
+    }
+    Object.keys(held.reviews || {}).forEach(function (key) {
+      REVIEWS[key] = held.reviews[key];
+    });
+  }
+
+  function saveUnsaved() {
+    var store = storage();
+    if (!store) return;
+    try {
+      store.setItem(REVIEW_STORE_KEY, JSON.stringify({ reviews: REVIEWS }));
+    } catch (error) {
+      /* Full, or private browsing. Nothing to do about it here — the reader
+       * still has Save review, which is the copy that counts. */
+    }
+  }
+
+  function reviewOf(key) {
+    return (key && REVIEWS[key]) || null;
+  }
+
+  function statusOf(finding) {
+    var review = reviewOf(finding.key);
+    return (review && review.status) || "open";
+  }
+
+  function isClosed(finding) {
+    return statusOf(finding) === "closed";
+  }
+
+  /* Whether this session has said anything the file on disk does not. */
+  function unsavedKeys() {
+    var same = function (a, b) {
+      if (!a && !b) return true;
+      if (!a || !b) return false;
+      return (
+        a.status === b.status && a.reason === b.reason && a.who === b.who && a.date === b.date
+      );
+    };
+    var keys = {};
+    Object.keys(REVIEWS).forEach(function (k) {
+      keys[k] = true;
+    });
+    Object.keys(REVIEWED_ON_DISK).forEach(function (k) {
+      keys[k] = true;
+    });
+    return Object.keys(keys).filter(function (k) {
+      return !same(REVIEWS[k], REVIEWED_ON_DISK[k]);
+    });
+  }
+
+  function setReview(key, status, reason, who) {
+    if (status === "open") delete REVIEWS[key];
+    else {
+      REVIEWS[key] = {
+        status: status,
+        reason: reason || "",
+        who: who || "",
+        date: today(),
+      };
+    }
+    saveUnsaved();
+  }
+
+  /* ISO, because it sorts and because it is the one format nobody misreads as
+   * a different date. Klew does not parse this field; a person does. */
+  function today() {
+    var now = new Date();
+    var pad = function (n) {
+      return (n < 10 ? "0" : "") + n;
+    };
+    return now.getFullYear() + "-" + pad(now.getMonth() + 1) + "-" + pad(now.getDate());
+  }
+
+  var REVIEWER_KEY = "klew-reviewer";
+
+  function reviewer() {
+    var store = storage();
+    if (!store) return "";
+    try {
+      return store.getItem(REVIEWER_KEY) || "";
+    } catch (error) {
+      return "";
+    }
+  }
+
+  function rememberReviewer(name) {
+    var store = storage();
+    if (!store) return;
+    try {
+      store.setItem(REVIEWER_KEY, name);
+    } catch (error) {
+      /* Then they type their name again next time. */
+    }
+  }
+
+  /* The bar that says what this session has changed and gets it onto disk.
+   *
+   * Present only once something has been said, because a report nobody has
+   * reviewed does not need a save button explaining itself. */
+  var reviewBar = null;
+
+  function refreshReviewBar() {
+    var unsaved = unsavedKeys().length;
+    if (!unsaved) {
+      if (reviewBar && reviewBar.parentNode) {
+        reviewBar.parentNode.removeChild(reviewBar);
+        reviewBar = null;
+      }
+      return;
+    }
+
+    if (!reviewBar) {
+      reviewBar = el("div", { class: "review-bar", id: "klew-review-bar" });
+      document.body.appendChild(reviewBar);
+    }
+    reviewBar.textContent = "";
+
+    reviewBar.appendChild(
+      el("span", {
+        class: "review-bar-what",
+        text:
+          plural(unsaved, "finding") +
+          " dispositioned in this browser and not yet in klew-review.json.",
+      })
+    );
+
+    var save = el("button", { type: "button", class: "review-save", text: "Save review" });
+    save.addEventListener("click", saveReviewFile);
+    reviewBar.appendChild(save);
+  }
+
+  /* Writes klew-review.json, in the shape the next run reads.
+   *
+   * A download rather than anything cleverer: this report reaches no network
+   * by design, and the file has to land beside the study where a colleague and
+   * the next run can both see it. */
+  function saveReviewFile() {
+    var reviews = Object.keys(REVIEWS)
+      .sort()
+      .map(function (key) {
+        var r = REVIEWS[key];
+        return {
+          key: key,
+          status: r.status,
+          reason: r.reason || "",
+          who: r.who,
+          date: r.date,
+        };
+      });
+
+    var text = JSON.stringify({ reviews: reviews }, null, 2) + "\n";
+    var name = "klew-review.json";
+
+    try {
+      var blob = new Blob([text], { type: "application/json" });
+      var url = URL.createObjectURL(blob);
+      var link = el("a", { href: url, download: name });
+      document.body.appendChild(link);
+      link.click();
+      document.body.removeChild(link);
+      window.setTimeout(function () {
+        URL.revokeObjectURL(url);
+      }, 0);
+    } catch (error) {
+      /* Downloads blocked, or a browser old enough to lack Blob. The review is
+       * still recoverable — showing the text beats losing it. */
+      window.prompt("Copy this into " + name + " beside the study:", text);
+      return;
+    }
+
+    window.alert(
+      "Saved " +
+        name +
+        ".\n\nPut it beside the study, in the same folder as klew.toml, and the " +
+        "next run will read it back."
+    );
   }
 
   function worklist() {
@@ -1029,6 +1310,8 @@
       );
     }
 
+    host.appendChild(reviewControl(f, host, item));
+
     var tech = el("details", { class: "tech" });
     tech.appendChild(el("summary", { text: "Check: " + checkName(f.rule) }));
     tech.appendChild(
@@ -1039,7 +1322,108 @@
     );
     host.appendChild(tech);
 
+    if (isClosed(f)) host.setAttribute("class", host.getAttribute("class") + " is-closed");
     return host;
+  }
+
+  /* Open / In review / Closed, on the row the reader is already looking at.
+   *
+   * The disposition belongs to the finding, not the occurrence, so setting it
+   * on one row of a nine-occurrence finding sets it for all nine — and the
+   * whole list is redrawn rather than the one row, or the other eight would go
+   * on showing a state that is no longer true. */
+  function reviewControl(finding, row, item) {
+    var host = el("div", { class: "review" });
+    var current = statusOf(finding);
+    var review = reviewOf(finding.key);
+
+    REVIEW_STATES.forEach(function (state) {
+      var mine = state.key === current;
+      var button = el("button", {
+        type: "button",
+        class: "review-state" + (mine ? " is-on" : ""),
+        title: state.hint,
+        text: state.word,
+      });
+      button.addEventListener("click", function () {
+        if (mine) return;
+        chooseStatus(finding, state.key, row, item);
+      });
+      host.appendChild(button);
+    });
+
+    if (review) {
+      var said = review.who + (review.date ? ", " + review.date : "");
+      host.appendChild(el("span", { class: "review-who", text: said }));
+      if (review.reason) {
+        host.appendChild(el("div", { class: "review-why", text: review.reason }));
+      }
+    }
+    return host;
+  }
+
+  /* Closing asks for a reason and a name; the other two do not.
+   *
+   * A close with no rationale is the thing the review record exists to
+   * prevent, and the run refuses one — so the report must not be able to write
+   * a file the next run will reject. In review asks only who, because
+   * requiring a written justification to say "I am looking at this" is how you
+   * get nobody saying it. */
+  function chooseStatus(finding, status, row, item) {
+    if (status === "open") {
+      setReview(finding.key, "open");
+      redrawRow(row, item);
+      return;
+    }
+
+    var who = window.prompt("Your name, for the record:", reviewer());
+    if (who === null) return;
+    who = String(who).trim();
+    if (!who) {
+      window.alert("A disposition needs a name against it. Nothing was changed.");
+      return;
+    }
+    rememberReviewer(who);
+
+    var reason = "";
+    if (status === "closed") {
+      reason = window.prompt(
+        "Why is this closed? Fixed, or reviewed and accepted because —",
+        (reviewOf(finding.key) || {}).reason || ""
+      );
+      if (reason === null) return;
+      reason = String(reason).trim();
+      if (!reason) {
+        window.alert(
+          "Closing needs a reason. It is the part an inspector reads, and a run " +
+            "refuses a close without one. Nothing was changed."
+        );
+        return;
+      }
+    }
+
+    setReview(finding.key, status, reason, who);
+    redrawRow(row, item);
+  }
+
+  /* Every row on screen for this finding, redrawn.
+   *
+   * A finding with nine occurrences has nine rows and one disposition. Redraw
+   * only the row that was clicked and the other eight keep showing Open, which
+   * is worse than not showing the state at all — the reader would be looking
+   * at eight rows that contradict the one they just set. */
+  function redrawRow(row, item) {
+    var mine = ROWS[item.finding.key] || [];
+    if (!mine.length && row && row.parentNode) {
+      row.parentNode.replaceChild(workRow(item), row);
+    }
+    mine.forEach(function (entry) {
+      if (!entry.node || !entry.node.parentNode) return;
+      var fresh = workRow(entry.item);
+      entry.node.parentNode.replaceChild(fresh, entry.node);
+      entry.node = fresh;
+    });
+    refreshReviewBar();
   }
 
   /* The evidence itself: the log line, the code, the two paths.
@@ -1066,8 +1450,39 @@
         .join("\n");
     }
 
+    /* This occurrence's lines, not the finding's.
+     *
+     * `finding.snippet` is captured once, from the first location. A finding
+     * aggregating nine duplicated blocks has nine rows and had one snippet, so
+     * all nine showed the first block's code — the same lines nine times, each
+     * under a different path and line number. Where the file's source is in
+     * the report the row builds its own; the finding-level snippet stays as
+     * the fallback for a report written with --no-snippets. */
+    if (item.at && sourceById[item.at.file] !== undefined) {
+      var own = snippetAt(item.at);
+      if (own) return own;
+    }
+
     if (item.finding.snippet) return item.finding.snippet.trim();
     return null;
+  }
+
+  /* A few lines either side of a span, numbered as the file numbers them. */
+  function snippetAt(span) {
+    var text = sourceById[span.file];
+    if (text === undefined) return null;
+
+    var lines = String(text).split(/\r\n|\r|\n/);
+    var context = 2;
+    var first = Math.max(1, span.line_start - context);
+    var last = Math.min(lines.length, (span.line_end || span.line_start) + context);
+    var out = [];
+    for (var number = first; number <= last; number++) {
+      var label = String(number);
+      while (label.length < 5) label = " " + label;
+      out.push(label + " | " + lines[number - 1]);
+    }
+    return out.length ? out.join("\n") : null;
   }
 
   /* What it costs if nothing is done, in the study's own terms: the outputs
@@ -1642,12 +2057,34 @@
     return node;
   }
 
+  /* A location, as something you can click to see the code at it.
+   *
+   * Every location in this report is a path and a line number, and for as long
+   * as the only thing behind one was the program's summary page, reading a
+   * finding meant leaving the report, finding the study folder and opening the
+   * .sas at the right line. Where the source was carried, the line itself is
+   * one click away; where it was not, the program page is still better than
+   * nothing. */
   function whereLink(span) {
     if (!span) return el("span", {});
     var path = fileById[span.file];
     var program = (DATA.entities || []).find(function (e) {
       return e.kind === "Program" && (e.raw_name === path || e.name === String(path).toUpperCase());
     });
+
+    if (sourceById[span.file] !== undefined) {
+      var open = el("button", {
+        type: "button",
+        class: "where elink",
+        title: "Show this line",
+        text: where(span),
+      });
+      open.addEventListener("click", function () {
+        openSource(span);
+      });
+      return open;
+    }
+
     if (!program) return el("span", { class: "where", text: where(span) });
 
     var node = el("button", { type: "button", class: "where elink", text: where(span) });
@@ -1655,6 +2092,96 @@
       openDetail(program.id);
     });
     return node;
+  }
+
+  /* The file, with the span's lines marked, in the detail panel.
+   *
+   * Whole file rather than a window around the line: the question a reader has
+   * at a finding is rarely answered by the five lines it names. A `set` with no
+   * `by` is understood by looking at the `proc sort` above it, and a hardcoded
+   * subject id by reading the block it sits in. */
+  function openSource(span) {
+    var text = sourceById[span.file];
+    if (text === undefined) return;
+
+    var path = fileById[span.file] || "?";
+    var host = detailHost();
+    host.textContent = "";
+    host.removeAttribute("hidden");
+    document.body.classList.add("has-detail");
+
+    var close = el("button", { type: "button", class: "detail-close", text: "Close" });
+    close.addEventListener("click", closeDetail);
+
+    host.appendChild(
+      el("div", { class: "detail-head" }, [
+        el("div", {}, [
+          el("div", { class: "detail-kind", text: "source" }),
+          el("h2", { text: path }),
+        ]),
+        close,
+      ])
+    );
+
+    var body = el("div", { class: "detail-body" });
+    host.appendChild(body);
+    safely(function (into) {
+      var program = (DATA.entities || []).find(function (e) {
+        return (
+          e.kind === "Program" && (e.raw_name === path || e.name === String(path).toUpperCase())
+        );
+      });
+      if (program) {
+        var toDetail = el("button", {
+          type: "button",
+          class: "elink",
+          text: "What this program reads and writes",
+        });
+        toDetail.addEventListener("click", function () {
+          openDetail(program.id);
+        });
+        into.appendChild(el("p", {}, [toDetail]));
+      }
+      into.appendChild(sourceListing(text, span));
+    }, body);
+  }
+
+  /* The lines, numbered, with the span's own lines marked.
+   *
+   * Numbered from the file rather than from the window, because the number in
+   * the finding is a file line number and two numbering schemes on one screen
+   * is how a reader ends up looking at the wrong statement. */
+  function sourceListing(text, span) {
+    var lines = String(text).split(/\r\n|\r|\n/);
+    var first = span ? span.line_start : 0;
+    var last = span ? span.line_end || span.line_start : 0;
+    var host = el("pre", { class: "source" });
+    var marked = null;
+
+    lines.forEach(function (line, index) {
+      var number = index + 1;
+      var hit = number >= first && number <= last;
+      var row = el("span", { class: hit ? "source-line is-here" : "source-line" }, [
+        el("span", { class: "source-number", text: String(number) }),
+        el("span", { class: "source-text", text: line }),
+      ]);
+      if (hit && !marked) marked = row;
+      host.appendChild(row);
+    });
+
+    /* Scrolled after the panel has the node, or there is nothing to scroll
+     * within. A file shorter than the panel simply does not move. */
+    if (marked && marked.scrollIntoView) {
+      window.setTimeout(function () {
+        try {
+          marked.scrollIntoView({ block: "center" });
+        } catch (error) {
+          /* A stub DOM has no layout to scroll. The lines are on the screen
+           * either way, which is the part that matters. */
+        }
+      }, 0);
+    }
+    return host;
   }
 
   var ROLE_WORDS = {
@@ -3752,6 +4279,10 @@
     var app = document.getElementById("app") || document.body;
     app.textContent = "";
 
+    /* Before anything is drawn, so the first paint already shows dispositions
+     * this browser is holding and has not yet written to the file. */
+    loadUnsaved();
+
     var parts = String(DATA.schema_version || "0.0.0").split(".");
     if (Number(parts[0]) !== SUPPORTED_MAJOR || Number(parts[1]) > SUPPORTED_MINOR) {
       app.appendChild(
@@ -3947,6 +4478,7 @@
     );
 
     select(current);
+    refreshReviewBar();
   }
 
   /* The date the report was read, where there is one. `--now 0` pins the clock
