@@ -123,6 +123,50 @@ fn a_data_null_macro_creates_nothing_and_is_not_a_risk() {
     assert!(found.is_empty(), "{found:?}");
 }
 
+/// The near-miss the fixture found. `%assert_exists(data=, minobs=1)` declares
+/// a parameter called `data`, and the body-scan read `data` followed by
+/// anything other than `_null_` as a DATA step — so the archetypal utility
+/// macro, the one D040 was written to exclude, fired again.
+///
+/// A parameter list sits inside parentheses and a step never does, so only
+/// tokens at paren depth zero can start one.
+const PARAMETER_NAMED_DATA: &str = "%macro assert_exists(data=, minobs=1);\n\
+                                       %local dsid nobs;\n\
+                                       %let dsid = %sysfunc(open(&data));\n\
+                                       %if &dsid = 0 %then %do;\n\
+                                          %put ERROR: &data does not exist.;\n\
+                                          %abort cancel;\n\
+                                       %end;\n\
+                                       %let nobs = %sysfunc(attrn(&dsid, nlobs));\n\
+                                    %mend assert_exists;\n";
+
+/// Same shape, for `out=`: a macro that only renders a report still declares
+/// an output *filename* parameter.
+const PARAMETER_NAMED_OUT: &str = "%macro make_table(data=, out=, num=);\n\
+                                      %std_titles(num=&num);\n\
+                                      proc report data = &data nowd;\n\
+                                         column rowlabel result;\n\
+                                      run;\n\
+                                   %mend make_table;\n";
+
+#[test]
+fn a_macro_parameter_called_data_does_not_make_it_a_derivation() {
+    let found = findings(callers(12, PARAMETER_NAMED_DATA, "assert_exists"));
+    assert!(
+        found.is_empty(),
+        "%assert_exists creates nothing — the `data=` is a parameter: {found:?}"
+    );
+}
+
+#[test]
+fn a_macro_parameter_called_out_does_not_make_it_a_derivation() {
+    let found = findings(callers(12, PARAMETER_NAMED_OUT, "make_table"));
+    assert!(
+        found.is_empty(),
+        "the `out=` is a filename parameter and PROC REPORT writes no dataset: {found:?}"
+    );
+}
+
 #[test]
 fn a_derivation_macro_only_a_few_programs_call_is_not_reported() {
     let found = findings(callers(3, DERIVES, "derive_flags"));

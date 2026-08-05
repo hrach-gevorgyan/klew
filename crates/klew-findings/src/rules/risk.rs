@@ -192,11 +192,33 @@ fn creates_a_dataset(program: &crate::context::ProgramView, span: klew_model::So
         })
         .collect();
 
+    // A macro's parameter list is inside parentheses and a step never is, so
+    // only depth zero can start one. Without this, `%macro assert_exists(data=,
+    // minobs=1)` reads as a DATA step and the archetypal utility macro — the
+    // one D040 exists to exclude — is reported as a derivation. Same for a
+    // `%make_table(out=)` whose `out` is a filename.
+    let mut depth = 0i32;
+
     for (position, index) in significant.iter().enumerate() {
         let Some(token) = tokens.get(*index) else {
             continue;
         };
         let word = token.text(source).to_ascii_lowercase();
+
+        match word.as_str() {
+            "(" => {
+                depth += 1;
+                continue;
+            }
+            ")" => {
+                depth = (depth - 1).max(0);
+                continue;
+            }
+            _ => {}
+        }
+        if depth > 0 {
+            continue;
+        }
         let next = significant
             .get(position + 1)
             .and_then(|i| tokens.get(*i))
@@ -205,9 +227,12 @@ fn creates_a_dataset(program: &crate::context::ProgramView, span: klew_model::So
         match word.as_str() {
             // `data x;` creates one; `data _null_;` deliberately does not.
             // `data _null_;` deliberately writes nowhere, and a bare `data;`
-            // names no output either. Anything else creates a dataset.
+            // names no output either. `data =` is not a statement at all — it
+            // is the DATA= option of a PROC, which reads rather than writes,
+            // and reading `proc report data = &ds` as a derivation is how
+            // %make_table came to look like one.
             "data" => match next.as_deref() {
-                Some("_null_") | Some(";") | None => continue,
+                Some("_null_") | Some(";") | Some("=") | None => continue,
                 Some(_) => return true,
             },
             // `create table x as ...`
