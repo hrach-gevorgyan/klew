@@ -15,19 +15,7 @@ klew-cli = { path = "../klew-cli" }
 klew-model = { workspace = true }
 
 [target.'cfg(windows)'.dependencies]
+wry = "0.52"
+tao = "0.35"
+rfd = { version = "0.15", default-features = false }
 winapi = { version = "0.3", features = ["shellapi", "winuser"] }
-native-windows-gui = { version = "1", default-features = false, features = [
-    "combobox",
-    "cursor",
-    "file-dialog",
-    "flexbox",
-    "frame",
-    "high-dpi",
-    "list-view",
-    "message-window",
-    "notice",
-    "progress-bar",
-    "scroll-bar",
-    "textbox",
-    "tooltip",
-] }

@@ -34,7 +34,7 @@ klew-lexer ──► klew-r ────┘
 
 `klew-model` depends on nothing but serde.
 
-`klew-app` — the desktop window — is the only thing that depends on `klew-cli`,
+`klew-app` — the desktop window, a WebView2 showing the welcome screen and then the report — is the only thing that depends on `klew-cli`,
 and it uses one module of it: `pipeline`, which is one audit from folder to
 written report. The rule used to read "nothing depends on `klew-cli`", and it
 existed to stop analysis logic settling inside a binary where no test can reach

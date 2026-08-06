@@ -1995,6 +1995,11 @@ point at a folder, show the report, let the reviewer work inside it.
 
 ## D046 — a window in front of the audit, and one audit behind both
 
+**Superseded in part by D047.** The Win32 screen and the browser hand-off
+lasted one review: opening the report in another application and downloading a
+copy on Save were both rejected, and both followed from not embedding a
+browser.
+
 **Status:** accepted
 
 **Context:** the tool was a command line, and its users are statistical
@@ -2041,6 +2046,57 @@ is found under any of its usual names, and every role has its own label. The
 window has been launched and stays up. What it *looks* like has been checked by
 reading the layout, which this project's own history says is the weakest kind
 of checking there is.
+
+---
+
+## D047 — one window, and the app writes the file
+
+**Status:** accepted, supersedes the Win32 half of D046
+
+**Context:** D046 avoided WebView2 on the grounds that a missing runtime opens
+a blank window on a locked-down machine. The cost of avoiding it was two things
+that were rejected on sight:
+
+- **The report opened in another application.** A user pressed Audit and their
+  browser came to the front. Nobody described that as one tool.
+- **Save downloaded a copy.** A page in a browser cannot write over the file it
+  was opened from — the best it can do is download, which lands in Downloads as
+  `audit (1).html`, which is not the file the next run reads. So the review
+  that D045 put *inside* the report could not get back into the report.
+
+Both followed from the same choice, and the caution was worth less than it
+cost: WebView2 ships with Edge on current Windows, and it is present on this
+machine.
+
+**Decision:**
+
+The window is a WebView2, via `wry` and `tao`. The welcome screen is HTML in
+that window, the report loads in the same window when the audit finishes, and
+**Save writes the report in place** — the page hands its bytes to the process
+over IPC and the process writes them where the report already lives. No
+download, no second copy, nothing in Downloads for the next run to miss.
+
+The welcome screen being HTML is also what makes it possible to design: it uses
+the report's tokens, so the two screens look like one product. Native controls
+could not be made to.
+
+Where WebView2 is genuinely absent the app says so and points at
+`klew audit <folder>`, rather than opening a blank window.
+
+**Consequences:**
+
+109 crates instead of 6. That is the price of a webview and it is worth
+recording plainly; `cargo tree` stays clean of networking, which is the
+constraint that actually matters (C1).
+
+Everything crossing into `evaluate_script` goes through one escaper, because a
+study folder is named by somebody else and a quote in a path would otherwise
+end the string literal and run what followed it. Tested with a hostile path.
+
+The first version of that test asserted no `"` appeared inside the literal at
+all, which fails on correctly escaped input — it was asserting the wrong thing
+and it caught itself. It now asserts what the requirement actually is: the
+literal ends where it is meant to end.
 
 ---
 

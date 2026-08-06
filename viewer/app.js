@@ -1278,6 +1278,31 @@
       mount();
     }
 
+    /* Inside the Klew window, the app writes the file.
+     *
+     * A page in a browser cannot write over the file it was opened from — the
+     * best it can do is download a second copy, which lands in Downloads under
+     * a name like "audit (1).html" and is not the file the next run reads. The
+     * app has no such limit, so when it is there it does the writing. */
+    if (window.ipc && window.ipc.postMessage) {
+      window.klewSaved = function (said) {
+        if (String(said).indexOf("Could not save") === 0) {
+          saidAfterSaving(said, null);
+          return;
+        }
+        /* The bar exists to say what is unsaved. Once it is saved the bar
+         * goes, which is the confirmation — a message that outlives the thing
+         * it is about is just something else to dismiss. */
+        REVIEWED_ON_DISK = {};
+        Object.keys(REVIEWS).forEach(function (key) {
+          REVIEWED_ON_DISK[key] = REVIEWS[key];
+        });
+        refreshReviewBar();
+      };
+      window.ipc.postMessage(JSON.stringify({ cmd: "save-report", html: text }));
+      return;
+    }
+
     var name = reportName();
     try {
       var blob = new Blob([text], { type: "text/html" });
