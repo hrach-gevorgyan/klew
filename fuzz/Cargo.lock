@@ -59,6 +59,7 @@ version = "0.0.0"
 dependencies = [
  "klew-lexer",
  "klew-model",
+ "klew-sas",
  "libfuzzer-sys",
 ]
 
@@ -74,6 +75,14 @@ name = "klew-model"
 version = "0.1.0"
 dependencies = [
  "serde",
+]
+
+[[package]]
+name = "klew-sas"
+version = "0.1.0"
+dependencies = [
+ "klew-lexer",
+ "klew-model",
 ]
 
 [[package]]
