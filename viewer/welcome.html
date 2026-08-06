@@ -239,7 +239,19 @@ select {
   </section>
 
   <section>
-    <div class="step"><span class="step-n">3</span><h2>How much to read</h2></div>
+    <div class="step"><span class="step-n">3</span><h2>Where the report goes</h2></div>
+    <p class="help">
+      audit.html and audit.json are written here. Re-running reads the report already in this
+      folder first, so decisions made in it are carried forward rather than lost.
+    </p>
+    <div class="rowline">
+      <div class="path empty" id="out">The study folder</div>
+      <button id="choose-out">Choose folder…</button>
+    </div>
+  </section>
+
+  <section>
+    <div class="step"><span class="step-n">4</span><h2>How much to read</h2></div>
     <p class="help">There is no way to guess this one, so it is a choice.</p>
     <div class="modes">
       <div class="mode on" id="mode-all">
@@ -277,7 +289,7 @@ select {
     ["Output", "Output — what ships"]
   ];
 
-  var state = { root: null, folders: [], declared: false, running: false };
+  var state = { root: null, out: null, folders: [], declared: false, running: false };
 
   function send(message) {
     if (window.ipc && window.ipc.postMessage) {
@@ -370,6 +382,10 @@ select {
     send({ cmd: "add-folder" });
   });
 
+  document.getElementById("choose-out").addEventListener("click", function () {
+    send({ cmd: "choose-out" });
+  });
+
   document.getElementById("mode-all").addEventListener("click", function () {
     state.declared = false;
     document.getElementById("mode-all").classList.add("on");
@@ -388,7 +404,7 @@ select {
     ready();
     document.getElementById("bar").classList.add("working");
     say("Reading the study…");
-    send({ cmd: "audit", folders: state.folders, declared: state.declared });
+    send({ cmd: "audit", folders: state.folders, declared: state.declared, out: state.out || "" });
   });
 
   /* Called by the app. The only way in. */
@@ -407,6 +423,12 @@ select {
       state.folders = folders || [];
       drawTable();
       say(note || "");
+    },
+    output: function (folder) {
+      state.out = folder;
+      var box = document.getElementById("out");
+      box.textContent = folder;
+      box.className = "path";
     },
     failed: function (message) {
       state.running = false;

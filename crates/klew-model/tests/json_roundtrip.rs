@@ -389,6 +389,15 @@ fn finding() -> Finding {
         instances: vec![klew_model::FindingInstance {
             at: span(),
             label: "&dsn".to_string(),
+            // Every occurrence carries its own identity and its own
+            // disposition: nine duplicated blocks are nine pieces of work.
+            key: "TRACE001|adam/adsl.sas|&dsn".to_string(),
+            review: Some(klew_model::Review {
+                status: klew_model::ReviewStatus::InReview,
+                reason: String::new(),
+                who: "A. Lead".to_string(),
+                date: "2026-08-06".to_string(),
+            }),
         }],
         summary: Some("one conclusion across the occurrences".to_string()),
         entities: vec![EntityId(1)],

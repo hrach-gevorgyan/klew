@@ -255,6 +255,10 @@ fn merge(
                     // No label given: the file and line are the whole story.
                     format!("{}:{}", context.file_path(at.file), at.line_start)
                 }),
+                // Both belong to the review record, which needs the file table
+                // to build a key. The CLI fills them in while assembling.
+                key: String::new(),
+                review: None,
             })
         })
         .collect();

@@ -2482,3 +2482,12 @@ body.searching .sheet {
 .review-bar {
   flex-wrap: wrap;
 }
+
+/* Where the file went. Stays on screen until dismissed — the complaint was
+   not knowing where it saved, and an answer that fades after three seconds is
+   the same complaint with extra steps. */
+.review-bar-what.saved {
+  color: var(--accent-ink);
+  font-weight: 600;
+  word-break: break-all;
+}

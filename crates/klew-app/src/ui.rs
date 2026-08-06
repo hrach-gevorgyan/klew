@@ -38,6 +38,8 @@ struct Study {
     root: Option<PathBuf>,
     folders: Vec<(String, Area)>,
     running: bool,
+    /// Where the report goes. The study folder unless the user says otherwise.
+    output: Option<PathBuf>,
     /// Where the report was written, so Save knows what it is overwriting.
     report: Option<PathBuf>,
 }
@@ -186,6 +188,20 @@ fn handle(
             ))
         }
 
+        "choose-out" => {
+            let start = study.borrow().root.clone();
+            let mut dialog = rfd::FileDialog::new().set_title("Where the report should go");
+            if let Some(start) = &start {
+                dialog = dialog.set_directory(start);
+            }
+            let chosen = dialog.pick_folder()?;
+            study.borrow_mut().output = Some(chosen.clone());
+            Some(format!(
+                "window.klew.output({});",
+                json_string(&chosen.to_string_lossy())
+            ))
+        }
+
         "audit" => {
             if study.borrow().running {
                 return None;
@@ -214,12 +230,17 @@ fn handle(
                 study.running = true;
             }
 
+            let output = study
+                .borrow()
+                .output
+                .clone()
+                .unwrap_or_else(|| root.clone());
             let proxy = proxy.clone();
             std::thread::spawn(move || {
                 let outcome = klew_cli::pipeline::run(
                     &root,
                     &klew_cli::pipeline::Options {
-                        output_dir: root.clone(),
+                        output_dir: output,
                         logs: logs_folder(&root),
                         review_from: None,
                         now: unix_now(),
@@ -248,6 +269,34 @@ fn handle(
             };
             Some(format!(
                 "window.klewSaved && window.klewSaved({});",
+                json_string(&said)
+            ))
+        }
+
+        // A copy somewhere else: a validation folder, a shared drive, an
+        // attachment. The original stays where it is and keeps being what the
+        // next run reads.
+        "export-report" => {
+            let html = field(body, "html")?;
+            let from = study.borrow().report.clone();
+            let suggested = from
+                .as_ref()
+                .and_then(|path| path.file_name())
+                .map(|name| name.to_string_lossy().to_string())
+                .unwrap_or_else(|| "audit.html".to_string());
+
+            let chosen = rfd::FileDialog::new()
+                .set_title("Export a copy of this report")
+                .set_file_name(&suggested)
+                .add_filter("Report", &["html"])
+                .save_file()?;
+
+            let said = match std::fs::write(&chosen, html.as_bytes()) {
+                Ok(()) => format!("Exported to {}", chosen.display()),
+                Err(error) => format!("Could not save: {error}"),
+            };
+            Some(format!(
+                "window.klewExported && window.klewExported({});",
                 json_string(&said)
             ))
         }

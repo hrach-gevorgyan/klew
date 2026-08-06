@@ -113,6 +113,28 @@ pub struct FindingInstance {
     /// What distinguishes this occurrence: the path, the macro name, the
     /// dataset. Empty where the line number is the whole story.
     pub label: String,
+    /// This occurrence's identity, for the review record.
+    ///
+    /// Every occurrence is dispositioned on its own. Nine duplicated blocks
+    /// are one finding and nine separate pieces of work: they sit in nine
+    /// files, they are fixed by nine different people on nine different days,
+    /// and one decision covering all of them is not a decision anybody made.
+    ///
+    /// Built like `Finding::key` — rule, file, and what distinguishes the
+    /// occurrence.
+    ///
+    /// Unlike `Finding::key` this one can contain a line number, because for
+    /// some rules that is the only thing telling two occurrences apart: two
+    /// duplicated blocks in one file differ by nothing else. The cost is that
+    /// editing above such an occurrence loses its disposition and the finding
+    /// comes back open. That is the right way round — the block moved, so the
+    /// decision about it is worth making again — but it means a disposition on
+    /// one of these is less durable than one on a whole finding.
+    #[serde(default)]
+    pub key: String,
+    /// How this occurrence was dispositioned, if it was.
+    #[serde(default)]
+    pub review: Option<Review>,
 }
 
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
@@ -176,7 +198,20 @@ impl Finding {
     /// Whether it has been dispositioned, and so is out of the count of things
     /// to fix. In review is not: somebody looking at a finding has not yet
     /// dealt with it.
+    ///
+    /// A finding that aggregates occurrences is closed only when every one of
+    /// them is. Nine duplicated blocks with eight closed is not eight-ninths of
+    /// a thing to fix — it is one thing still to fix, and a count that dropped
+    /// it would be telling the reader work was done that was not.
     pub fn is_closed(&self) -> bool {
+        if !self.instances.is_empty() {
+            return self.instances.iter().all(|instance| {
+                instance
+                    .review
+                    .as_ref()
+                    .is_some_and(|review| review.status == ReviewStatus::Closed)
+            });
+        }
         self.status() == ReviewStatus::Closed
     }
 

@@ -2100,6 +2100,51 @@ literal ends where it is meant to end.
 
 ---
 
+## D048 — a decision belongs to an occurrence, not to a finding
+
+**Status:** accepted
+
+**Schema:** 0.6.0 — additive. `FindingInstance` gains `key` and `review`.
+
+**Context:** three things reported after using the app, all fair.
+
+- **Closing one row closed every row.** D044 put the disposition on the
+  finding, and a finding aggregates occurrences. Nine duplicated blocks live
+  in nine files, are fixed by different people on different days, and one
+  decision covering all nine is not a decision anybody made. The comment in
+  the code even described this as deliberate.
+- **Save did not say where it saved.** The bar simply disappeared. A save that
+  does not name the file it wrote is indistinguishable from one that did
+  nothing.
+- **No way to put the report anywhere else.** The run wrote beside the study
+  and that was the end of it.
+
+**Decision:**
+
+Every occurrence carries its own key and its own disposition. A finding is
+closed only when all of its occurrences are — eight of nine closed is still
+one thing to fix, and a count that dropped it would be reporting work that was
+not done.
+
+The occurrence key can contain a line number, unlike `Finding::key`, because
+for some rules nothing else tells two occurrences apart: two duplicated blocks
+in one file differ by their line and by nothing else. The cost is that editing
+above one loses its disposition. That is the right way round — the block moved,
+so the decision is worth making again — and it is written down rather than
+discovered.
+
+Save names the file it wrote, in full, and the message stays until dismissed.
+**Export a copy…** writes the report wherever the reader chooses, leaving the
+original where the next run will find it. The welcome screen gained a step for
+where the report goes, defaulting to the study folder.
+
+**Consequences:**
+
+Verified by clicking: setting one row of a 27-occurrence finding leaves the
+other 26 open. Before this change all 27 moved together.
+
+---
+
 ## Template for new entries
 
 ```

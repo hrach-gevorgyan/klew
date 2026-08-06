@@ -97,6 +97,16 @@ fn review_record(audit: &AuditResult) -> serde_json::Value {
                 .as_ref()
                 .map(|review| entry(&finding.key, review))
         })
+        // Every occurrence separately. A finding with nine of them holds nine
+        // decisions, made by different people on different days.
+        .chain(audit.findings.iter().flat_map(|finding| {
+            finding.instances.iter().filter_map(|instance| {
+                instance
+                    .review
+                    .as_ref()
+                    .map(|review| entry(&instance.key, review))
+            })
+        }))
         .chain(
             audit
                 .reviews_unmatched

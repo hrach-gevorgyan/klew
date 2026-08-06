@@ -261,6 +261,27 @@ pub fn run(
         if let Some(review) = options.reviews.review_of(&finding.key) {
             finding.review = Some(review.clone());
         }
+
+        // Every occurrence gets its own identity and its own disposition.
+        // Nine duplicated blocks are nine pieces of work in nine files, closed
+        // by different people on different days; one decision covering all of
+        // them is not a decision anybody made.
+        //
+        // Keyed on the occurrence's own file and label, never its line, for
+        // the same reason `Finding::key` is: an edit above it must not lose
+        // what somebody decided about it.
+        let rule = finding.rule.as_str().to_string();
+        let title = finding.title.clone();
+        for instance in &mut finding.instances {
+            let where_it_is = path_of(instance.at.file);
+            let what = if instance.label.trim().is_empty() {
+                title.as_str()
+            } else {
+                instance.label.as_str()
+            };
+            instance.key = klew_model::Finding::key(&rule, where_it_is, what);
+            instance.review = options.reviews.review_of(&instance.key).cloned();
+        }
     }
 
     // A review entry that matches nothing is a small liability: either the

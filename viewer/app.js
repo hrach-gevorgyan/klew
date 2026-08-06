@@ -875,7 +875,7 @@
       /* Registered here rather than inside workRow, which is also called to
        * redraw: registering there would add a second entry for every row every
        * time one was clicked. */
-      (ROWS[item.finding.key] = ROWS[item.finding.key] || []).push({
+      (ROWS[keyOf(item)] = ROWS[keyOf(item)] || []).push({
         node: node,
         item: item,
       });
@@ -916,7 +916,7 @@
       return f.rule === check.rule;
     });
     if (!mine.length) return false;
-    return mine.every(isClosed);
+    return mine.every(findingClosed);
   }
 
   function passWords(check) {
@@ -1039,6 +1039,9 @@
     if (!held.length) {
       FINDINGS.forEach(function (f) {
         if (f.review && f.key) REVIEWED_ON_DISK[f.key] = f.review;
+        (f.instances || []).forEach(function (i) {
+          if (i.review && i.key) REVIEWED_ON_DISK[i.key] = i.review;
+        });
       });
       (DATA.reviews_unmatched || []).forEach(function (entry) {
         if (entry && entry.key && entry.review) REVIEWED_ON_DISK[entry.key] = entry.review;
@@ -1106,13 +1109,34 @@
     return (key && REVIEWS[key]) || null;
   }
 
-  function statusOf(finding) {
-    var review = reviewOf(finding.key);
+  function statusOf(key) {
+    var review = reviewOf(key);
     return (review && review.status) || "open";
   }
 
-  function isClosed(finding) {
-    return statusOf(finding) === "closed";
+  function isClosed(key) {
+    return statusOf(key) === "closed";
+  }
+
+  /* What this row is dispositioned as — the occurrence, not the finding.
+   *
+   * Nine duplicated blocks sit in nine files and are nine pieces of work,
+   * fixed by different people on different days. One decision covering all of
+   * them is not a decision anybody made. A finding with no occurrences is its
+   * own single row and uses its own key. */
+  function keyOf(item) {
+    return item.key || item.finding.key || "";
+  }
+
+  /* A whole finding, for the checklist: closed only when every occurrence is,
+   * because eight of nine closed is still one thing to fix. */
+  function findingClosed(f) {
+    if (f.instances && f.instances.length) {
+      return f.instances.every(function (i) {
+        return isClosed(i.key);
+      });
+    }
+    return isClosed(f.key);
   }
 
   /* Whether this session has said anything the file on disk does not. */
@@ -1215,6 +1239,26 @@
     var save = el("button", { type: "button", class: "review-save", text: "Save report" });
     save.addEventListener("click", saveReport);
     reviewBar.appendChild(save);
+
+    /* A copy somewhere else — the validation folder, a shared drive, an email
+     * attachment. Only inside the app, because a browser cannot be asked where
+     * to put a file; it only ever downloads. */
+    if (window.ipc && window.ipc.postMessage) {
+      var copy = el("button", { type: "button", class: "review-state", text: "Export a copy…" });
+      copy.addEventListener("click", exportReport);
+      reviewBar.appendChild(copy);
+    }
+  }
+
+  /* The report, with this session's decisions in it, written wherever the
+   * reader chooses. The app asks; this only supplies the bytes. */
+  function exportReport() {
+    var text = reportBytes();
+    if (text === null) return;
+    window.klewExported = function (said) {
+      savedWhere(said);
+    };
+    window.ipc.postMessage(JSON.stringify({ cmd: "export-report", html: text }));
   }
 
   /* Saves the report, with the decisions inside it.
@@ -1230,6 +1274,72 @@
    * file would carry both the data and a copy of everything drawn from it, and
    * would grow every time it was saved. */
   function saveReport() {
+    var text = reportBytes();
+    if (text === null) return;
+
+    /* Inside the Klew window, the app writes the file.
+     *
+     * A page in a browser cannot write over the file it was opened from — the
+     * best it can do is download a second copy, which lands in Downloads under
+     * a name like "audit (1).html" and is not the file the next run reads. The
+     * app has no such limit, so when it is there it does the writing. */
+    if (window.ipc && window.ipc.postMessage) {
+      window.klewSaved = function (said) {
+        if (String(said).indexOf("Could not save") === 0) {
+          saidAfterSaving(said, null);
+          return;
+        }
+        REVIEWED_ON_DISK = {};
+        Object.keys(REVIEWS).forEach(function (key) {
+          REVIEWED_ON_DISK[key] = REVIEWS[key];
+        });
+        /* Say where it went, with the whole path.
+         *
+         * The bar used to just disappear, and "I don't know where it is
+         * saving" was the first thing anybody said about it. A save that does
+         * not name the file it wrote is indistinguishable from one that did
+         * nothing. */
+        savedWhere(said);
+      };
+      window.ipc.postMessage(JSON.stringify({ cmd: "save-report", html: text }));
+      return;
+    }
+
+    var name = reportName();
+    try {
+      var blob = new Blob([text], { type: "text/html" });
+      var url = URL.createObjectURL(blob);
+      var link = el("a", { href: url, download: name });
+      document.body.appendChild(link);
+      link.click();
+      document.body.removeChild(link);
+      window.setTimeout(function () {
+        URL.revokeObjectURL(url);
+      }, 0);
+    } catch (error) {
+      saidAfterSaving("This browser would not write the report: " + error.message, null);
+      return;
+    }
+
+    REVIEWED_ON_DISK = {};
+    Object.keys(REVIEWS).forEach(function (key) {
+      REVIEWED_ON_DISK[key] = REVIEWS[key];
+    });
+    savedWhere("Downloaded " + name + ". Your browser puts it wherever downloads go.");
+  }
+
+  /* This report as a file, with the decisions of this session inside it.
+   *
+   * Returns null and says why when it cannot. Shared by Save and Export so the
+   * two cannot drift into producing different bytes.
+   *
+   * The trick is that the page can rebuild itself: everything on screen was
+   * drawn from the data block at load, so emptying what was drawn leaves the
+   * original document — head, data, review, script — and serialising that is a
+   * report that opens and draws itself again. Without the emptying the saved
+   * file would carry both the data and a copy of everything drawn from it, and
+   * would grow every time it was saved. */
+  function reportBytes() {
     var block = document.getElementById("klew-review");
     if (!block) {
       saidAfterSaving(
@@ -1237,7 +1347,7 @@
           "Re-run the audit to get one that can.",
         null
       );
-      return;
+      return null;
     }
 
     var reviews = Object.keys(REVIEWS)
@@ -1278,52 +1388,7 @@
       mount();
     }
 
-    /* Inside the Klew window, the app writes the file.
-     *
-     * A page in a browser cannot write over the file it was opened from — the
-     * best it can do is download a second copy, which lands in Downloads under
-     * a name like "audit (1).html" and is not the file the next run reads. The
-     * app has no such limit, so when it is there it does the writing. */
-    if (window.ipc && window.ipc.postMessage) {
-      window.klewSaved = function (said) {
-        if (String(said).indexOf("Could not save") === 0) {
-          saidAfterSaving(said, null);
-          return;
-        }
-        /* The bar exists to say what is unsaved. Once it is saved the bar
-         * goes, which is the confirmation — a message that outlives the thing
-         * it is about is just something else to dismiss. */
-        REVIEWED_ON_DISK = {};
-        Object.keys(REVIEWS).forEach(function (key) {
-          REVIEWED_ON_DISK[key] = REVIEWS[key];
-        });
-        refreshReviewBar();
-      };
-      window.ipc.postMessage(JSON.stringify({ cmd: "save-report", html: text }));
-      return;
-    }
-
-    var name = reportName();
-    try {
-      var blob = new Blob([text], { type: "text/html" });
-      var url = URL.createObjectURL(blob);
-      var link = el("a", { href: url, download: name });
-      document.body.appendChild(link);
-      link.click();
-      document.body.removeChild(link);
-      window.setTimeout(function () {
-        URL.revokeObjectURL(url);
-      }, 0);
-    } catch (error) {
-      saidAfterSaving("This browser would not write the report: " + error.message, null);
-      return;
-    }
-
-    REVIEWED_ON_DISK = {};
-    Object.keys(REVIEWS).forEach(function (key) {
-      REVIEWED_ON_DISK[key] = REVIEWS[key];
-    });
-    refreshReviewBar();
+    return text;
   }
 
   /* What the saved report is called.
@@ -1336,6 +1401,29 @@
     var here = String(window.location && window.location.pathname ? window.location.pathname : "");
     var last = here.split("/").pop();
     return last && /\.html?$/i.test(last) ? last : "audit.html";
+  }
+
+  /* Where the file went, left on screen until the reader dismisses it.
+   *
+   * Not a toast that fades: the whole complaint was not knowing where the file
+   * had gone, and an answer that disappears after three seconds is the same
+   * complaint with extra steps. */
+  function savedWhere(said) {
+    if (!reviewBar) {
+      reviewBar = el("div", { class: "review-bar", id: "klew-review-bar" });
+      document.body.appendChild(reviewBar);
+    }
+    reviewBar.textContent = "";
+    reviewBar.appendChild(el("span", { class: "review-bar-what saved", text: said }));
+
+    var close = el("button", { type: "button", class: "review-state", text: "Dismiss" });
+    close.addEventListener("click", function () {
+      if (reviewBar && reviewBar.parentNode) {
+        reviewBar.parentNode.removeChild(reviewBar);
+        reviewBar = null;
+      }
+    });
+    reviewBar.appendChild(close);
   }
 
   /* What the save did, said in the page.
@@ -1367,6 +1455,7 @@
           title: f.title,
           at: (f.locations || [])[0],
           label: "",
+          key: f.key,
           rank: rankOf(f),
         });
         return;
@@ -1377,6 +1466,7 @@
           title: f.title,
           at: i.at,
           label: i.label,
+          key: i.key,
           rank: rankOf(f),
         });
       });
@@ -1443,20 +1533,22 @@
     );
     host.appendChild(tech);
 
-    if (isClosed(f)) host.setAttribute("class", host.getAttribute("class") + " is-closed");
+    if (isClosed(keyOf(item))) {
+      host.setAttribute("class", host.getAttribute("class") + " is-closed");
+    }
     return host;
   }
 
   /* Open / In review / Closed, on the row the reader is already looking at.
    *
-   * The disposition belongs to the finding, not the occurrence, so setting it
-   * on one row of a nine-occurrence finding sets it for all nine — and the
-   * whole list is redrawn rather than the one row, or the other eight would go
-   * on showing a state that is no longer true. */
+   * The disposition belongs to the occurrence. This row and no other: nine
+   * duplicated blocks are nine files, nine fixes and nine decisions, and the
+   * first version of this set all nine from one click. */
   function reviewControl(finding, row, item) {
     var host = el("div", { class: "review" });
-    var current = statusOf(finding);
-    var review = reviewOf(finding.key);
+    var key = keyOf(item);
+    var current = statusOf(key);
+    var review = reviewOf(key);
 
     REVIEW_STATES.forEach(function (state) {
       var mine = state.key === current;
@@ -1468,7 +1560,7 @@
       });
       button.addEventListener("click", function () {
         if (mine) return;
-        chooseStatus(finding, state.key, row, item);
+        chooseStatus(key, state.key, row, item);
       });
       host.appendChild(button);
     });
@@ -1497,21 +1589,21 @@
    * reviewer pressing Cancel. The button then does nothing, says nothing, and
    * the reader is left believing the report is broken or, worse, that they
    * closed something they did not. */
-  function chooseStatus(finding, status, row, item) {
+  function chooseStatus(key, status, row, item) {
     if (status === "open") {
-      setReview(finding.key, "open");
+      setReview(key, "open");
       redrawRow(row, item);
       return;
     }
-    openReviewForm(finding, status, row, item);
+    openReviewForm(key, status, row, item);
   }
 
-  function openReviewForm(finding, status, row, item) {
+  function openReviewForm(key, status, row, item) {
     if (!row) return;
     var existing = row.querySelector ? row.querySelector(".review-form") : null;
     if (existing && existing.parentNode) existing.parentNode.removeChild(existing);
 
-    var previous = reviewOf(finding.key) || {};
+    var previous = reviewOf(key) || {};
     var host = el("form", { class: "review-form" });
     var problem = el("div", { class: "review-problem" });
 
@@ -1575,7 +1667,7 @@
         return;
       }
       rememberReviewer(name);
-      setReview(finding.key, status, reason, name);
+      setReview(key, status, reason, name);
       redrawRow(row, item);
     };
 
@@ -1589,14 +1681,13 @@
     if (who.focus) who.focus();
   }
 
-  /* Every row on screen for this finding, redrawn.
+  /* Every row on screen for this occurrence, redrawn.
    *
-   * A finding with nine occurrences has nine rows and one disposition. Redraw
-   * only the row that was clicked and the other eight keep showing Open, which
-   * is worse than not showing the state at all — the reader would be looking
-   * at eight rows that contradict the one they just set. */
+   * Usually one. A key can appear twice where the same occurrence is listed on
+   * two screens, and both have to agree — a reader who set a row on one screen
+   * and saw it still Open on another would be right to distrust the page. */
   function redrawRow(row, item) {
-    var mine = ROWS[item.finding.key] || [];
+    var mine = ROWS[keyOf(item)] || [];
     if (!mine.length && row && row.parentNode) {
       row.parentNode.replaceChild(workRow(item), row);
     }
