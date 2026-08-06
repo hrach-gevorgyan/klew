@@ -14,7 +14,7 @@ klew/
 │   ├── klew-metrics/         # complexity, duplication, staleness
 │   ├── klew-findings/        # rule registry: facts → findings
 │   ├── klew-report/          # JSON + self-contained HTML emit
-│   └── klew-cli/             # binary: `klew`
+│   └── klew-cli/             # binary: `klew`, the only shipped front end
 ├── viewer/                   # Svelte + D3 report bundle
 ├── fixtures/                 # sanitized SAS test corpora
 └── docs/                     # public-facing docs (README, CONTRIBUTING, ARCHITECTURE)
@@ -26,7 +26,7 @@ Strictly one-way. No cycles. Enforced by review and by the fact that a cycle won
 
 ```
 klew-lexer ──► klew-sas ──┐
-                          ├──► klew-graph ──► klew-metrics ──► klew-findings ──► klew-report ──► klew-cli ──► klew-app
+                          ├──► klew-graph ──► klew-metrics ──► klew-findings ──► klew-report ──► klew-cli
 klew-lexer ──► klew-r ────┘
 
                     klew-model  ◄── everything
@@ -34,25 +34,17 @@ klew-lexer ──► klew-r ────┘
 
 `klew-model` depends on nothing but serde.
 
-`klew-app` — the desktop window — is the only thing that depends on `klew-cli`,
-and it uses one module of it: `pipeline`, which is one audit from folder to
-written report. The rule used to read "nothing depends on `klew-cli`", and it
-existed to stop analysis logic settling inside a binary where no test can reach
-it. That part still holds. What changed is that there are two front ends now, a
-terminal and a window, and an audit that behaved differently depending on which
-one started it would be indefensible in a regulated setting. So the audit lives
-in `pipeline` and both call it; the front ends hold argument parsing and a
-folder picker, and nothing else.
-
-`klew-app` sets a study up and runs the audit; it does not draw the report. The
-report is HTML and opens in a real browser, which is what reads HTML — a
-native review screen was tried (D049) and covered a fifth of one of the
-report's six menus. What the app still does after the audit is start a
-loopback-only HTTP server (`server.rs`, D050) bound to `127.0.0.1`, alive only
-while the window is, so the report — served as an ordinary origin instead of
-an opaque `file://` one — can save a reviewer's decisions back into the study
-folder. This is the one exception to `CONSTRAINTS.md` C1; see that entry and
-D050 before assuming it covers anything else.
+There is no `klew-app`. A desktop window was built and rebuilt across several
+designs — a native Win32 findings screen, a WebView2 host for the whole
+report, a setup-only window with a loopback save server — and every one of
+them either fought the platform (WebView2 crashes, opaque-origin restrictions
+on saving from `file://`) or fought the workflow it was meant to serve. Read
+D044 through D052 in `DECISIONS.md` before proposing another one; they are the
+record of what was tried and why each attempt stopped being worth it, not a
+design to resume from. `klew-cli` — `klew audit`, run from a terminal — is the
+only shipped front end. It is depended on by nothing, the way every binary
+crate here should be: analysis logic never lives somewhere a test cannot reach
+it.
 
 ## Data flow
 

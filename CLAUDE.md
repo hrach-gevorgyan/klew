@@ -29,7 +29,7 @@ Read only what the current task needs. Don't load all of them every session.
 
 ## Hard rules
 
-1. **No network.** No `reqwest`, `hyper`, `ureq`, `tokio` net features. No telemetry, no update checks. CI fails if a networking crate appears in `cargo tree`. One narrow exception exists — `klew-desktop.exe` binds a loopback-only TCP listener so the report can save in place — and it is not a precedent; see `CONSTRAINTS.md` C1 and D050 before treating it as one.
+1. **No network.** No `reqwest`, `hyper`, `ureq`, `tokio` net features. No telemetry, no update checks. CI fails if a networking crate appears in `cargo tree`. A loopback save server existed for a desktop app that has since been removed (D050–D052); nothing shipped today binds a socket. See `CONSTRAINTS.md` C1 before reaching for one again.
 2. **No AI/LLM in this codebase.** Analysis is parsing, graph traversal, arithmetic. Finding text is template-generated from structured evidence.
 3. **No panics on user input.** No `unwrap()`, `expect()`, or panicking indexing in any path touching parsed files.
 4. **No silent skipping.** An unhandled construct emits a `ParseDiagnostic`. Never `.ok()` away a case that should be reported. *This is the most dangerous failure mode in the project* — a missed dataset reference produces a confidently wrong lineage graph.
@@ -239,14 +239,15 @@ crates/
 ├── klew-metrics/   complexity, duplication, staleness — pure functions
 ├── klew-findings/  rule registry: facts → findings
 ├── klew-report/    JSON + self-contained HTML
-├── klew-cli/       binary: `klew` — and `pipeline`, one audit end to end
-└── klew-app/       binary: `klew-desktop` — the welcome screen (Windows)
+└── klew-cli/       binary: `klew` — the only shipped front end
 viewer/             Svelte + D3 report bundle
 fixtures/           test corpora, written from scratch
 docs/               specs
 ```
 
-**Dependency direction is one-way.** `klew-model` depends on nothing but serde. Only `klew-app` depends on `klew-cli`, and only on its `pipeline` module — one audit, start to finish, so the terminal and the window cannot drift apart. Nothing else may depend on `klew-cli`, and no analysis logic may live in a binary where no test can reach it. A cycle won't compile — keep it that way.
+**Dependency direction is one-way.** `klew-model` depends on nothing but serde. Nothing depends on `klew-cli` — no analysis logic may live in a binary where no test can reach it. A cycle won't compile — keep it that way.
+
+There was a `klew-app` desktop front end; it went through several complete rewrites (native Win32, WebView2, a setup screen with a loopback save server) and was removed rather than rewritten a fourth time — see D044 through D052 in `DECISIONS.md` before starting a new one. That log is the design discussion; do not skip it and re-litigate settled dead ends.
 
 ---
 

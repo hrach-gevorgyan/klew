@@ -1199,27 +1199,8 @@
     reviewBar.appendChild(copy);
   }
 
-  /* Whether this page was handed to the browser by the Klew application.
-   *
-   * Klew's local server puts a token in the URL when it opens the report —
-   * see server.rs for what the token is for. Its presence, on this origin, is
-   * the only way the page can tell it is talking to a process that is still
-   * running and can write the file back in place, rather than to nothing.
-   *
-   * Checked against location.origin, not assumed: a report can be copied
-   * anywhere and opened cold from disk, and on the day that happens this must
-   * fall back to a download rather than try to reach a server that is not
-   * there. */
-  function localServer() {
-    if (window.location.protocol !== "http:") return null;
-    if (window.location.hostname !== "127.0.0.1") return null;
-    var m = /(?:^|[?&])t=([0-9a-f]{32})(?:&|$)/.exec(window.location.search);
-    return m ? { origin: window.location.origin, token: m[1] } : null;
-  }
-
   /* The report is always exported as a download: Export means "give me a
-   * file", and that is what a download is, whether or not Klew is still open
-   * to write one in place. */
+   * file", and that is what a download is. */
   function exportReport() {
     var text = reportBytes();
     if (text === null) return;
@@ -1243,84 +1224,27 @@
     }
   }
 
-  /* This session's decisions, in the shape the review record uses.
+  /* Saves this report as a file with the current session's reviews baked in.
    *
-   * A few KB. The application rebuilds the report around them from the audit
-   * it already holds, so the page never sends a document back — sending one
-   * was what took the process down. */
-  function decisionsForApp() {
-    return Object.keys(REVIEWS)
-      .sort()
-      .map(function (key) {
-        var r = REVIEWS[key];
-        return {
-          key: key,
-          status: r.status,
-          reason: r.reason || "",
-          who: r.who,
-          date: r.date,
-        };
-      });
-  }
-
-  /* Saves this session's decisions into the report on disk.
+   * There is no process on this machine that can write into the study folder
+   * — Klew is `klew audit`, a command line tool, one run at a time, and
+   * nothing else. So Save and Export do the same thing: a download. What
+   * makes Save different is bookkeeping, not delivery — it marks this
+   * session's dispositions as the ones now on disk, which is true the moment
+   * the download completes because the downloaded file *is* the report.
    *
-   * Only the decisions travel — a few KB — never the report. The first
-   * version of this sent the whole serialised document back on every save,
-   * 1.26 MB as one string, and the process that was supposed to write it
-   * died. It was the wrong shape as well as too big: Klew already holds the
-   * audit these decisions belong to, so all it ever needed was what was
-   * decided; it rebuilds the report itself.
-   *
-   * That only works while Klew's local server is reachable — see
-   * localServer(). A page opened cold from a double-clicked file is an opaque
-   * origin, and opaque origins are forbidden from writing to disk; the most
-   * such a page can do is download a copy, which lands in Downloads and is
-   * not the file the next run reads. So that is the fallback, not the
-   * design: open the report through Klew when a decision needs to end up
-   * back in the study. */
+   * To carry a review into the next audit, hand the saved file to
+   * `klew audit <study> --review-from <file>` — or leave it where the study's
+   * reports already are, since the CLI reads the newest one there on its own
+   * when `--review-from` is not given. */
   function saveReport() {
-    var server = localServer();
-    if (!server) {
-      var text = reportBytes();
-      if (text === null) return;
-      downloadCopy(text, reportName());
-      REVIEWED_ON_DISK = {};
-      Object.keys(REVIEWS).forEach(function (key) {
-        REVIEWED_ON_DISK[key] = REVIEWS[key];
-      });
-      return;
-    }
-
-    var request = new XMLHttpRequest();
-    request.open("POST", server.origin + "/save?t=" + server.token, true);
-    request.setRequestHeader("Content-Type", "application/json; charset=utf-8");
-    request.onload = function () {
-      var said = request.responseText || "Klew did not say what happened.";
-      if (request.status !== 200 || said.indexOf("Could not") === 0) {
-        saidAfterSaving(said, null);
-        return;
-      }
-      REVIEWED_ON_DISK = {};
-      Object.keys(REVIEWS).forEach(function (key) {
-        REVIEWED_ON_DISK[key] = REVIEWS[key];
-      });
-      /* Say where it went, with the whole path.
-       *
-       * The bar used to just disappear, and "I don't know where it is
-       * saving" was the first thing anybody said about it. A save that does
-       * not name the file it wrote is indistinguishable from one that did
-       * nothing. */
-      savedWhere(said);
-    };
-    request.onerror = function () {
-      saidAfterSaving(
-        "Could not reach Klew to save. If the window has been closed, reopen the report from " +
-          "it and try again.",
-        null
-      );
-    };
-    request.send(JSON.stringify({ reviews: decisionsForApp() }));
+    var text = reportBytes();
+    if (text === null) return;
+    downloadCopy(text, reportName());
+    REVIEWED_ON_DISK = {};
+    Object.keys(REVIEWS).forEach(function (key) {
+      REVIEWED_ON_DISK[key] = REVIEWS[key];
+    });
   }
 
   /* This report as a file, with the decisions of this session inside it.

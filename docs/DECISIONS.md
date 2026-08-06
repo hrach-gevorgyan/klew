@@ -2252,10 +2252,8 @@ writes straight back into the folder.
 copies of Klew never collide, alive only for the life of the window. Every
 request — including the page itself — must carry a token generated at
 startup from `RtlGenRandom`, or it is refused with 403. `GET` serves a file
-from the report's own folder and nowhere above it; `POST /save` reads the
-page's decisions, and `save.rs` rewrites the report and its JSON from the
-`AuditResult` this process already holds — the same rule from D047 still
-applies, so the wire never carries more than a few KB.
+from the report's own folder and nowhere above it. What `POST /save` did is
+superseded by D051 — the save protocol below is what ships.
 
 This is a deviation from `CONSTRAINTS.md` C1 — "no network calls, ever" — and
 it is recorded as one rather than argued away. What makes it defensible: it
@@ -2294,6 +2292,112 @@ against the live server with an ordinary HTTP client — a browser or
 `Invoke-WebRequest` collapses `..` before the request is even sent — which is
 itself evidence the browsers this ships to already close most of that door;
 the unit test is what stands behind the rest of it.
+
+---
+
+## D051 — the page sends the file it built, not a diff of it
+
+**Status:** accepted, supersedes the save protocol in D050
+
+**Context:** D050's `POST /save` sent only the session's decisions — a few KB
+— and `save.rs` rebuilt the report by applying them to the `AuditResult` this
+process held in memory, calling `klew_report::render_html`/`render_json` to
+produce the bytes actually written. That meant two independent things had to
+agree on what a saved review looks like: `save.rs::apply` in Rust, and
+`reportBytes()` in `app.js`, which already builds the exact same document for
+Export by patching the DOM and re-serialising it. The rule this whole feature
+exists to serve — "the report shows what is written in it and nothing else" —
+was being enforced twice, by two pieces of code that could drift.
+
+They had already drifted once: `reportBytes()`'s Export copy and the
+server's post-save copy were built from different code paths and nothing
+would have caught them producing different bytes for the same review.
+
+**Decision:** the page sends the whole file. `reportBytes()` (already built
+for Export) is what Save `PUT`s to `{origin}/{reportName}?t={token}`; a new
+`reportJSON()` does the equivalent for the sidecar, patching a clone of
+`window.KLEW_DATA` — which is exactly the object `audit.json` serialises,
+since `klew-report/src/html.rs` inlines `serde_json::to_string(audit)`
+verbatim — and `PUT`s it to `{origin}/{jsonName}?t={token}`. `server.rs` no
+longer holds an `AuditResult` at all; `Shared` shrank to the report path.
+`save_file` in `server.rs` is the write half of `serve_file`: resolve the
+path inside the report's folder, the same `inside()` guard `GET` already
+uses, write the bytes it was given. No parsing, no rebuilding, no second copy
+of the review schema on the Rust side.
+
+**Consequences:** `save.rs` is deleted — there is nothing left in it once the
+rebuild is gone. `stamp::today()` went with it; nothing else called it, since
+the `date` a decision carries has always been stamped by the page's own
+`today()`, not the server's. `app.js` lost `decisionsForApp()` and gained
+`reportJSON()`, `jsonName()`, and `putFile()`. Two PUTs happen per save
+(`.html` then `.json`); if the JSON one fails the HTML has already saved, and
+the page says so rather than claiming the whole save failed — a stale sidecar
+next to a correct report is a smaller problem than losing the reviewer's
+newly-closed findings.
+
+The wire protocol changed enough to be worth proving over a real socket, not
+just by calling `save_file` directly: `server.rs` gained a test that starts
+the real listener, connects over TCP, and sends a raw `PUT` with a
+`Content-Length` header exactly as a browser would, then reads the file back
+off disk. A wrong-token `PUT` on the same live server is asserted to leave
+the file untouched.
+
+---
+
+## D052 — the desktop app is deleted, not rewritten a fourth time
+
+**Status:** accepted
+
+**Context:** D044 through D051 are eight entries tracking one front end
+through four incompatible shapes — native Win32 controls, a WebView2 host for
+the whole report, a native review screen next to the report, and finally a
+setup-only window with a loopback server so the report could save itself back
+into the study folder. Each rewrite fixed the problem the previous one hit and
+produced a new one: WebView2 crashed on export; the native review screen
+covered a sixth of what the report actually needed to show; the loopback
+server made Save depend on Klew still running, which nobody using the report
+day-to-day was going to remember or want. The last gap, reported directly:
+open the report by double-clicking it — the ordinary way to reopen a file
+you were just working in — make another change, press Save, and it downloads
+a copy instead of writing back, because a `file://` page is barred from
+writing to disk and there was no way to resume an existing report through
+Klew without re-running the whole audit into a new, differently-named file.
+
+That is not one bug to patch. It is the fourth time this front end's shape
+turned out to be wrong for the workflow once it met real use, and each
+attempt cost a full rewrite of the window, the IPC surface, and often
+`viewer/app.js`'s save path along with it. Patching it a fifth time would be
+building on the same unstated assumption that produced the first four misses:
+that the window's shape could be designed before anyone had used a report day
+over day.
+
+**Decision:** delete `crates/klew-app` and `viewer/welcome.html` outright.
+`klew audit` — the CLI — is the whole shipped product. It already has
+everything the desktop app's save story needed and never used: `--review-from`,
+and reading the newest report in the output folder automatically when that
+flag is not given (`pipeline::newest_report`). A reviewer runs the audit,
+opens the HTML from disk, dispositions findings, and downloads the result —
+Save and Export are now the same action, because there is no process on the
+machine that could make them different. Feeding that download back in with
+`--review-from` (or just leaving it where the study's reports already live)
+is the entire "continue tomorrow" story, and it was true before any desktop
+app existed.
+
+**Consequences:** `viewer/app.js` lost `localServer()`, `putFile()`,
+`jsonName()`, and `reportJSON()` — all of it existed to talk to a server that
+no longer ships. `saveReport()` is a download, same as `exportReport()`,
+differing only in that Save marks this session's dispositions as the ones now
+on disk. The workspace lost `wry`, `tao`, `rfd`, and the `winapi` shellapi/
+ntsecapi features along with it — those were `klew-app`-only dependencies, so
+`cargo tree` gets smaller and the dependabot alerts tied to them go with the
+crate. `CONSTRAINTS.md` C1 goes back to unqualified: nothing shipped binds a
+socket.
+
+D044 through D051 are left as written, not deleted or rewritten to read as if
+this were planned — they are the record of four real designs, what each one
+got right, and specifically what broke it. The next desktop app, whenever it
+is designed, starts by reading that record and this entry, not by re-running
+the same instinct that produced the first one.
 
 ---
 
