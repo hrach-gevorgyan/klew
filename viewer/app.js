@@ -1005,9 +1005,6 @@
     { key: "closed", word: "Closed", hint: "Fixed, or reviewed and accepted. Needs a reason." },
   ];
 
-  var REVIEW_STORE_KEY =
-    "klew-review:" + ((DATA.project && DATA.project.root) || "") + ":" + ((DATA.project && DATA.project.name) || "");
-
   /* What the file said, by finding key. The baseline this session is measured
    * against. */
   /* What this report was saved holding.
@@ -1058,52 +1055,13 @@
    * occurrence updates every row of the same finding. */
   var ROWS = {};
 
-  function storage() {
-    /* A report opened straight off a filesystem, or in a browser with storage
-     * switched off, throws on the first access rather than returning null. The
-     * review still works for the length of the session; only the autosave is
-     * lost, and the banner tells the reader to save the file. */
-    try {
-      return window.localStorage || null;
-    } catch (error) {
-      return null;
-    }
-  }
-
-  function loadUnsaved() {
-    var store = storage();
-    if (!store) return;
-    var raw = null;
-    try {
-      raw = store.getItem(REVIEW_STORE_KEY);
-    } catch (error) {
-      return;
-    }
-    if (!raw) return;
-    var held = null;
-    try {
-      held = JSON.parse(raw);
-    } catch (error) {
-      /* Storage this report wrote and cannot read back is not worth a stack
-       * trace on the reader's screen; the file on disk is still authoritative
-       * and the review starts from it. */
-      return;
-    }
-    Object.keys(held.reviews || {}).forEach(function (key) {
-      REVIEWS[key] = held.reviews[key];
-    });
-  }
-
-  function saveUnsaved() {
-    var store = storage();
-    if (!store) return;
-    try {
-      store.setItem(REVIEW_STORE_KEY, JSON.stringify({ reviews: REVIEWS }));
-    } catch (error) {
-      /* Full, or private browsing. Nothing to do about it here — the reader
-       * still has Save review, which is the copy that counts. */
-    }
-  }
+  /* No browser memory, deliberately.
+   *
+   * This report used to keep dispositions in localStorage so a closed tab did
+   * not lose the morning's work. What it actually did was open with a message
+   * about decisions from some earlier session that were in no file anybody
+   * could find — a report that says one thing while the file beside it says
+   * another. What the report shows is now exactly what is written in it. */
 
   function reviewOf(key) {
     return (key && REVIEWS[key]) || null;
@@ -1170,7 +1128,6 @@
         date: today(),
       };
     }
-    saveUnsaved();
   }
 
   /* ISO, because it sorts and because it is the one format nobody misreads as
@@ -1183,26 +1140,19 @@
     return now.getFullYear() + "-" + pad(now.getMonth() + 1) + "-" + pad(now.getDate());
   }
 
-  var REVIEWER_KEY = "klew-reviewer";
+  /* The name typed last, for the length of this page.
+   *
+   * Not stored in the browser: the point of dropping that was that a report
+   * should show what is written in it and nothing else. Within one sitting,
+   * typing your name once is enough. */
+  var LAST_REVIEWER = "";
 
   function reviewer() {
-    var store = storage();
-    if (!store) return "";
-    try {
-      return store.getItem(REVIEWER_KEY) || "";
-    } catch (error) {
-      return "";
-    }
+    return LAST_REVIEWER;
   }
 
   function rememberReviewer(name) {
-    var store = storage();
-    if (!store) return;
-    try {
-      store.setItem(REVIEWER_KEY, name);
-    } catch (error) {
-      /* Then they type their name again next time. */
-    }
+    LAST_REVIEWER = name;
   }
 
   /* The bar that says what this session has changed and gets it onto disk.
@@ -4601,10 +4551,6 @@
   function mount() {
     var app = document.getElementById("app") || document.body;
     app.textContent = "";
-
-    /* Before anything is drawn, so the first paint already shows dispositions
-     * this browser is holding and has not yet written to the file. */
-    loadUnsaved();
 
     var parts = String(DATA.schema_version || "0.0.0").split(".");
     if (Number(parts[0]) !== SUPPORTED_MAJOR || Number(parts[1]) > SUPPORTED_MINOR) {
