@@ -1,0 +1,133 @@
+# Klew
+
+Local-first static analysis for clinical programming codebases (SAS today, R planned).
+
+**Pinnacle 21 checks your data. Klew checks your code.**
+
+A *clew* is Ariadne's thread — what traces you back out of a labyrinth, and the
+origin of the word "clue." SAS's macro layer makes a codebase into exactly that
+kind of maze: the text on disk is not the code that runs, and tracing a dataset
+back to where it was built means following references through macros that may
+or may not resolve statically. Klew follows that thread as far as it can, and
+says plainly where it can't.
+
+## What it does
+
+Point Klew at a study folder. It parses every `.sas` program, builds a lineage
+graph of what reads and writes what, and reports:
+
+- **Findings** — duplicated logic, unresolvable references, datasets built by
+  more than one program, checking programs that look copied from what they
+  check, and 38 other rules, each backed by a real pattern from clinical
+  programming, not a guess at what might be wrong.
+- **Lineage** — for any dataset or output, what has to run to produce it, and
+  what depends on it. `klew impact ADAM.ADSL` answers "what breaks if this
+  changes" directly.
+- **Honest uncertainty** — every reference Klew reports carries how confidently
+  it was resolved: literal, resolved through a macro variable, partially
+  resolved, or unresolvable. An unresolvable reference is reported as a
+  finding, not silently dropped. "These twelve references could not be
+  verified" is more useful, and more honest, than a lineage graph that looks
+  complete and isn't.
+
+The output is one self-contained HTML report — open it in any browser, offline,
+nothing to install — plus a versioned JSON alongside it for anything else that
+wants to read the same data.
+
+## Why it's built this way
+
+Clinical programming happens in locked-down conditions: shared Citrix
+sessions with no local admin rights, NDA-covered code that cannot leave the
+machine, no GPU, restricted or absent internet, and an IT security review that
+has to be able to say yes. Klew is built for that user, not around it:
+
+- **No network, ever.** No telemetry, no update checks, no phoning home of any
+  kind — checked in CI by scanning `cargo tree` for networking crates.
+- **No AI.** Every finding is template text generated from structured
+  evidence — parsing, graph traversal, and arithmetic, not a model's guess.
+  Determinism is the whole basis for trusting a tool that tells a regulated
+  industry "your lineage has a gap."
+- **Never panics.** Binary files, truncated files, invalid UTF-8, 50MB
+  single-line files — a broken file produces a diagnostic and a partial
+  report, not a crash you can't get a repro for.
+- **Every finding is traceable.** File, line, column. "Trust me" isn't an
+  acceptable output in a regulated context.
+- **One binary, no installer.** Copy it to the desktop and run it — see
+  [Install](#install).
+
+The full reasoning, and what it costs, is in [`docs/CONSTRAINTS.md`](docs/CONSTRAINTS.md).
+
+## Install
+
+**Build from source** (works today):
+
+```bash
+git clone https://github.com/hrach-gevorgyan/klew.git
+cd klew
+cargo build --release -p klew-cli
+# binary at target/release/klew (or klew.exe on Windows)
+```
+
+Requires Rust 1.75 or later. No other dependencies — the whole workspace
+builds with `cargo build`, nothing to configure first.
+
+**Prebuilt binaries** for Windows, Linux, and macOS are built by
+[`.github/workflows/release.yml`](.github/workflows/release.yml) on every
+tagged release and published to the repo's Releases page.
+
+## Quick start
+
+```bash
+klew audit path/to/study
+```
+
+Writes `audit.html` and `audit.json` into the current directory (`--output-dir`
+to choose another). Open `audit.html` in a browser — it's the whole report,
+self-contained, no server needed.
+
+Work through the findings there: mark each one **In review** or **Closed**
+(closing requires a reason). Press **Save report** and the decisions are
+written into the file itself — there's no separate file to lose track of.
+Re-running `klew audit` on the same study reads the newest report in the
+output folder automatically and carries those decisions forward, so review
+work is never repeated.
+
+```bash
+klew impact ADAM.ADSL          # what has to run to produce this, and what reads it
+klew graph path/to/study       # a Mermaid diagram of the whole lineage graph
+```
+
+Run `klew --help`, `klew audit --help`, or `klew graph --help` for the full
+option list — logs directories, `--no-snippets` for reports that travel under
+looser controls than the code they describe, fixing the clock for
+reproducible runs, and how to tell Klew a study's folder layout instead of
+letting it guess.
+
+## Project status
+
+Phases 0 through 7 — lexer, parser, lineage graph, metrics, all 42 findings
+rules, and the report itself — are done: 625+ tests across the workspace,
+fuzz targets on both the lexer and the parser, clippy clean, zero panics on
+any code path that touches parsed input. Phase 8 (packaging for a v1.0
+release) is in progress. R support (Phase 9) hasn't started. The full gated
+plan, with what "done" means for each phase, is in
+[`docs/ROADMAP.md`](docs/ROADMAP.md).
+
+## Documentation
+
+| Doc | Covers |
+|---|---|
+| [`docs/CONSTRAINTS.md`](docs/CONSTRAINTS.md) | The environment this has to run in, and why each hard rule exists |
+| [`docs/ARCHITECTURE.md`](docs/ARCHITECTURE.md) | Crate layout, data flow, dependency direction |
+| [`docs/DATA-MODEL.md`](docs/DATA-MODEL.md) | The types: entities, edges, findings, `AuditResult` |
+| [`docs/SAS-PARSING.md`](docs/SAS-PARSING.md) | How the two-pass parser works, and why there's no full AST |
+| [`docs/RULES-CATALOG.md`](docs/RULES-CATALOG.md) | Every finding rule, what it catches, and its near-miss |
+| [`docs/TESTING.md`](docs/TESTING.md) | The test strategy — snapshots, property tests, fuzzing, golden graphs |
+| [`docs/DECISIONS.md`](docs/DECISIONS.md) | Design decisions in the order they were made, including the ones later reversed |
+| [`docs/GLOSSARY.md`](docs/GLOSSARY.md) | User-facing terms, defined once |
+
+Want to contribute? Start with [`CONTRIBUTING.md`](CONTRIBUTING.md).
+
+## License
+
+Free to use, not to sell: see [LICENSE](LICENSE).
