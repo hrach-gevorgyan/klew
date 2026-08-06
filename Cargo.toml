@@ -10,6 +10,7 @@ members = [
     "crates/klew-findings",
     "crates/klew-report",
     "crates/klew-cli",
+    "crates/klew-app",
 ]
 
 [workspace.package]

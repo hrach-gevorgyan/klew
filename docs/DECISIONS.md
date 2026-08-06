@@ -1993,6 +1993,57 @@ point at a folder, show the report, let the reviewer work inside it.
 
 ---
 
+## D046 — a window in front of the audit, and one audit behind both
+
+**Status:** accepted
+
+**Context:** the tool was a command line, and its users are statistical
+programmers on Citrix. A line like `klew audit S:\studies\xyz001 --logs ...` is
+not the shape of a thing they will run.
+
+**Decision:**
+
+`klew-app`, a Win32 welcome screen, built as `klew-desktop.exe`. Plain native
+controls: one static 2.9 MB binary, no runtime, no admin rights, no GPU.
+
+**No embedded browser.** Showing the report in the same window means WebView2,
+which is absent on some locked-down images and needs admin rights to install —
+the exact failure C2 exists to prevent, and one that would appear on the machine
+that matters rather than on the machine it was built on. The report opens in
+whatever browser is already there.
+
+**The folder table is the screen.** Detection fills it in and says that it
+guessed; the user corrects roles, adds folders and removes them; what they
+confirm is written to `klew.toml`, so the second audit of a study does not guess
+again. An existing `klew.toml` is never overwritten — it holds thresholds and
+suppressions this screen knows nothing about.
+
+**One audit behind both front ends.** `klew_cli::pipeline` runs a study from
+folder to written report, and the terminal and the window both call it. Two
+front ends that audited differently would be indefensible in a regulated
+setting. Progress goes through a `say` callback — stderr on one side, the status
+line on the other, the same words because they are written once.
+
+**Consequences:**
+
+`ARCHITECTURE.md` said nothing depends on `klew-cli`. Now one thing does, on one
+module of it. The rule it was protecting — no analysis logic inside a binary
+where no test can reach it — is exactly why `pipeline` is a library module and
+not a longer `main`.
+
+Six crates added, all Win32 plumbing: bitflags, lazy_static, muldiv,
+newline-converter, stretch, winapi. `cargo tree` stays clean of networking.
+
+**What is not verified: nobody has clicked the buttons.** The five things
+testable without a screen are — the `klew.toml` the screen writes is read back
+by the real config loader, an existing one survives untouched, the logs folder
+is found under any of its usual names, and every role has its own label. The
+window has been launched and stays up. What it *looks* like has been checked by
+reading the layout, which this project's own history says is the weakest kind
+of checking there is.
+
+---
+
 ## Template for new entries
 
 ```

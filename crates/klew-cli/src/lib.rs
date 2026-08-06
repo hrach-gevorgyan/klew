@@ -9,4 +9,5 @@ pub mod identity;
 pub mod layout;
 pub mod logs;
 pub mod mermaid;
+pub mod pipeline;
 pub mod review;

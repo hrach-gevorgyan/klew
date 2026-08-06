@@ -466,156 +466,25 @@ fn audit_command(args: &[String]) -> Result<(), String> {
         return Err(format!("{} is not a directory", root.display()));
     }
 
-    let mut config =
-        klew_cli::config::Config::load_from_project(&root).map_err(|error| error.to_string())?;
-
-    // Wall clock from here: the caller measures, never the analysis. Started
-    // after the arguments are parsed and before the first file is opened, so
-    // the number is the work rather than the process.
-    let started = std::time::Instant::now();
-
-    let (files, other, notes) = klew_cli::discover::discover_all(&root);
-    for note in &notes {
-        eprintln!("skipped: {note}");
-    }
-    if files.is_empty() {
-        return Err(format!("no .sas files under {}", root.display()));
-    }
-
-    // Several rules are only correct once they know which folder is which, so
-    // the structure is settled before anything reads it. Detection is printed
-    // rather than applied quietly: a guess nobody sees is a guess nobody can
-    // correct.
-    let sas_paths: Vec<String> = files.iter().map(|f| f.path.clone()).collect();
-    let configured = !config.layout.is_empty();
-    config.layout = klew_cli::layout::resolve(&config.layout, &sas_paths, &other);
-    report_layout(&config.layout, configured);
-
-    // What the two modes mean in practice, said before the run rather than
-    // left for the reader to infer from the findings.
-    //
-    // Reading everything misses nothing and takes in an archive folder, a
-    // vendor drop and somebody's scratch directory along with the study — and
-    // every file the study does not build then shows up as unexplained.
-    // Reading only the declared folders is quiet and leaves things out. Both
-    // are honest; neither is guessable, so both say what they did.
-    let files = match config.scan {
-        klew_cli::config::ScanMode::Everything => {
-            if !other.is_empty() {
-                eprintln!(
-                    "reading everything under the study: {} SAS file(s) and {} other \
-                     file(s) seen. Anything here that no program builds is reported as \
-                     unexplained — set [layout] mode = \"declared\" to read only the \
-                     folders you name.",
-                    files.len(),
-                    other.len()
-                );
-            }
-            files
-        }
-        klew_cli::config::ScanMode::Declared => {
-            let (inside, outside): (Vec<_>, Vec<_>) = files
-                .into_iter()
-                .partition(|file| config.layout.area(&file.path).is_some());
-            if !outside.is_empty() {
-                // Named, not just counted. "17 programs were not read" is a
-                // fact about the audit, and the reader has to be able to see
-                // whether the one they care about is among them.
-                let mut names: Vec<&str> = outside.iter().map(|f| f.path.as_str()).collect();
-                names.sort_unstable();
-                eprintln!(
-                    "reading declared folders only: {} SAS file(s) outside them were not \
-                     read, starting with {}",
-                    names.len(),
-                    names.iter().take(3).copied().collect::<Vec<_>>().join(", ")
-                );
-            }
-            inside
-        }
-    };
-
-    // Where the decisions come from, in the order a person would expect.
-    //
-    // A reviewed report first, because that is what the reviewer actually
-    // handed back: one file, with the decisions inside it. `--review` names one
-    // explicitly; otherwise the report about to be overwritten in the output
-    // folder is the one being replaced, and its decisions must survive that.
-    //
-    // A malformed record stops the run either way. Ignoring it would mean
-    // reporting findings the reviewer believes they have already closed, which
-    // is exactly how a report loses its readers.
-    let previous = review_from.clone().or_else(|| {
-        let beside = output.join("audit.html");
-        beside.is_file().then_some(beside)
-    });
-
-    let reviews = match &previous {
-        Some(path) => {
-            let record = klew_cli::review::ReviewRecord::from_report(path)
-                .map_err(|error| format!("{}: {error}", path.display()))?;
-            if !record.is_empty() {
-                eprintln!(
-                    "{}: {} in review, {} closed, carried forward",
-                    path.display(),
-                    record.in_review(),
-                    record.closed()
-                );
-            }
-            record
-        }
-        // No previous report. `klew-review.json` beside the study is still read
-        // — it is the same record, and a team that keeps it in version control
-        // rather than passing reports around should not be broken for it.
-        None => {
-            let record =
-                klew_cli::review::ReviewRecord::load(&root).map_err(|error| error.to_string())?;
-            if !record.is_empty() {
-                eprintln!(
-                    "{}: {} in review, {} closed",
-                    klew_cli::review::FILE_NAME,
-                    record.in_review(),
-                    record.closed()
-                );
-            }
-            record
-        }
-    };
-
-    let mut audit = klew_cli::audit::run(
+    // Everything from here is the same code the desktop window runs. Two
+    // front ends that audited differently would be indefensible, so the
+    // difference between them is argument parsing and where the progress
+    // lines go — nothing else.
+    let outcome = klew_cli::pipeline::run(
         &root,
-        &files,
-        &config,
-        &klew_cli::audit::AuditOptions {
-            include_snippets,
-            now,
-            reviews,
+        &klew_cli::pipeline::Options {
+            output_dir: output,
             logs,
-            other_paths: other.clone(),
+            review_from,
+            now,
+            include_snippets,
+            say: &|line: &str| eprintln!("{line}"),
         },
-    );
+    )?;
 
-    // Stamped, not measured inside: `audit::run` returns identical bytes for
-    // identical code, and it stays that way.
-    audit.duration_ms = started.elapsed().as_millis() as u64;
-    audit.platform = format!("{} {}", std::env::consts::OS, std::env::consts::ARCH);
-
-    let json = klew_report::render_json(&audit).map_err(|e| format!("cannot write JSON: {e}"))?;
-    let html = klew_report::render_html(&audit).map_err(|e| format!("cannot write HTML: {e}"))?;
-
-    std::fs::create_dir_all(&output)
-        .map_err(|e| format!("cannot create {}: {e}", output.display()))?;
-
-    // The second fatal error.
-    let json_path = output.join("audit.json");
-    let html_path = output.join("audit.html");
-    std::fs::write(&json_path, &json)
-        .map_err(|e| format!("cannot write {}: {e}", json_path.display()))?;
-    std::fs::write(&html_path, &html)
-        .map_err(|e| format!("cannot write {}: {e}", html_path.display()))?;
-
-    eprintln!("wrote {}", json_path.display());
-    eprintln!("wrote {}", html_path.display());
-    report_summary(&audit, include_snippets);
+    eprintln!("wrote {}", outcome.json_path.display());
+    eprintln!("wrote {}", outcome.html_path.display());
+    report_summary(&outcome.audit, include_snippets);
     Ok(())
 }
 
@@ -736,26 +605,4 @@ fn unix_now() -> i64 {
         .duration_since(std::time::UNIX_EPOCH)
         .map(|since| since.as_secs() as i64)
         .unwrap_or(0)
-}
-
-fn report_layout(layout: &klew_model::Layout, configured: bool) {
-    if layout.is_empty() {
-        eprintln!(
-            "layout: no recognised folders. Rules that depend on knowing setup \
-             from production code will treat every program the same. Set \
-             [layout] in klew.toml to fix that."
-        );
-        return;
-    }
-
-    let source = if configured {
-        "from klew.toml"
-    } else {
-        "detected"
-    };
-    let mut parts: Vec<String> = Vec::new();
-    for (area, prefix) in layout.entries() {
-        parts.push(format!("{}={prefix}", area.label()));
-    }
-    eprintln!("layout ({source}): {}", parts.join("  "));
 }

@@ -237,13 +237,14 @@ crates/
 ├── klew-metrics/   complexity, duplication, staleness — pure functions
 ├── klew-findings/  rule registry: facts → findings
 ├── klew-report/    JSON + self-contained HTML
-└── klew-cli/       binary: `klew`
+├── klew-cli/       binary: `klew` — and `pipeline`, one audit end to end
+└── klew-app/       binary: `klew-desktop` — the welcome screen (Windows)
 viewer/             Svelte + D3 report bundle
 fixtures/           test corpora, written from scratch
 docs/               specs
 ```
 
-**Dependency direction is one-way.** `klew-model` depends on nothing but serde. Nothing depends on `klew-cli`. A cycle won't compile — keep it that way.
+**Dependency direction is one-way.** `klew-model` depends on nothing but serde. Only `klew-app` depends on `klew-cli`, and only on its `pipeline` module — one audit, start to finish, so the terminal and the window cannot drift apart. Nothing else may depend on `klew-cli`, and no analysis logic may live in a binary where no test can reach it. A cycle won't compile — keep it that way.
 
 ---
 

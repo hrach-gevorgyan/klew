@@ -26,13 +26,23 @@ Strictly one-way. No cycles. Enforced by review and by the fact that a cycle won
 
 ```
 klew-lexer ──► klew-sas ──┐
-                          ├──► klew-graph ──► klew-metrics ──► klew-findings ──► klew-report ──► klew-cli
+                          ├──► klew-graph ──► klew-metrics ──► klew-findings ──► klew-report ──► klew-cli ──► klew-app
 klew-lexer ──► klew-r ────┘
 
                     klew-model  ◄── everything
 ```
 
-`klew-model` depends on nothing but serde. Nothing depends on `klew-cli`.
+`klew-model` depends on nothing but serde.
+
+`klew-app` — the desktop window — is the only thing that depends on `klew-cli`,
+and it uses one module of it: `pipeline`, which is one audit from folder to
+written report. The rule used to read "nothing depends on `klew-cli`", and it
+existed to stop analysis logic settling inside a binary where no test can reach
+it. That part still holds. What changed is that there are two front ends now, a
+terminal and a window, and an audit that behaved differently depending on which
+one started it would be indefensible in a regulated setting. So the audit lives
+in `pipeline` and both call it; the front ends hold argument parsing and a
+folder picker, and nothing else.
 
 ## Data flow
 

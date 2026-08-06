@@ -1,0 +1,33 @@
+[package]
+name = "klew-app"
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+license.workspace = true
+repository.workspace = true
+
+[[bin]]
+name = "klew-desktop"
+path = "src/main.rs"
+
+[dependencies]
+klew-cli = { path = "../klew-cli" }
+klew-model = { workspace = true }
+
+[target.'cfg(windows)'.dependencies]
+winapi = { version = "0.3", features = ["shellapi", "winuser"] }
+native-windows-gui = { version = "1", default-features = false, features = [
+    "combobox",
+    "cursor",
+    "file-dialog",
+    "flexbox",
+    "frame",
+    "high-dpi",
+    "list-view",
+    "message-window",
+    "notice",
+    "progress-bar",
+    "scroll-bar",
+    "textbox",
+    "tooltip",
+] }
