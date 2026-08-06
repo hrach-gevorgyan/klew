@@ -9,7 +9,11 @@
 # Generated diagrams
 *.mmd
 
-# Generated reports
+# Generated reports, wherever a real `klew audit` run against a fixture
+# leaves them — stamped names too, not just the CLI's bare defaults.
 /report
 audit.json
 audit.html
+audit_*.html
+audit_*.json
+klew-reports/
