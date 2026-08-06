@@ -28,7 +28,10 @@ cp Cargo.lock "$work/Cargo.lock"
       const from=(list)=>(list||[]).map(w=>(w.package||{}).name).filter(Boolean);
       const warns=Object.values(j.warnings||{}).flat().map(w=>(w.package||{}).name);
       const vulns=((j.vulnerabilities||{}).list||[]).map(v=>(v.package||{}).name);
-      console.log([...new Set([...warns,...vulns].filter(Boolean))].sort().join("\n"));
+      const all=[...new Set([...warns,...vulns].filter(Boolean))].sort();
+      // No trailing newline when there is nothing: an empty line counts as a
+      // crate, and this script reported "1 flagged" against a clean audit.
+      if (all.length) console.log(all.join("\n"));
     })' > "$work/flagged.txt"
 
 # Every crate compiled for Windows, including build scripts and proc macros.

@@ -10,12 +10,28 @@ repository.workspace = true
 name = "klew-desktop"
 path = "src/main.rs"
 
+[dev-dependencies]
+serde_json = "1"
+
 [dependencies]
 klew-cli = { path = "../klew-cli" }
 klew-model = { workspace = true }
+klew-report = { workspace = true }
 
+# Win32 only: the controls Windows already draws. No embedded browser, no HTML
+# engine, no GPU — see DECISIONS.md D049.
 [target.'cfg(windows)'.dependencies]
-wry = "0.52"
-tao = "0.35"
-rfd = { version = "0.15", default-features = false }
-winapi = { version = "0.3", features = ["shellapi", "winuser"] }
+native-windows-gui = { version = "1", default-features = false, features = [
+    "combobox",
+    "cursor",
+    "file-dialog",
+    "frame",
+    "high-dpi",
+    "list-view",
+    "message-window",
+    "notice",
+    "progress-bar",
+    "tabs",
+    "textbox",
+    "tooltip",
+] }

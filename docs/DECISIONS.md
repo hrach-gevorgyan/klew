@@ -2051,6 +2051,10 @@ of checking there is.
 
 ## D047 — one window, and the app writes the file
 
+**Superseded by D049.** The embedded browser lasted one session: Export closed
+the application, and the fourteen lockfile advisories were all there to support
+a platform this tool does not ship on.
+
 **Status:** accepted, supersedes the Win32 half of D046
 
 **Context:** D046 avoided WebView2 on the grounds that a missing runtime opens
@@ -2155,6 +2159,55 @@ where the report goes, defaulting to the study folder.
 
 Verified by clicking: setting one row of a 27-occurrence finding leaves the
 other 26 open. Before this change all 27 moved together.
+
+---
+
+## D049 — the application is the reviewer; the report is what you send
+
+**Status:** accepted, supersedes D047
+
+**Context:** the embedded browser lasted one session. Export closed the
+application outright, Edge was described as buggy and problematic, and the
+lockfile carried fourteen advisories that existed only to support a platform
+this tool does not ship on.
+
+The likely cause of the crash is worth recording even though it is now moot:
+the page handed the whole report — 1.26 MB — across the IPC channel as one
+string and then opened a modal file dialog from inside the webview's own
+callback. Either is enough to take the process down, and the design was wrong
+anyway: the process already holds the audit and can write the report itself.
+
+**Decision:**
+
+No embedded browser, and no HTML engine of any kind. There is no small, safe,
+embeddable renderer to swap in — the field is WebView2, Chromium at 150 MB, or
+a commercial engine with a licence fee — so the answer is not to render HTML in
+the application at all.
+
+The window shows the findings natively: a list of every occurrence with
+severity, status, check, where, and what; the detail and the SAS source beside
+it; Open, In review and Closed on the selection. The review lives here.
+
+The HTML report is still written on every run and still carries the decisions.
+It is now the thing you **send** — to QA, to the TMF, to somebody without Klew
+— rather than the thing you work in. That split is what let the browser go.
+
+**Consequences:**
+
+The lockfile went from 348 crates to 86, the Windows build from 109 to 42, and
+`cargo audit` from fourteen advisories to **none**. `.cargo/audit.toml` was
+deleted rather than kept: an ignore list that excuses nothing is worse than no
+file, because the next person assumes it is load-bearing.
+
+The exe is 3.0 MB and holds 16 MB of memory with a study open. It survives
+`taskkill /F /IM msedgewebview2.exe`, which is the blunt way of proving there
+is no browser in it.
+
+What is decided lives in `rows.rs` and `review.rs`, which have no window in
+them and carry 15 tests — every occurrence gets a row, the worst is first, a
+close without a reason is refused, one occurrence does not disturb its
+siblings. What is left in `ui.rs` is placement and wiring, which no test can
+check and which needs somebody to look at it.
 
 ---
 
