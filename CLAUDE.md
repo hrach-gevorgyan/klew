@@ -29,7 +29,7 @@ Read only what the current task needs. Don't load all of them every session.
 
 ## Hard rules
 
-1. **No network.** No `reqwest`, `hyper`, `ureq`, `tokio` net features. No telemetry, no update checks. CI fails if a networking crate appears in `cargo tree`.
+1. **No network.** No `reqwest`, `hyper`, `ureq`, `tokio` net features. No telemetry, no update checks. CI fails if a networking crate appears in `cargo tree`. One narrow exception exists — `klew-desktop.exe` binds a loopback-only TCP listener so the report can save in place — and it is not a precedent; see `CONSTRAINTS.md` C1 and D050 before treating it as one.
 2. **No AI/LLM in this codebase.** Analysis is parsing, graph traversal, arithmetic. Finding text is template-generated from structured evidence.
 3. **No panics on user input.** No `unwrap()`, `expect()`, or panicking indexing in any path touching parsed files.
 4. **No silent skipping.** An unhandled construct emits a `ParseDiagnostic`. Never `.ok()` away a case that should be reported. *This is the most dangerous failure mode in the project* — a missed dataset reference produces a confidently wrong lineage graph.

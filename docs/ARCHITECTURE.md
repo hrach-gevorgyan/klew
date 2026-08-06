@@ -34,7 +34,7 @@ klew-lexer ──► klew-r ────┘
 
 `klew-model` depends on nothing but serde.
 
-`klew-app` — the desktop window, native Win32, where the review happens — is the only thing that depends on `klew-cli`,
+`klew-app` — the desktop window — is the only thing that depends on `klew-cli`,
 and it uses one module of it: `pipeline`, which is one audit from folder to
 written report. The rule used to read "nothing depends on `klew-cli`", and it
 existed to stop analysis logic settling inside a binary where no test can reach
@@ -43,6 +43,16 @@ terminal and a window, and an audit that behaved differently depending on which
 one started it would be indefensible in a regulated setting. So the audit lives
 in `pipeline` and both call it; the front ends hold argument parsing and a
 folder picker, and nothing else.
+
+`klew-app` sets a study up and runs the audit; it does not draw the report. The
+report is HTML and opens in a real browser, which is what reads HTML — a
+native review screen was tried (D049) and covered a fifth of one of the
+report's six menus. What the app still does after the audit is start a
+loopback-only HTTP server (`server.rs`, D050) bound to `127.0.0.1`, alive only
+while the window is, so the report — served as an ordinary origin instead of
+an opaque `file://` one — can save a reviewer's decisions back into the study
+folder. This is the one exception to `CONSTRAINTS.md` C1; see that entry and
+D050 before assuming it covers anything else.
 
 ## Data flow
 

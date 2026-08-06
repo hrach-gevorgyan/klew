@@ -1191,24 +1191,56 @@
     reviewBar.appendChild(save);
 
     /* A copy somewhere else — the validation folder, a shared drive, an email
-     * attachment. Only inside the app, because a browser cannot be asked where
-     * to put a file; it only ever downloads. */
-    if (window.ipc && window.ipc.postMessage) {
-      var copy = el("button", { type: "button", class: "review-state", text: "Export a copy…" });
-      copy.addEventListener("click", exportReport);
-      reviewBar.appendChild(copy);
-    }
+     * attachment. This is a download in every case: whether Save writes in
+     * place or downloads too depends on how the report was opened, but Export
+     * always means "give me a file", which is what a download is. */
+    var copy = el("button", { type: "button", class: "review-state", text: "Export a copy…" });
+    copy.addEventListener("click", exportReport);
+    reviewBar.appendChild(copy);
   }
 
-  /* The report, with this session's decisions in it, written wherever the
-   * reader chooses. The app asks where and does the writing. */
+  /* Whether this page was handed to the browser by the Klew application.
+   *
+   * Klew's local server puts a token in the URL when it opens the report —
+   * see server.rs for what the token is for. Its presence, on this origin, is
+   * the only way the page can tell it is talking to a process that is still
+   * running and can write the file back in place, rather than to nothing.
+   *
+   * Checked against location.origin, not assumed: a report can be copied
+   * anywhere and opened cold from disk, and on the day that happens this must
+   * fall back to a download rather than try to reach a server that is not
+   * there. */
+  function localServer() {
+    if (window.location.protocol !== "http:") return null;
+    if (window.location.hostname !== "127.0.0.1") return null;
+    var m = /(?:^|[?&])t=([0-9a-f]{32})(?:&|$)/.exec(window.location.search);
+    return m ? { origin: window.location.origin, token: m[1] } : null;
+  }
+
+  /* The report is always exported as a download: Export means "give me a
+   * file", and that is what a download is, whether or not Klew is still open
+   * to write one in place. */
   function exportReport() {
-    window.klewExported = function (said) {
-      savedWhere(said);
-    };
-    window.ipc.postMessage(
-      JSON.stringify({ cmd: "export-report", reviews: decisionsForApp() })
-    );
+    var text = reportBytes();
+    if (text === null) return;
+    downloadCopy(text, reportName());
+  }
+
+  function downloadCopy(text, name) {
+    try {
+      var blob = new Blob([text], { type: "text/html" });
+      var url = URL.createObjectURL(blob);
+      var link = el("a", { href: url, download: name });
+      document.body.appendChild(link);
+      link.click();
+      document.body.removeChild(link);
+      window.setTimeout(function () {
+        URL.revokeObjectURL(url);
+      }, 0);
+      savedWhere("Downloaded " + name + ". Your browser puts it wherever downloads go.");
+    } catch (error) {
+      saidAfterSaving("This browser would not write the file: " + error.message, null);
+    }
   }
 
   /* This session's decisions, in the shape the review record uses.
@@ -1231,79 +1263,64 @@
       });
   }
 
-  /* Saves the report, with the decisions inside it.
+  /* Saves this session's decisions into the report on disk.
    *
-   * One artifact. The reviewer opens a report, closes findings, presses this,
-   * and gets a report back — no sidecar file to keep beside the study, to
-   * remember to send, or to lose. The next run reads the decisions out of it.
+   * Only the decisions travel — a few KB — never the report. The first
+   * version of this sent the whole serialised document back on every save,
+   * 1.26 MB as one string, and the process that was supposed to write it
+   * died. It was the wrong shape as well as too big: Klew already holds the
+   * audit these decisions belong to, so all it ever needed was what was
+   * decided; it rebuilds the report itself.
    *
-   * The trick is that the page can rebuild itself: everything on screen was
-   * drawn from the data block at load, so emptying what was drawn leaves the
-   * original document — head, data, review, script — and serialising that is a
-   * report that opens and draws itself again. Without the emptying the saved
-   * file would carry both the data and a copy of everything drawn from it, and
-   * would grow every time it was saved. */
+   * That only works while Klew's local server is reachable — see
+   * localServer(). A page opened cold from a double-clicked file is an opaque
+   * origin, and opaque origins are forbidden from writing to disk; the most
+   * such a page can do is download a copy, which lands in Downloads and is
+   * not the file the next run reads. So that is the fallback, not the
+   * design: open the report through Klew when a decision needs to end up
+   * back in the study. */
   function saveReport() {
-    /* Inside the Klew window, the app writes the file — and it is handed the
-     * decisions, never the report.
-     *
-     * The first version of this sent the whole serialised report back, 1.26 MB
-     * as a single string on every save, and the application died. It was the
-     * wrong shape as well as too big: the process on the other end is already
-     * holding the audit these decisions belong to, so all it needs is what was
-     * decided. What comes back is a few KB.
-     *
-     * A page in a browser has no such helper, and cannot write over the file
-     * it was opened from — the best it can do is download a second copy, which
-     * lands in Downloads under a name like "audit (1).html" and is not the file
-     * the next run reads. So that path still serialises the whole document. */
-    if (window.ipc && window.ipc.postMessage) {
-      window.klewSaved = function (said) {
-        if (String(said).indexOf("Could not save") === 0) {
-          saidAfterSaving(said, null);
-          return;
-        }
-        REVIEWED_ON_DISK = {};
-        Object.keys(REVIEWS).forEach(function (key) {
-          REVIEWED_ON_DISK[key] = REVIEWS[key];
-        });
-        /* Say where it went, with the whole path.
-         *
-         * The bar used to just disappear, and "I don't know where it is
-         * saving" was the first thing anybody said about it. A save that does
-         * not name the file it wrote is indistinguishable from one that did
-         * nothing. */
-        savedWhere(said);
-      };
-      window.ipc.postMessage(
-        JSON.stringify({ cmd: "save-report", reviews: decisionsForApp() })
+    var server = localServer();
+    if (!server) {
+      var text = reportBytes();
+      if (text === null) return;
+      downloadCopy(text, reportName());
+      REVIEWED_ON_DISK = {};
+      Object.keys(REVIEWS).forEach(function (key) {
+        REVIEWED_ON_DISK[key] = REVIEWS[key];
+      });
+      return;
+    }
+
+    var request = new XMLHttpRequest();
+    request.open("POST", server.origin + "/save?t=" + server.token, true);
+    request.setRequestHeader("Content-Type", "application/json; charset=utf-8");
+    request.onload = function () {
+      var said = request.responseText || "Klew did not say what happened.";
+      if (request.status !== 200 || said.indexOf("Could not") === 0) {
+        saidAfterSaving(said, null);
+        return;
+      }
+      REVIEWED_ON_DISK = {};
+      Object.keys(REVIEWS).forEach(function (key) {
+        REVIEWED_ON_DISK[key] = REVIEWS[key];
+      });
+      /* Say where it went, with the whole path.
+       *
+       * The bar used to just disappear, and "I don't know where it is
+       * saving" was the first thing anybody said about it. A save that does
+       * not name the file it wrote is indistinguishable from one that did
+       * nothing. */
+      savedWhere(said);
+    };
+    request.onerror = function () {
+      saidAfterSaving(
+        "Could not reach Klew to save. If the window has been closed, reopen the report from " +
+          "it and try again.",
+        null
       );
-      return;
-    }
-
-    var text = reportBytes();
-    if (text === null) return;
-    var name = reportName();
-    try {
-      var blob = new Blob([text], { type: "text/html" });
-      var url = URL.createObjectURL(blob);
-      var link = el("a", { href: url, download: name });
-      document.body.appendChild(link);
-      link.click();
-      document.body.removeChild(link);
-      window.setTimeout(function () {
-        URL.revokeObjectURL(url);
-      }, 0);
-    } catch (error) {
-      saidAfterSaving("This browser would not write the report: " + error.message, null);
-      return;
-    }
-
-    REVIEWED_ON_DISK = {};
-    Object.keys(REVIEWS).forEach(function (key) {
-      REVIEWED_ON_DISK[key] = REVIEWS[key];
-    });
-    savedWhere("Downloaded " + name + ". Your browser puts it wherever downloads go.");
+    };
+    request.send(JSON.stringify({ reviews: decisionsForApp() }));
   }
 
   /* This report as a file, with the decisions of this session inside it.

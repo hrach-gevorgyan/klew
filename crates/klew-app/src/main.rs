@@ -24,6 +24,9 @@ fn main() {
 }
 
 #[cfg(windows)]
+mod save;
+mod server;
+mod stamp;
 mod ui;
 
 #[cfg(windows)]

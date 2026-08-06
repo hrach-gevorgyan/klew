@@ -2164,7 +2164,11 @@ other 26 open. Before this change all 27 moved together.
 
 ## D049 — the application is the reviewer; the report is what you send
 
-**Status:** accepted, supersedes D047
+**Status:** superseded by D050, within the same session. The actual workflow
+opens the report in a real browser and reviews there, which a native list
+cannot substitute for — the report has six menus of content and this native
+screen covered a fifth of one of them. Kept as the record of why a native
+review screen was tried, and what it cost to build and then remove.
 
 **Context:** the embedded browser lasted one session. Export closed the
 application outright, Edge was described as buggy and problematic, and the
@@ -2208,6 +2212,88 @@ them and carry 15 tests — every occurrence gets a row, the worst is first, a
 close without a reason is refused, one occurrence does not disturb its
 siblings. What is left in `ui.rs` is placement and wiring, which no test can
 check and which needs somebody to look at it.
+
+---
+
+## D050 — a loopback server, alive only while the window is
+
+**Status:** accepted, supersedes D049
+
+**Context:** the native review screen was rejected — the report is six menus
+of content and the screen replicated a fifth of one — for the workflow
+actually wanted: open the exe, set the study up, audit, and hand the finished
+report to a real browser to review, save, and pick up again tomorrow.
+
+That collided with something settled in D047 and never actually solved: a page
+a browser opens from `file://` is an *opaque origin*, and browsers forbid
+opaque origins from writing to disk. The most such a page can do is
+*download* a copy, which lands in the Downloads folder and is not the file
+beside the study — so a decision made there needs a second step to get where
+the next run looks for it, or it needs somewhere else to land it.
+
+Two shapes were on the table. Move review into the app and leave the HTML
+read-only — tried, D049, wrong scope for what a report actually is. Or serve
+the report from `127.0.0.1` instead of `file://`, which turns the same page
+into an ordinary origin that can hand its decisions back over the wire.
+
+Asked directly: if the report is only reachable at a localhost URL, how does
+somebody open it tomorrow by double-clicking the file, with Klew not running?
+Answer: they can, and it reads exactly as it does today — every disposition
+already recorded, right there in the HTML, because the report still carries
+its own review (D045). What a `file://` open cannot do is *change* one in
+place. To do that, open Klew and press **Open the report**; it serves the same
+file from a loopback port for as long as the window stays open, and Save
+writes straight back into the folder.
+
+**Decision:**
+
+`server.rs`: `std::net`, no crate, bound to `127.0.0.1` explicitly and never
+`0.0.0.0`, port `0` so the operating system hands out a free one and two
+copies of Klew never collide, alive only for the life of the window. Every
+request — including the page itself — must carry a token generated at
+startup from `RtlGenRandom`, or it is refused with 403. `GET` serves a file
+from the report's own folder and nowhere above it; `POST /save` reads the
+page's decisions, and `save.rs` rewrites the report and its JSON from the
+`AuditResult` this process already holds — the same rule from D047 still
+applies, so the wire never carries more than a few KB.
+
+This is a deviation from `CONSTRAINTS.md` C1 — "no network calls, ever" — and
+it is recorded as one rather than argued away. What makes it defensible: it
+listens, it does not connect anywhere; the address is loopback-only, checked
+at the OS level during this work (`netstat` showed `127.0.0.1:PORT`, not
+`0.0.0.0`); the token stops another program on the same machine from reading a
+study's source or overwriting a report by guessing a port; and it exists only
+while the window is open, gone the moment it closes. Nothing this tool does
+crosses the machine's boundary, which is the property C1 exists to protect —
+the letter of the rule bends, the reason behind it does not.
+
+**Consequences:**
+
+The report went back to being purely HTML, read by whatever browser the
+machine already has — the native findings list, `rows.rs`, and the review
+module built for D049 are gone. `viewer/app.js` gained `localServer()`, which
+checks the page's own origin and a token in the URL before ever assuming a
+server is listening — a report copied elsewhere and opened cold from disk must
+fall back to downloading a copy, not fail trying to reach a process that is
+not there.
+
+Verified against the real binary, not simulated: the compiled exe was launched
+and `netstat` showed the loopback bind at the OS level; a request with no
+token and one with the wrong token both came back 403 and left the file on
+disk untouched; a `POST /save` against the running server rewrote the actual
+stamped report — `audit_2026-08-06_1209.html` — with a real decision, and the
+JSON beside it changed too. Two debug hooks were added to make this possible
+without a way to script the native folder-choose dialog, and both were removed
+before anything was committed.
+
+Directory traversal is blocked by resolving both the requested path and the
+report's folder with `canonicalize` and checking one starts with the other,
+covered by a test that writes a real file next to the report and one outside
+it. Client-side URL normalisation meant this could not be proven end-to-end
+against the live server with an ordinary HTTP client — a browser or
+`Invoke-WebRequest` collapses `..` before the request is even sent — which is
+itself evidence the browsers this ships to already close most of that door;
+the unit test is what stands behind the rest of it.
 
 ---
 

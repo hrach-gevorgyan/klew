@@ -7,13 +7,23 @@
 //!      goes
 //!   3. audit, with progress, then "the report is ready"
 //!   4. open it — in the browser, with its JSON written beside it
-//!   5. work through the findings there and save
+//!   5. work through the findings there and save, in place
 //!   6. tomorrow, open the same report and carry on
 //!
 //! So this window is a *setup screen*, not a viewer. The report is HTML and
 //! browsers are what read HTML; there is nothing this process can add by
 //! drawing it a second time, and everything it would cost — an embedded
 //! browser to keep working, a second place for the design to go wrong.
+//!
+//! Step 5 is why `server.rs` exists. A page a browser opened from `file://` is
+//! an opaque origin, and opaque origins are forbidden from writing to disk —
+//! the most such a page can do is *download* a copy, which is not the file
+//! beside the study. Served from `127.0.0.1` instead, the same page is an
+//! ordinary origin and can hand its decisions back over the wire, and this
+//! process rewrites the report where it already lives. The server exists only
+//! while this window does, binds the loopback address only, and every request
+//! must carry a token generated at startup — see `server.rs` for what that
+//! costs and why it is still the honest choice.
 //!
 //! The window itself is a WebView2 because the welcome screen is the same HTML
 //! and CSS as the report, so the two look like one product.
@@ -36,6 +46,8 @@ use tao::{
     window::WindowBuilder,
 };
 use wry::WebViewBuilder;
+
+use crate::server::{self, Shared};
 
 const WELCOME: &str = include_str!("../../../viewer/welcome.html");
 
@@ -101,6 +113,14 @@ pub fn run() -> Result<(), String> {
         .build(&event_loop)
         .map_err(|e| format!("cannot open a window: {e}"))?;
 
+    let shared = Shared::new();
+    // Not fatal if this fails — the report still works, read-only, opened
+    // straight from disk. Only "save in place" is lost, and the reader is told
+    // so rather than left guessing why Save downloaded instead.
+    let serving = server::start(shared.clone())
+        .map_err(|error| eprintln!("Klew: local server did not start: {error}"))
+        .ok();
+
     let study = Rc::new(RefCell::new(Study::default()));
     let scripts: Rc<RefCell<Vec<String>>> = Rc::new(RefCell::new(Vec::new()));
     let deferred: Rc<RefCell<Vec<Deferred>>> = Rc::new(RefCell::new(Vec::new()));
@@ -130,7 +150,7 @@ pub fn run() -> Result<(), String> {
         *control_flow = ControlFlow::Wait;
 
         for action in deferred.borrow_mut().drain(..) {
-            if let Some(reply) = carry_out(action, &study) {
+            if let Some(reply) = carry_out(action, &study, serving.as_ref()) {
                 scripts.borrow_mut().push(reply);
             }
         }
@@ -153,6 +173,14 @@ pub fn run() -> Result<(), String> {
                     Ok((audit, report)) => {
                         let summary = summarise(&audit);
                         study.borrow_mut().report = Some(report.clone());
+                        // Held here, not just in Study: the server thread reads
+                        // and rewrites through this on every save request.
+                        if let Ok(mut held) = shared.report.lock() {
+                            *held = Some(report.clone());
+                        }
+                        if let Ok(mut held) = shared.audit.lock() {
+                            *held = Some(audit);
+                        }
                         let _ = webview.evaluate_script(&format!(
                             "window.klew.ready({}, {}, {});",
                             js_string(&report.to_string_lossy()),
@@ -228,7 +256,7 @@ fn handle(
                 held.running = true;
             }
 
-            let now = unix_now();
+            let now = crate::stamp::unix_now();
             let proxy = proxy.clone();
             std::thread::spawn(move || {
                 let outcome = klew_cli::pipeline::run(
@@ -237,7 +265,7 @@ fn handle(
                         output_dir: output,
                         // Stamped, so today's run leaves yesterday's report —
                         // and the review written into it — where it was.
-                        name: format!("audit_{}", stamp(now)),
+                        name: format!("audit_{}", crate::stamp::stamp(now)),
                         logs: logs_folder(&root),
                         review_from: None,
                         now,
@@ -254,7 +282,11 @@ fn handle(
     }
 }
 
-fn carry_out(action: Deferred, study: &Rc<RefCell<Study>>) -> Option<String> {
+fn carry_out(
+    action: Deferred,
+    study: &Rc<RefCell<Study>>,
+    serving: Option<&server::Serving>,
+) -> Option<String> {
     match action {
         Deferred::ChooseRoot => {
             let chosen = rfd::FileDialog::new()
@@ -325,7 +357,27 @@ fn carry_out(action: Deferred, study: &Rc<RefCell<Study>>) -> Option<String> {
 
         Deferred::OpenReport => {
             let report = study.borrow().report.clone()?;
-            match open_in_browser(&report) {
+
+            // Served, so the page can save back into the same folder — the
+            // whole reason server.rs exists. A file:// fallback if the server
+            // never started: the report still reads, only saving in place is
+            // lost, and the page notices the missing token and downloads
+            // instead rather than failing silently.
+            let url = match serving {
+                Some(serving) => {
+                    let name = report
+                        .file_name()
+                        .map(|n| n.to_string_lossy().to_string())
+                        .unwrap_or_default();
+                    format!(
+                        "http://127.0.0.1:{}/{name}?t={}",
+                        serving.port, serving.token
+                    )
+                }
+                None => as_file_url(&report),
+            };
+
+            match open_in_browser(&url) {
                 Ok(()) => None,
                 Err(error) => Some(format!(
                     "window.klew.failed({});",
@@ -340,19 +392,18 @@ fn carry_out(action: Deferred, study: &Rc<RefCell<Study>>) -> Option<String> {
     }
 }
 
-/// Hands the report to whatever browser the machine already has.
+fn as_file_url(path: &Path) -> String {
+    let text = path.to_string_lossy().replace('\\', "/");
+    format!("file:///{}", text.trim_start_matches('/'))
+}
+
+/// Hands a URL to whatever browser the machine already has.
 ///
 /// `ShellExecuteW` rather than spawning a shell: `cmd /c start` flashes a
-/// console window, and a path containing a space or an ampersand is one
+/// console window, and a URL containing a space or an ampersand is one
 /// quoting mistake away from opening nothing.
-fn open_in_browser(path: &Path) -> Result<(), String> {
-    use std::os::windows::ffi::OsStrExt;
-
-    let wide: Vec<u16> = path
-        .as_os_str()
-        .encode_wide()
-        .chain(std::iter::once(0))
-        .collect();
+fn open_in_browser(url: &str) -> Result<(), String> {
+    let wide: Vec<u16> = url.encode_utf16().chain(std::iter::once(0)).collect();
     let verb: Vec<u16> = "open\0".encode_utf16().collect();
 
     // SAFETY: both strings are null-terminated and outlive the call, and the
@@ -474,41 +525,6 @@ fn logs_folder(root: &Path) -> Option<PathBuf> {
         .iter()
         .map(|name| root.join(name))
         .find(|candidate| candidate.is_dir())
-}
-
-fn unix_now() -> i64 {
-    std::time::SystemTime::now()
-        .duration_since(std::time::UNIX_EPOCH)
-        .map(|since| since.as_secs() as i64)
-        .unwrap_or(0)
-}
-
-/// `2026-08-06_1432` — the moment of the run, for the filename.
-///
-/// Sorts the way it reads, which is what lets the next run pick the newest
-/// report in a folder by name alone. Local time is not used: a report named in
-/// one timezone and read in another should still say when it was made, and the
-/// report itself carries the timestamp the reader sees.
-fn stamp(seconds: i64) -> String {
-    let days = seconds.div_euclid(86_400);
-    let time = seconds.rem_euclid(86_400);
-
-    let z = days + 719_468;
-    let era = z.div_euclid(146_097);
-    let doe = z.rem_euclid(146_097);
-    let yoe = (doe - doe / 1460 + doe / 36_524 - doe / 146_096) / 365;
-    let y = yoe + era * 400;
-    let doy = doe - (365 * yoe + yoe / 4 - yoe / 100);
-    let mp = (5 * doy + 2) / 153;
-    let d = doy - (153 * mp + 2) / 5 + 1;
-    let m = if mp < 10 { mp + 3 } else { mp - 9 };
-    let y = if m <= 2 { y + 1 } else { y };
-
-    format!(
-        "{y:04}-{m:02}-{d:02}_{:02}{:02}",
-        time / 3600,
-        (time % 3600) / 60
-    )
 }
 
 fn webview_error(detail: &str) -> String {
@@ -673,25 +689,6 @@ mod tests {
         let sent = folders_json(&folders);
         let back = folders_from(&format!("{{\"cmd\":\"audit\",\"folders\":{sent}}}"));
         assert_eq!(back, folders);
-    }
-
-    #[test]
-    fn the_stamp_reads_and_sorts_as_the_moment_of_the_run() {
-        // Every one of these is a date and time somebody can check by hand.
-        assert_eq!(stamp(0), "1970-01-01_0000");
-        assert_eq!(stamp(86_399), "1970-01-01_2359");
-        // 2000 was a leap year; 1900 was not, which is where naive code breaks.
-        assert_eq!(stamp(951_782_400), "2000-02-29_0000");
-        // 1_770_000_000 is 20_486 whole days plus 9_600 seconds, and 9_600
-        // seconds is 02:40.
-        assert_eq!(stamp(1_770_000_000), "2026-02-02_0240");
-
-        // Sorting by name has to be sorting by time, because that is how the
-        // next run finds the report to carry decisions forward from.
-        let mut names = [stamp(1_770_000_000), stamp(0), stamp(951_782_400)];
-        names.sort();
-        assert_eq!(names[0], stamp(0));
-        assert_eq!(names[2], stamp(1_770_000_000));
     }
 
     #[test]
