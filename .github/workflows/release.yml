@@ -1,0 +1,71 @@
+# Builds the `klew` CLI for Windows, Linux and macOS — install-free per
+# CONSTRAINTS.md C2: one binary, no runtime, no admin rights to run it.
+#
+# Only klew-cli is built. There is no other binary crate in the workspace to
+# ship (ARCHITECTURE.md), and this workflow builds by package (`-p klew-cli`)
+# rather than `--workspace` so adding a dev-only crate later can't silently
+# grow what gets released.
+#
+# A manual run (workflow_dispatch) builds every platform and uploads them as
+# ordinary workflow artifacts, so the pipeline itself can be proven before it
+# is ever tied to a real release. Only a pushed `v*` tag publishes those
+# binaries to a GitHub Release.
+name: release
+
+on:
+  push:
+    tags:
+      - "v*"
+  workflow_dispatch: {}
+
+permissions:
+  contents: write
+
+jobs:
+  build:
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - os: windows-latest
+            target: x86_64-pc-windows-msvc
+            bin: klew.exe
+          - os: ubuntu-latest
+            target: x86_64-unknown-linux-gnu
+            bin: klew
+          - os: macos-latest
+            target: aarch64-apple-darwin
+            bin: klew
+
+    runs-on: ${{ matrix.os }}
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: dtolnay/rust-toolchain@stable
+        with:
+          targets: ${{ matrix.target }}
+
+      - run: cargo build --release -p klew-cli --target ${{ matrix.target }}
+
+      # Named with its target triple so all three can sit in one release
+      # without a Windows and a Linux `klew` colliding.
+      - name: Name the binary by platform
+        shell: bash
+        run: |
+          mkdir -p dist
+          src="target/${{ matrix.target }}/release/${{ matrix.bin }}"
+          ext=""
+          [[ "${{ matrix.bin }}" == *.exe ]] && ext=".exe"
+          cp "$src" "dist/klew-${{ matrix.target }}$ext"
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: klew-${{ matrix.target }}
+          path: dist/*
+
+      - name: Attach to the GitHub Release
+        if: startsWith(github.ref, 'refs/tags/v')
+        uses: softprops/action-gh-release@v2
+        with:
+          files: dist/*
+          fail_on_unmatched_files: true
