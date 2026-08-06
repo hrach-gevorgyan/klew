@@ -1,22 +1,27 @@
-//! One window: the welcome screen, then the report, in the same place.
+//! The window: set a study up, audit it, hand the report to the browser.
 //!
-//! The window is a WebView2. The report is HTML and the person reading it
-//! should not be handed to another application to see it — and a page in a
-//! browser can only *download* a file, never write over the one it was opened
-//! from, so "Save" there produced `audit (1).html` in Downloads.
+//! The flow this exists to serve:
 //!
-//! Two rules here exist because breaking them crashed the application:
+//!   1. open the application
+//!   2. choose the study folder, what each folder holds, and where the report
+//!      goes
+//!   3. audit, with progress, then "the report is ready"
+//!   4. open it — in the browser, with its JSON written beside it
+//!   5. work through the findings there and save
+//!   6. tomorrow, open the same report and carry on
 //!
-//!   - **Nothing large crosses the IPC channel.** The first version handed the
-//!     whole 1.26 MB report back as one string on every save. The page sends
-//!     its decisions — a few KB — and this process, which already holds the
-//!     `AuditResult`, renders and writes the report itself.
-//!   - **No dialog opens inside the IPC handler.** A modal file dialog run
-//!     from inside the webview's own callback re-enters its message pump.
-//!     Requests are queued and carried out on the event loop instead.
+//! So this window is a *setup screen*, not a viewer. The report is HTML and
+//! browsers are what read HTML; there is nothing this process can add by
+//! drawing it a second time, and everything it would cost — an embedded
+//! browser to keep working, a second place for the design to go wrong.
 //!
-//! Where WebView2 is genuinely missing the app says so and points at the
-//! command line, rather than opening a blank window.
+//! The window itself is a WebView2 because the welcome screen is the same HTML
+//! and CSS as the report, so the two look like one product.
+//!
+//! Files are stamped with the moment of the run — `audit_2026-08-06_1432.html`
+//! — so today's audit never overwrites the report somebody reviewed yesterday,
+//! and the next run carries yesterday's decisions forward by reading the newest
+//! report in the folder.
 
 use std::{
     cell::RefCell,
@@ -24,7 +29,7 @@ use std::{
     rc::Rc,
 };
 
-use klew_model::{Area, AuditResult, ReviewStatus};
+use klew_model::{Area, AuditResult};
 use tao::{
     event::{Event, WindowEvent},
     event_loop::{ControlFlow, EventLoopBuilder},
@@ -32,45 +37,39 @@ use tao::{
 };
 use wry::WebViewBuilder;
 
-use crate::review::Decisions;
-
 const WELCOME: &str = include_str!("../../../viewer/welcome.html");
 
-/// What the screen is deciding, between messages.
 #[derive(Default)]
 struct Study {
     root: Option<PathBuf>,
     output: Option<PathBuf>,
     folders: Vec<(String, Area)>,
     running: bool,
-    /// The audit itself, so the report can be rewritten without the page ever
-    /// having to send it back.
-    audit: Option<AuditResult>,
-    /// Where the report was written, so a save knows what it is replacing.
+    /// The report this run wrote, so "open it" knows what to open.
     report: Option<PathBuf>,
 }
 
 /// Work that must not happen inside the IPC handler.
 ///
-/// A file dialog opened from there runs a nested message loop inside the
-/// webview's own callback, and the process dies. These are queued instead and
-/// carried out on the next turn of the event loop.
+/// A modal dialog opened from there runs a nested message loop inside the
+/// webview's own callback and the process dies. These are queued and carried
+/// out on the event loop instead — which only works because the handler wakes
+/// the loop afterwards.
 enum Deferred {
     ChooseRoot,
     ChooseOutput,
     AddFolder,
-    Export(String),
+    OpenReport,
 }
 
 enum Message {
     Finished(Box<Result<(AuditResult, PathBuf), String>>),
-    /// Wakes the event loop because there is queued work for it.
+    /// Wakes the event loop because work was queued for it.
     ///
-    /// Without this the loop sleeps in `ControlFlow::Wait` until some
-    /// unrelated event arrives — a mouse move, a repaint — and a click on
-    /// "Choose folder" sat in the queue for seconds before the dialog opened.
-    /// The IPC handler runs on its own thread and pushing to a queue is not an
-    /// event, so it has to say so.
+    /// Without this the loop sleeps in `ControlFlow::Wait` until some unrelated
+    /// event arrives, and a click on "Choose folder" waited seconds for a mouse
+    /// move to wake the window. Pushing onto a queue is not an event, so the
+    /// handler has to say so.
     Poll,
 }
 
@@ -97,8 +96,8 @@ pub fn run() -> Result<(), String> {
 
     let window = WindowBuilder::new()
         .with_title("Klew")
-        .with_inner_size(tao::dpi::LogicalSize::new(1180.0, 900.0))
-        .with_min_inner_size(tao::dpi::LogicalSize::new(900.0, 620.0))
+        .with_inner_size(tao::dpi::LogicalSize::new(1100.0, 880.0))
+        .with_min_inner_size(tao::dpi::LogicalSize::new(880.0, 600.0))
         .build(&event_loop)
         .map_err(|e| format!("cannot open a window: {e}"))?;
 
@@ -121,8 +120,7 @@ pub fn run() -> Result<(), String> {
                 &ipc_deferred,
                 &ipc_proxy,
             );
-            // Whatever that queued — a dialog to open, a reply to run — the
-            // loop is asleep and will not notice until it is woken.
+            // Whatever that queued, the loop is asleep until it is told.
             let _ = ipc_proxy.send_event(Message::Poll);
         })
         .build(&window)
@@ -131,10 +129,8 @@ pub fn run() -> Result<(), String> {
     event_loop.run(move |event, _, control_flow| {
         *control_flow = ControlFlow::Wait;
 
-        // Anything the IPC handler could not do itself. Dialogs live here.
         for action in deferred.borrow_mut().drain(..) {
-            let reply = carry_out(action, &study);
-            if let Some(reply) = reply {
+            if let Some(reply) = carry_out(action, &study) {
                 scripts.borrow_mut().push(reply);
             }
         }
@@ -148,8 +144,7 @@ pub fn run() -> Result<(), String> {
                 ..
             } => *control_flow = ControlFlow::Exit,
 
-            // Queued work is drained at the top of every turn, so this
-            // variant needs no arm of its own beyond having woken us.
+            // Queued work is drained above; waking us was the whole job.
             Event::UserEvent(Message::Poll) => {}
 
             Event::UserEvent(Message::Finished(result)) => {
@@ -157,18 +152,17 @@ pub fn run() -> Result<(), String> {
                 match *result {
                     Ok((audit, report)) => {
                         let summary = summarise(&audit);
-                        {
-                            let mut held = study.borrow_mut();
-                            held.report = Some(report.clone());
-                            held.audit = Some(audit);
-                        }
-                        // Same window. This is the point of the webview.
-                        let _ = webview.load_url(&as_file_url(&report));
-                        let _ = webview.evaluate_script(&banner(&summary));
+                        study.borrow_mut().report = Some(report.clone());
+                        let _ = webview.evaluate_script(&format!(
+                            "window.klew.ready({}, {}, {});",
+                            js_string(&report.to_string_lossy()),
+                            js_string(&report.with_extension("json").to_string_lossy()),
+                            js_string(&summary)
+                        ));
                     }
                     Err(error) => {
                         let _ = webview.evaluate_script(&format!(
-                            "window.klew && window.klew.failed({});",
+                            "window.klew.failed({});",
                             js_string(&error)
                         ));
                     }
@@ -179,10 +173,6 @@ pub fn run() -> Result<(), String> {
     });
 }
 
-/// A message from the page.
-///
-/// Anything needing a dialog is queued rather than done here; anything that is
-/// pure computation replies straight away.
 fn handle(
     body: &str,
     study: &Rc<RefCell<Study>>,
@@ -198,26 +188,7 @@ fn handle(
         "choose-root" => deferred.borrow_mut().push(Deferred::ChooseRoot),
         "choose-out" => deferred.borrow_mut().push(Deferred::ChooseOutput),
         "add-folder" => deferred.borrow_mut().push(Deferred::AddFolder),
-
-        // The page sends only what it decided. The report is rebuilt here from
-        // the audit this process is already holding.
-        "save-report" => {
-            let decisions = section(body, "reviews").unwrap_or_else(|| "[]".to_string());
-            let path = study.borrow().report.clone();
-            let said = match path {
-                Some(path) => write_report(study, &decisions, &path),
-                None => "Run an audit first.".to_string(),
-            };
-            scripts.borrow_mut().push(format!(
-                "window.klewSaved && window.klewSaved({});",
-                js_string(&said)
-            ));
-        }
-
-        "export-report" => {
-            let decisions = section(body, "reviews").unwrap_or_else(|| "[]".to_string());
-            deferred.borrow_mut().push(Deferred::Export(decisions));
-        }
+        "open-report" => deferred.borrow_mut().push(Deferred::OpenReport),
 
         "audit" => {
             if study.borrow().running {
@@ -257,15 +228,19 @@ fn handle(
                 held.running = true;
             }
 
+            let now = unix_now();
             let proxy = proxy.clone();
             std::thread::spawn(move || {
                 let outcome = klew_cli::pipeline::run(
                     &root,
                     &klew_cli::pipeline::Options {
                         output_dir: output,
+                        // Stamped, so today's run leaves yesterday's report —
+                        // and the review written into it — where it was.
+                        name: format!("audit_{}", stamp(now)),
                         logs: logs_folder(&root),
                         review_from: None,
-                        now: unix_now(),
+                        now,
                         include_snippets: true,
                         say: &|_line: &str| {},
                     },
@@ -279,7 +254,6 @@ fn handle(
     }
 }
 
-/// The queued work, run on the event loop where a dialog is safe.
 fn carry_out(action: Deferred, study: &Rc<RefCell<Study>>) -> Option<String> {
     match action {
         Deferred::ChooseRoot => {
@@ -349,95 +323,57 @@ fn carry_out(action: Deferred, study: &Rc<RefCell<Study>>) -> Option<String> {
             ))
         }
 
-        Deferred::Export(decisions) => {
-            let suggested = study
-                .borrow()
-                .report
-                .as_ref()
-                .and_then(|path| path.file_name())
-                .map(|name| name.to_string_lossy().to_string())
-                .unwrap_or_else(|| "audit.html".to_string());
-            let start = study.borrow().root.clone();
-
-            let mut dialog = rfd::FileDialog::new()
-                .set_title("Export a copy of this report")
-                .set_file_name(&suggested);
-            if let Some(start) = &start {
-                dialog = dialog.set_directory(start);
+        Deferred::OpenReport => {
+            let report = study.borrow().report.clone()?;
+            match open_in_browser(&report) {
+                Ok(()) => None,
+                Err(error) => Some(format!(
+                    "window.klew.failed({});",
+                    js_string(&format!(
+                        "The report is written:\n\n{}\n\nIt could not be opened ({error}). Open \
+                         it from the folder.",
+                        report.display()
+                    ))
+                )),
             }
-            let mut chosen = dialog.save_file()?;
-            if chosen.extension().is_none() {
-                chosen.set_extension("html");
-            }
-
-            let said = write_report(study, &decisions, &chosen);
-            Some(format!(
-                "window.klewExported && window.klewExported({});",
-                js_string(&said)
-            ))
         }
     }
 }
 
-/// Rewrites the report with the page's decisions in it.
+/// Hands the report to whatever browser the machine already has.
 ///
-/// The bytes never travel: the page sends what it decided, and the report is
-/// rendered here from the audit this process has held since the run finished.
-fn write_report(study: &Rc<RefCell<Study>>, decisions: &str, path: &Path) -> String {
-    let Some(mut audit) = study.borrow().audit.clone() else {
-        return "Run an audit first.".to_string();
+/// `ShellExecuteW` rather than spawning a shell: `cmd /c start` flashes a
+/// console window, and a path containing a space or an ampersand is one
+/// quoting mistake away from opening nothing.
+fn open_in_browser(path: &Path) -> Result<(), String> {
+    use std::os::windows::ffi::OsStrExt;
+
+    let wide: Vec<u16> = path
+        .as_os_str()
+        .encode_wide()
+        .chain(std::iter::once(0))
+        .collect();
+    let verb: Vec<u16> = "open\0".encode_utf16().collect();
+
+    // SAFETY: both strings are null-terminated and outlive the call, and the
+    // rest are the documented "no parameters, no directory" values.
+    let result = unsafe {
+        winapi::um::shellapi::ShellExecuteW(
+            std::ptr::null_mut(),
+            verb.as_ptr(),
+            wide.as_ptr(),
+            std::ptr::null(),
+            std::ptr::null(),
+            winapi::um::winuser::SW_SHOWNORMAL,
+        )
     };
 
-    let mut held = Decisions::from_audit(&audit);
-    let recorded = apply(&mut held, decisions);
-    held.apply(&mut audit);
-
-    let html = match klew_report::render_html(&audit) {
-        Ok(html) => html,
-        Err(error) => return format!("Could not build the report: {error}"),
-    };
-    if let Err(error) = std::fs::write(path, html) {
-        return format!("Could not save: {error}");
+    // Documented: anything above 32 is success, and it is not a handle.
+    if result as usize > 32 {
+        Ok(())
+    } else {
+        Err(format!("Windows returned {}", result as usize))
     }
-    // The JSON beside it is what a machine reads, and it would otherwise hold
-    // the decisions from before this session.
-    if let Ok(json) = klew_report::render_json(&audit) {
-        let _ = std::fs::write(path.with_extension("json"), json);
-    }
-
-    format!(
-        "Saved to {} — {} decision(s) in it",
-        path.display(),
-        recorded
-    )
-}
-
-/// Reads the page's decisions into the record.
-///
-/// Hand-read for the same reason the messages are: four fields this file
-/// defines. A malformed entry is skipped rather than guessed at — one bad
-/// decision must not cost the rest of them.
-fn apply(into: &mut Decisions, decisions: &str) -> usize {
-    let mut count = 0;
-    let mut rest = decisions;
-    while let Some(at) = rest.find("\"key\":") {
-        rest = &rest[at..];
-        let Some(key) = field(rest, "key") else { break };
-        let status = match field(rest, "status").as_deref() {
-            Some("in_review") => ReviewStatus::InReview,
-            Some("closed") => ReviewStatus::Closed,
-            _ => ReviewStatus::Open,
-        };
-        let who = field(rest, "who").unwrap_or_default();
-        let reason = field(rest, "reason").unwrap_or_default();
-        let date = field(rest, "date").unwrap_or_else(crate::review::today);
-
-        if into.set(&key, status, &who, &reason, &date).is_ok() {
-            count += 1;
-        }
-        rest = &rest["\"key\":".len()..];
-    }
-    count
 }
 
 fn summarise(audit: &AuditResult) -> String {
@@ -457,34 +393,6 @@ fn summarise(audit: &AuditResult) -> String {
         said.push_str(&format!("  ·  {limits} Klew could not follow"));
     }
     said
-}
-
-/// A strip across the top of the report, to get back without restarting.
-fn banner(summary: &str) -> String {
-    format!(
-        r#"(function () {{
-  if (document.getElementById('klew-app-bar')) return;
-  var bar = document.createElement('div');
-  bar.id = 'klew-app-bar';
-  bar.setAttribute('style', 'position:fixed;top:0;left:0;right:0;z-index:60;display:flex;'
-    + 'align-items:center;gap:16px;padding:9px 20px;font:13px/1.4 "Segoe UI",system-ui,sans-serif;'
-    + 'background:Canvas;color:GrayText;border-bottom:1px solid rgba(128,128,128,0.28)');
-  var back = document.createElement('button');
-  back.textContent = '\u2190 Audit another study';
-  back.setAttribute('style', 'font:inherit;border:1px solid rgba(128,128,128,0.35);'
-    + 'border-radius:8px;background:transparent;color:inherit;padding:5px 12px;cursor:pointer');
-  back.addEventListener('click', function () {{
-    window.ipc && window.ipc.postMessage(JSON.stringify({{ cmd: 'welcome' }}));
-  }});
-  var said = document.createElement('span');
-  said.textContent = {summary};
-  bar.appendChild(back);
-  bar.appendChild(said);
-  document.body.appendChild(bar);
-  document.body.style.paddingTop = '48px';
-}})();"#,
-        summary = js_string(summary)
-    )
 }
 
 fn detect(root: &Path) -> (Vec<(String, Area)>, String) {
@@ -575,9 +483,32 @@ fn unix_now() -> i64 {
         .unwrap_or(0)
 }
 
-fn as_file_url(path: &Path) -> String {
-    let text = path.to_string_lossy().replace('\\', "/");
-    format!("file:///{}", text.trim_start_matches('/'))
+/// `2026-08-06_1432` — the moment of the run, for the filename.
+///
+/// Sorts the way it reads, which is what lets the next run pick the newest
+/// report in a folder by name alone. Local time is not used: a report named in
+/// one timezone and read in another should still say when it was made, and the
+/// report itself carries the timestamp the reader sees.
+fn stamp(seconds: i64) -> String {
+    let days = seconds.div_euclid(86_400);
+    let time = seconds.rem_euclid(86_400);
+
+    let z = days + 719_468;
+    let era = z.div_euclid(146_097);
+    let doe = z.rem_euclid(146_097);
+    let yoe = (doe - doe / 1460 + doe / 36_524 - doe / 146_096) / 365;
+    let y = yoe + era * 400;
+    let doy = doe - (365 * yoe + yoe / 4 - yoe / 100);
+    let mp = (5 * doy + 2) / 153;
+    let d = doy - (153 * mp + 2) / 5 + 1;
+    let m = if mp < 10 { mp + 3 } else { mp - 9 };
+    let y = if m <= 2 { y + 1 } else { y };
+
+    format!(
+        "{y:04}-{m:02}-{d:02}_{:02}{:02}",
+        time / 3600,
+        (time % 3600) / 60
+    )
 }
 
 fn webview_error(detail: &str) -> String {
@@ -614,45 +545,6 @@ fn field(body: &str, name: &str) -> Option<String> {
             return Some(out);
         } else {
             out.push(ch);
-        }
-    }
-    None
-}
-
-/// The raw text of an array field, brackets included.
-fn section(body: &str, name: &str) -> Option<String> {
-    let key = format!("\"{name}\":");
-    let start = body.find(&key)? + key.len();
-    let rest = body.get(start..)?.trim_start();
-    if !rest.starts_with('[') {
-        return None;
-    }
-
-    // Counted rather than searched for the last bracket: a reason containing
-    // one would otherwise cut the list short.
-    let mut depth = 0i32;
-    let mut inside = false;
-    let mut escaped = false;
-    for (index, ch) in rest.char_indices() {
-        if inside {
-            match ch {
-                _ if escaped => escaped = false,
-                '\\' => escaped = true,
-                '"' => inside = false,
-                _ => {}
-            }
-            continue;
-        }
-        match ch {
-            '"' => inside = true,
-            '[' => depth += 1,
-            ']' => {
-                depth -= 1;
-                if depth == 0 {
-                    return Some(rest[..=index].to_string());
-                }
-            }
-            _ => {}
         }
     }
     None
@@ -784,34 +676,22 @@ mod tests {
     }
 
     #[test]
-    fn the_decisions_list_is_read_whole() {
-        // The list is taken by counting brackets, not by looking for the last
-        // one: a reason mentioning "]" would otherwise cut it short and the
-        // decisions after it would be silently lost.
-        let body = r#"{"cmd":"save-report","reviews":[
-            {"key":"A|a.sas|x","status":"closed","reason":"see appendix [2]","who":"L","date":"2026-08-06"},
-            {"key":"B|b.sas|y","status":"in_review","reason":"","who":"L","date":"2026-08-06"}
-        ]}"#;
-        let list = section(body, "reviews").expect("the whole list");
-        assert!(list.ends_with(']'));
-        assert!(list.contains("B|b.sas|y"), "the second decision survived");
+    fn the_stamp_reads_and_sorts_as_the_moment_of_the_run() {
+        // Every one of these is a date and time somebody can check by hand.
+        assert_eq!(stamp(0), "1970-01-01_0000");
+        assert_eq!(stamp(86_399), "1970-01-01_2359");
+        // 2000 was a leap year; 1900 was not, which is where naive code breaks.
+        assert_eq!(stamp(951_782_400), "2000-02-29_0000");
+        // 1_770_000_000 is 20_486 whole days plus 9_600 seconds, and 9_600
+        // seconds is 02:40.
+        assert_eq!(stamp(1_770_000_000), "2026-02-02_0240");
 
-        let mut decisions = Decisions::default();
-        assert_eq!(apply(&mut decisions, &list), 2);
-        assert_eq!(decisions.status("A|a.sas|x"), ReviewStatus::Closed);
-        assert_eq!(decisions.status("B|b.sas|y"), ReviewStatus::InReview);
-    }
-
-    #[test]
-    fn a_close_with_no_reason_is_refused_rather_than_written() {
-        // The run refuses to load one, so the window must not produce one —
-        // and one bad entry must not cost the good ones beside it.
-        let list = r#"[{"key":"A|a.sas|x","status":"closed","reason":"","who":"L","date":"d"},
-                       {"key":"B|b.sas|y","status":"closed","reason":"checked","who":"L","date":"d"}]"#;
-        let mut decisions = Decisions::default();
-        assert_eq!(apply(&mut decisions, list), 1, "only the sound one");
-        assert_eq!(decisions.status("A|a.sas|x"), ReviewStatus::Open);
-        assert_eq!(decisions.status("B|b.sas|y"), ReviewStatus::Closed);
+        // Sorting by name has to be sorting by time, because that is how the
+        // next run finds the report to carry decisions forward from.
+        let mut names = [stamp(1_770_000_000), stamp(0), stamp(951_782_400)];
+        names.sort();
+        assert_eq!(names[0], stamp(0));
+        assert_eq!(names[2], stamp(1_770_000_000));
     }
 
     #[test]
@@ -829,13 +709,5 @@ mod tests {
             }
         }
         assert!(!literal.contains('<'), "a script tag must not survive");
-    }
-
-    #[test]
-    fn a_windows_path_becomes_a_url_the_webview_will_load() {
-        assert_eq!(
-            as_file_url(Path::new("C:\\studies\\xyz001\\audit.html")),
-            "file:///C:/studies/xyz001/audit.html"
-        );
     }
 }

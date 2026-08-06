@@ -24,8 +24,6 @@ fn main() {
 }
 
 #[cfg(windows)]
-mod review;
-#[cfg(windows)]
 mod ui;
 
 #[cfg(windows)]

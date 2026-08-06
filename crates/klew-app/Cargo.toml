@@ -13,7 +13,6 @@ path = "src/main.rs"
 [dependencies]
 klew-cli = { path = "../klew-cli" }
 klew-model = { workspace = true }
-klew-report = { workspace = true }
 
 # Windows only. The window is a WebView2: the report is HTML and the person
 # reading it should not be handed to another application to see it.
@@ -21,3 +20,5 @@ klew-report = { workspace = true }
 wry = "0.52"
 tao = "0.35"
 rfd = { version = "0.15", default-features = false }
+# ShellExecuteW, to hand the report to the browser the machine already has.
+winapi = { version = "0.3", features = ["shellapi", "winuser"] }

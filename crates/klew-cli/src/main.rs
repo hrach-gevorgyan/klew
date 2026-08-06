@@ -474,6 +474,9 @@ fn audit_command(args: &[String]) -> Result<(), String> {
         &root,
         &klew_cli::pipeline::Options {
             output_dir: output,
+            // The command line overwrites its last run, which is what somebody
+            // typing a command expects. The window stamps its files instead.
+            name: "audit".to_string(),
             logs,
             review_from,
             now,

@@ -18,8 +18,15 @@ use klew_model::AuditResult;
 use crate::{audit::AuditOptions, config::Config, review::ReviewRecord};
 
 pub struct Options<'a> {
-    /// Where `audit.json` and `audit.html` go.
+    /// Where the report and its JSON go.
     pub output_dir: PathBuf,
+    /// What the two files are called, without an extension.
+    ///
+    /// `audit` from the command line, where overwriting the last run is what
+    /// somebody typing a command expects. The window stamps it —
+    /// `audit_2026-08-06_1432` — so that yesterday's report, and the review
+    /// written into it, is still there tomorrow.
+    pub name: String,
     /// A directory of `.log` files from a real run. Without it the report says
     /// no logs were given, never that no errors were found.
     pub logs: Option<PathBuf>,
@@ -110,10 +117,10 @@ pub fn run(root: &Path, options: &Options) -> Result<Outcome, String> {
     // A reviewed report first, because that is what the reviewer handed back.
     // Otherwise the report about to be overwritten, so re-running never loses
     // a decision.
-    let previous = options.review_from.clone().or_else(|| {
-        let beside = options.output_dir.join("audit.html");
-        beside.is_file().then_some(beside)
-    });
+    let previous = options
+        .review_from
+        .clone()
+        .or_else(|| newest_report(&options.output_dir));
     let reviews = match &previous {
         Some(path) => {
             let record = ReviewRecord::from_report(path)
@@ -167,8 +174,8 @@ pub fn run(root: &Path, options: &Options) -> Result<Outcome, String> {
         .map_err(|e| format!("cannot create {}: {e}", options.output_dir.display()))?;
 
     // The second of the only two fatal errors (ARCHITECTURE.md).
-    let json_path = options.output_dir.join("audit.json");
-    let html_path = options.output_dir.join("audit.html");
+    let json_path = options.output_dir.join(format!("{}.json", options.name));
+    let html_path = options.output_dir.join(format!("{}.html", options.name));
     std::fs::write(&json_path, &json)
         .map_err(|e| format!("cannot write {}: {e}", json_path.display()))?;
     std::fs::write(&html_path, &html)
@@ -229,4 +236,88 @@ pub fn describe_layout(layout: &klew_model::Layout, configured: bool) -> String 
         .map(|(area, prefix)| format!("{}={prefix}", area.label()))
         .collect();
     format!("layout ({source}): {}", parts.join("  "))
+}
+
+/// The most recent report in a folder, whatever it is called.
+///
+/// Reports are stamped with the moment they were written, so "the one to carry
+/// decisions forward from" is the newest rather than a fixed name. Chosen by
+/// filename rather than by modification time: a file copied off a network
+/// drive arrives with a fresh timestamp and would otherwise win over the
+/// report somebody actually reviewed last.
+fn newest_report(folder: &Path) -> Option<PathBuf> {
+    let mut reports: Vec<PathBuf> = std::fs::read_dir(folder)
+        .ok()?
+        .flatten()
+        .map(|entry| entry.path())
+        .filter(|path| {
+            path.extension()
+                .is_some_and(|ext| ext.eq_ignore_ascii_case("html"))
+                && path
+                    .file_stem()
+                    .and_then(|stem| stem.to_str())
+                    .is_some_and(|stem| stem == "audit" || stem.starts_with("audit_"))
+        })
+        .collect();
+    reports.sort();
+    reports.pop()
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    fn folder(name: &str, files: &[&str]) -> PathBuf {
+        let dir = std::env::temp_dir().join("klew_pipeline_test").join(name);
+        let _ = std::fs::remove_dir_all(&dir);
+        std::fs::create_dir_all(&dir).expect("temp dir");
+        for file in files {
+            std::fs::write(dir.join(file), "<html></html>").expect("write");
+        }
+        dir
+    }
+
+    #[test]
+    fn the_newest_stamped_report_is_the_one_to_carry_decisions_from() {
+        // Stamps sort the way they read, so the latest run wins by name.
+        let dir = folder(
+            "stamped",
+            &[
+                "audit_2026-08-05_0900.html",
+                "audit_2026-08-06_1432.html",
+                "audit_2026-08-06_0801.html",
+            ],
+        );
+        assert_eq!(
+            newest_report(&dir)
+                .and_then(|p| p.file_name().map(|n| n.to_string_lossy().to_string())),
+            Some("audit_2026-08-06_1432.html".to_string())
+        );
+    }
+
+    #[test]
+    fn an_unstamped_report_is_used_only_when_it_is_the_only_one() {
+        // The command line writes audit.html and overwrites it every run; a
+        // stamped report is something somebody kept. So the stamped one wins,
+        // and the plain one is picked only when nothing else is there.
+        let alone = folder("alone", &["audit.html"]);
+        assert!(newest_report(&alone).is_some());
+
+        let both = folder("both", &["audit.html", "audit_2026-08-05_0900.html"]);
+        assert_eq!(
+            newest_report(&both)
+                .and_then(|p| p.file_name().map(|n| n.to_string_lossy().to_string())),
+            Some("audit_2026-08-05_0900.html".to_string())
+        );
+    }
+
+    #[test]
+    fn nothing_that_is_not_a_report_is_mistaken_for_one() {
+        // A study's own outputs live in folders like this one.
+        let dir = folder(
+            "outputs",
+            &["t_14_1_01_disp.html", "notes.html", "audit.json"],
+        );
+        assert_eq!(newest_report(&dir), None);
+    }
 }

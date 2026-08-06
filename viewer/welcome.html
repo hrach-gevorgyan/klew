@@ -268,6 +268,18 @@ select {
   </section>
 </div>
 
+<section id="ready" hidden>
+    <div class="step"><span class="step-n">✓</span><h2>The report is ready</h2></div>
+    <p class="help" id="ready-what"></p>
+    <div class="rowline">
+      <div class="path" id="ready-where"></div>
+    </div>
+    <div class="rowline" style="margin-top: 14px">
+      <button class="primary" id="open-report">Open the report</button>
+      <button id="close-ready">Close</button>
+    </div>
+  </section>
+
 <div class="bar" id="bar">
   <div class="inner">
     <div class="spin"></div>
@@ -398,6 +410,15 @@ select {
     document.getElementById("mode-all").classList.remove("on");
   });
 
+  document.getElementById("open-report").addEventListener("click", function () {
+    send({ cmd: "open-report" });
+  });
+
+  document.getElementById("close-ready").addEventListener("click", function () {
+    document.getElementById("ready").hidden = true;
+    say("");
+  });
+
   document.getElementById("run").addEventListener("click", function () {
     if (state.running) return;
     state.running = true;
@@ -429,6 +450,19 @@ select {
       var box = document.getElementById("out");
       box.textContent = folder;
       box.className = "path";
+    },
+    /* The audit finished. The report is on disk with its JSON beside it, and
+       it opens in the browser — which is what reads HTML. */
+    ready: function (report, json, summary) {
+      state.running = false;
+      document.getElementById("bar").classList.remove("working");
+      ready();
+      document.getElementById("ready").hidden = false;
+      document.getElementById("ready-what").textContent =
+        summary + ". The JSON beside it is what a machine reads.";
+      document.getElementById("ready-where").textContent = report;
+      say("Done — " + summary + ".");
+      document.getElementById("ready").scrollIntoView({ block: "nearest" });
     },
     failed: function (message) {
       state.running = false;
