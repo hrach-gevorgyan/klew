@@ -12,6 +12,5 @@ klew-model = { workspace = true }
 klew-lexer = { workspace = true }
 
 [dev-dependencies]
-insta = "1"
 toml = { version = "0.9", default-features = false, features = ["parse", "serde"] }
 serde = { workspace = true }

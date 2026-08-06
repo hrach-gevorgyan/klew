@@ -11,7 +11,6 @@ description = "Serializes an AuditResult to audit.json and a self-contained audi
 klew-model = { workspace = true }
 klew-graph = { workspace = true }
 klew-metrics = { workspace = true }
-klew-findings = { workspace = true }
 serde_json = "1"
 
 [dev-dependencies]

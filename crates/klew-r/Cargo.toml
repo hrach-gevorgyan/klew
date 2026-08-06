@@ -8,5 +8,3 @@ repository.workspace = true
 description = "R parse and fact extraction (v1.5)."
 
 [dependencies]
-klew-model = { workspace = true }
-klew-lexer = { workspace = true }

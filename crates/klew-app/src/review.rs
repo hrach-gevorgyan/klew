@@ -15,9 +15,6 @@ use klew_model::{AuditResult, Review, ReviewStatus};
 #[derive(Debug, Default, Clone)]
 pub struct Decisions {
     held: BTreeMap<String, Review>,
-    /// What the report was opened holding, so the window can say what has
-    /// changed since and refuse to lose it silently.
-    saved: BTreeMap<String, Review>,
 }
 
 /// Why a decision was refused. Both are the reviewer's to fix, not errors.
@@ -49,20 +46,17 @@ impl Decisions {
             held.insert(entry.key.clone(), entry.review.clone());
         }
 
-        Decisions {
-            saved: held.clone(),
-            held,
-        }
+        Decisions { held }
     }
 
+    /// What a key stands at. Used by the tests to check what `set` did;
+    /// the window reads status off the audit itself, which is where the report
+    /// gets it from.
+    #[cfg_attr(not(test), allow(dead_code))]
     pub fn status(&self, key: &str) -> ReviewStatus {
         self.held
             .get(key)
             .map_or(ReviewStatus::Open, |review| review.status)
-    }
-
-    pub fn get(&self, key: &str) -> Option<&Review> {
-        self.held.get(key)
     }
 
     /// Records a decision, or says why it cannot.
@@ -101,37 +95,6 @@ impl Decisions {
             },
         );
         Ok(())
-    }
-
-    /// Decisions made since the report was opened, and not yet written to one.
-    pub fn unsaved(&self) -> usize {
-        let mut count = 0;
-        for (key, review) in &self.held {
-            if self.saved.get(key) != Some(review) {
-                count += 1;
-            }
-        }
-        for key in self.saved.keys() {
-            if !self.held.contains_key(key) {
-                count += 1;
-            }
-        }
-        count
-    }
-
-    /// Called once the decisions are in a file on disk.
-    pub fn now_saved(&mut self) {
-        self.saved = self.held.clone();
-    }
-
-    pub fn counts(&self) -> (usize, usize) {
-        let count = |wanted: ReviewStatus| {
-            self.held
-                .values()
-                .filter(|review| review.status == wanted)
-                .count()
-        };
-        (count(ReviewStatus::InReview), count(ReviewStatus::Closed))
     }
 
     /// Puts the decisions back onto the audit, so the report is written with
@@ -199,15 +162,6 @@ pub fn from_unix(seconds: i64) -> String {
 #[cfg(test)]
 mod tests {
     use super::*;
-
-    fn some(status: ReviewStatus, who: &str, reason: &str) -> Review {
-        Review {
-            status,
-            reason: reason.to_string(),
-            who: who.to_string(),
-            date: "2026-08-06".to_string(),
-        }
-    }
 
     #[test]
     fn closing_without_a_reason_is_refused() {
@@ -293,36 +247,7 @@ mod tests {
         decisions
             .set("A|a.sas|x", ReviewStatus::Open, "", "", "2026-08-06")
             .expect("allowed");
-        assert!(decisions.get("A|a.sas|x").is_none());
-    }
-
-    #[test]
-    fn unsaved_counts_what_changed_since_the_report_was_opened() {
-        let mut decisions = Decisions {
-            saved: BTreeMap::from([(
-                "A|a.sas|x".to_string(),
-                some(ReviewStatus::Closed, "L", "r"),
-            )]),
-            held: BTreeMap::from([(
-                "A|a.sas|x".to_string(),
-                some(ReviewStatus::Closed, "L", "r"),
-            )]),
-        };
-        assert_eq!(decisions.unsaved(), 0, "nothing has been touched yet");
-
-        decisions
-            .set("B|b.sas|y", ReviewStatus::InReview, "L", "", "2026-08-06")
-            .expect("allowed");
-        assert_eq!(decisions.unsaved(), 1);
-
-        // Reopening something that was closed on disk is also a change.
-        decisions
-            .set("A|a.sas|x", ReviewStatus::Open, "", "", "2026-08-06")
-            .expect("allowed");
-        assert_eq!(decisions.unsaved(), 2);
-
-        decisions.now_saved();
-        assert_eq!(decisions.unsaved(), 0);
+        assert_eq!(decisions.status("A|a.sas|x"), ReviewStatus::Open);
     }
 
     #[test]

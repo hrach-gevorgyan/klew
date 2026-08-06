@@ -1251,14 +1251,34 @@
   }
 
   /* The report, with this session's decisions in it, written wherever the
-   * reader chooses. The app asks; this only supplies the bytes. */
+   * reader chooses. The app asks where and does the writing. */
   function exportReport() {
-    var text = reportBytes();
-    if (text === null) return;
     window.klewExported = function (said) {
       savedWhere(said);
     };
-    window.ipc.postMessage(JSON.stringify({ cmd: "export-report", html: text }));
+    window.ipc.postMessage(
+      JSON.stringify({ cmd: "export-report", reviews: decisionsForApp() })
+    );
+  }
+
+  /* This session's decisions, in the shape the review record uses.
+   *
+   * A few KB. The application rebuilds the report around them from the audit
+   * it already holds, so the page never sends a document back — sending one
+   * was what took the process down. */
+  function decisionsForApp() {
+    return Object.keys(REVIEWS)
+      .sort()
+      .map(function (key) {
+        var r = REVIEWS[key];
+        return {
+          key: key,
+          status: r.status,
+          reason: r.reason || "",
+          who: r.who,
+          date: r.date,
+        };
+      });
   }
 
   /* Saves the report, with the decisions inside it.
@@ -1274,15 +1294,19 @@
    * file would carry both the data and a copy of everything drawn from it, and
    * would grow every time it was saved. */
   function saveReport() {
-    var text = reportBytes();
-    if (text === null) return;
-
-    /* Inside the Klew window, the app writes the file.
+    /* Inside the Klew window, the app writes the file — and it is handed the
+     * decisions, never the report.
      *
-     * A page in a browser cannot write over the file it was opened from — the
-     * best it can do is download a second copy, which lands in Downloads under
-     * a name like "audit (1).html" and is not the file the next run reads. The
-     * app has no such limit, so when it is there it does the writing. */
+     * The first version of this sent the whole serialised report back, 1.26 MB
+     * as a single string on every save, and the application died. It was the
+     * wrong shape as well as too big: the process on the other end is already
+     * holding the audit these decisions belong to, so all it needs is what was
+     * decided. What comes back is a few KB.
+     *
+     * A page in a browser has no such helper, and cannot write over the file
+     * it was opened from — the best it can do is download a second copy, which
+     * lands in Downloads under a name like "audit (1).html" and is not the file
+     * the next run reads. So that path still serialises the whole document. */
     if (window.ipc && window.ipc.postMessage) {
       window.klewSaved = function (said) {
         if (String(said).indexOf("Could not save") === 0) {
@@ -1301,10 +1325,14 @@
          * nothing. */
         savedWhere(said);
       };
-      window.ipc.postMessage(JSON.stringify({ cmd: "save-report", html: text }));
+      window.ipc.postMessage(
+        JSON.stringify({ cmd: "save-report", reviews: decisionsForApp() })
+      );
       return;
     }
 
+    var text = reportBytes();
+    if (text === null) return;
     var name = reportName();
     try {
       var blob = new Blob([text], { type: "text/html" });

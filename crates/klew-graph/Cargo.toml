@@ -10,7 +10,6 @@ description = "Entity graph construction, lineage and traversal."
 [dependencies]
 klew-model = { workspace = true }
 klew-sas = { workspace = true }
-klew-r = { workspace = true }
 petgraph = { version = "0.8", default-features = false, features = ["graphmap", "stable_graph", "matrix_graph"] }
 
 [dev-dependencies]
