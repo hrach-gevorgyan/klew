@@ -2089,6 +2089,19 @@ Where WebView2 is genuinely absent the app says so and points at
 recording plainly; `cargo tree` stays clean of networking, which is the
 constraint that actually matters (C1).
 
+GitHub raised two advisories against the lockfile within the hour. Fourteen
+crates are flagged in total and **none of them is compiled into the Windows
+binary**: twelve are the retired GTK3 bindings, and they are in `Cargo.lock`
+only because Cargo resolves every target and `wry` supports Linux too. They
+are listed in `.cargo/audit.toml` with that reason, and `scripts/shipped-crates.sh`
+checks the claim rather than asserting it — it exits non-zero the moment a
+flagged crate enters the Windows build, which is the point at which the ignore
+list stops being defensible and the dependency has to go.
+
+The first version of that script read the ignore list it was meant to be
+checking and reported one flagged crate instead of fourteen. It now audits a
+copy of the lockfile from a scratch directory, where the config cannot be seen.
+
 Everything crossing into `evaluate_script` goes through one escaper, because a
 study folder is named by somebody else and a quote in a path would otherwise
 end the string literal and run what followed it. Tested with a hostile path.

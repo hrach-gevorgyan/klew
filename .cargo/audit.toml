@@ -1,0 +1,45 @@
+# What `cargo audit` is told to pass over, and why.
+#
+# Nothing here is dismissed because it is inconvenient. Every entry is a crate
+# that is **not compiled into any Klew binary on Windows**, which is the
+# platform the tool ships on (CONSTRAINTS.md C2). They reach `Cargo.lock`
+# because Cargo resolves dependencies for every target, and `wry` and `tao` —
+# the window and the embedded browser — support Linux as well as Windows.
+#
+# The claim is checkable, and should be re-checked whenever this list changes:
+#
+#     cargo audit | grep "^Crate:" | awk '{print $2}' | sort -u > flagged.txt
+#     cargo tree -p klew-app --target x86_64-pc-windows-msvc --edges normal,build \
+#       | grep -oE "^[^a-z]*[a-z0-9_-]+ v" | sed 's/[^a-z]*//;s/ v$//' | sort -u > built.txt
+#     comm -12 flagged.txt built.txt      # must print nothing
+#
+# Twelve of the fourteen are the GTK3 bindings, retired upstream in favour of
+# GTK4 with no fixed version to move to. They are Linux GUI plumbing; the
+# Windows build has 109 crates and none of them is here.
+#
+# If the answer to "does anything vulnerable ship?" ever has to be longer than
+# "no, and here is the command that proves it", drop `wry` and `tao` for a
+# Windows-only WebView2 binding instead of extending this list.
+
+[advisories]
+ignore = [
+    # GTK3 bindings — unmaintained upstream, Linux only.
+    "RUSTSEC-2024-0411", # gdkwayland-sys
+    "RUSTSEC-2024-0412", # gdk
+    "RUSTSEC-2024-0413", # atk
+    "RUSTSEC-2024-0414", # gdkx11-sys
+    "RUSTSEC-2024-0415", # gtk
+    "RUSTSEC-2024-0416", # atk-sys
+    "RUSTSEC-2024-0417", # gdkx11
+    "RUSTSEC-2024-0418", # gdk-sys
+    "RUSTSEC-2024-0419", # gtk3-macros
+    "RUSTSEC-2024-0420", # gtk-sys
+
+    # Unsoundness in glib's VariantStrIter. Linux only, same GTK stack.
+    "RUSTSEC-2024-0429", # glib
+
+    # Build-time and Linux-side helpers, neither of them in the Windows build.
+    "RUSTSEC-2024-0370", # proc-macro-error, unmaintained
+    "RUSTSEC-2025-0057", # fxhash, unmaintained
+    "RUSTSEC-2026-0097", # rand 0.7, unsound with a custom logger
+]

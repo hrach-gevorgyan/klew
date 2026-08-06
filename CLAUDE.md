@@ -216,6 +216,8 @@ cargo clippy -- -D warnings
 cargo fmt --check
 cargo test --workspace
 cargo tree | grep -E "reqwest|hyper|ureq|tokio" || echo "network clean"
+cargo audit
+./scripts/shipped-crates.sh   # nothing flagged may be in the Windows build
 grep -rn "unwrap()\|expect(" crates/*/src --include=*.rs || echo "no panics"
 ```
 
