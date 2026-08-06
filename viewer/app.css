@@ -973,9 +973,16 @@ p {
   border-bottom: 1px solid var(--line-2);
 }
 
+/* Three columns on one baseline: the check's name, what it looks for, and
+   what it found.
+
+   Flex rather than grid, and the widths live on the children. Identical here —
+   the columns are one fixed, one elastic, one fixed — and grid on this element
+   is the one rule the desktop application's engine lays out wrongly: the name
+   sits alone, the badge floats away, and a hand's worth of empty space opens
+   under the row. */
 .check-head {
-  display: grid;
-  grid-template-columns: minmax(0, 280px) minmax(0, 1fr) 120px;
+  display: flex;
   align-items: baseline;
   gap: 18px;
   padding: 7px 0;
@@ -992,16 +999,24 @@ p {
 }
 
 .check-name {
+  /* The fixed first column. */
+  flex: 0 0 280px;
   font-weight: 590;
   font-size: 14px;
 }
 
 .check-what {
+  /* The elastic middle. `min-width: 0` so a long sentence wraps inside its
+     column instead of pushing the badge off the row. */
+  flex: 1 1 auto;
+  min-width: 0;
   font-size: 12.5px;
   color: var(--ink-3);
 }
 
 .check-status {
+  /* The fixed last column. */
+  flex: 0 0 120px;
   text-align: right;
   font-size: 12.5px;
   font-variant-numeric: tabular-nums;
