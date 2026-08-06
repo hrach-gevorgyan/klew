@@ -443,7 +443,13 @@ p {
 
 .grid {
   width: 100%;
-  border-collapse: collapse;
+  /* Separate with no spacing, not `collapse`.
+     Identical here — every rule in this table is a single `border-bottom`, so
+     there are no adjacent borders for the collapsed model to merge — and it is
+     the one that renders correctly in the engine the desktop application uses,
+     which draws a full box around every cell under `collapse`. */
+  border-collapse: separate;
+  border-spacing: 0;
   white-space: nowrap;
 }
 

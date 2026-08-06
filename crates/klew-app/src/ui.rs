@@ -89,6 +89,11 @@ const TALL: i32 = 860;
 struct Ui {
     window: nwg::Window,
     tabs: nwg::TabsContainer,
+    /// Held, not dropped. Every control on a page is parented to one of
+    /// these, and dropping an nwg control destroys its window — which left the
+    /// application showing two empty tabs over a blank rectangle.
+    _study_tab: nwg::Tab,
+    _findings_tab: nwg::Tab,
 
     root_box: nwg::TextInput,
     browse: nwg::Button,
@@ -141,7 +146,12 @@ impl Ui {
             .map_err(|e| e.to_string())?;
 
         let mut tabs = Default::default();
+        // Sized explicitly. A container with no size is zero pixels wide, and
+        // the window opens blank with two empty tab stubs on it — which is
+        // exactly what it did.
         nwg::TabsContainer::builder()
+            .position((0, 0))
+            .size((WIDE, TALL))
             .font(Some(&body))
             .parent(&window)
             .build(&mut tabs)
@@ -431,6 +441,8 @@ impl Ui {
         let ui = Rc::new(Ui {
             window,
             tabs,
+            _study_tab: study_tab,
+            _findings_tab: findings_tab,
             root_box,
             browse,
             out_box,
@@ -507,7 +519,9 @@ impl Ui {
             });
 
         // Both live as long as the window does, which is as long as the
-        // process. Dropping either would unhook every button on the screen.
+        // process: dropping the handler unhooks every button, and dropping the
+        // Ui destroys every control on the screen. The fonts need no such care
+        // — nwg::Font is a handle wrapper with no Drop.
         std::mem::forget(handler);
         std::mem::forget(ui);
         Ok(())
