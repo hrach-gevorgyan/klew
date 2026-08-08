@@ -499,3 +499,43 @@ fn a_macro_call_inside_a_statement_does_not_end_it() {
         vec![(0, "data step".to_string(), 1, 3, Terminator::Run)]
     );
 }
+
+#[test]
+fn a_macro_defined_mid_statement_nests_and_does_not_close_the_step() {
+    // Found by running Klew against real (PHUSE) code: a `%macro`/`%mend`
+    // pair generating a `merge` list from inside the statement itself,
+    // `data a; merge %macro sets; ... %mend sets; %sets; ; by lab; run;`.
+    //
+    // The macro layer runs before Base SAS is even parsed (CLAUDE.md's "two
+    // interleaved languages"), so `%macro` here does not sit at a statement
+    // boundary and must not be read as one ending the merge statement — SAS
+    // itself does not end it. Before this fix `%macro` was only recognised
+    // at statement start, so this definition was invisible entirely: no
+    // MacroDef block, a spurious "%mend with no open macro" diagnostic, and
+    // every dataset reference in its body silently missing from the graph.
+    let parse = parse(concat!(
+        "data a;\n",         // 1
+        "   merge\n",        // 2
+        "   %macro sets;\n", // 3
+        "   %mend sets;\n",  // 4
+        "   %sets;\n",       // 5
+        "   ;\n",            // 6
+        "   by lab;\n",      // 7
+        "run;\n",            // 8
+    ));
+
+    assert_eq!(
+        outline(&parse),
+        vec![
+            (0, "data step".to_string(), 1, 8, Terminator::Run),
+            (1, "macro SETS".to_string(), 3, 4, Terminator::Mend),
+        ],
+        "the macro definition is a child of the step, and the step is still \
+         the one `run;` closes"
+    );
+    assert!(
+        parse.diagnostics.is_empty(),
+        "no missing-terminator or stray-%mend diagnostics: {:?}",
+        parse.diagnostics
+    );
+}

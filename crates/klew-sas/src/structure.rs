@@ -68,8 +68,23 @@ impl<'a> Parser<'a> {
                 continue;
             }
 
-            if at_statement_start {
-                self.dispatch(index);
+            // `%macro`/`%mend` belong to the macro preprocessor, which runs
+            // before Base SAS is parsed and does not respect its statement
+            // boundaries (CLAUDE.md: "two interleaved languages") — real code
+            // nests a macro definition inside an in-progress statement (e.g.
+            // generating a `merge` list), and it is not a boundary of that
+            // statement. So these dispatch regardless of statement position;
+            // `open_macro_def` itself decides, from `at_statement_start`,
+            // whether an open step is genuinely being implicitly ended or is
+            // just the parent this definition nests inside.
+            let is_macro_boundary = token.kind == TokenKind::MacroCall
+                && matches!(
+                    token.text(self.source).to_ascii_lowercase().as_str(),
+                    "%macro" | "%mend"
+                );
+
+            if at_statement_start || is_macro_boundary {
+                self.dispatch(index, at_statement_start);
             }
 
             if self.pos == index {
@@ -92,7 +107,7 @@ impl<'a> Parser<'a> {
         }
     }
 
-    fn dispatch(&mut self, index: usize) {
+    fn dispatch(&mut self, index: usize, at_statement_start: bool) {
         let token = &self.tokens[index];
         let text = token.text(self.source);
 
@@ -111,7 +126,7 @@ impl<'a> Parser<'a> {
                 _ => {}
             },
             TokenKind::MacroCall => match text.to_ascii_lowercase().as_str() {
-                "%macro" => self.open_macro_def(index),
+                "%macro" => self.open_macro_def(index, at_statement_start),
                 "%mend" => self.close_macro_def(index),
                 "%include" => self.single_statement(index, |_| BlockKind::Include),
                 "%let" => self.single_statement(index, |name| BlockKind::Let {
@@ -153,10 +168,16 @@ impl<'a> Parser<'a> {
         self.push_open(index, BlockKind::ProcStep { name });
     }
 
-    fn open_macro_def(&mut self, index: usize) {
-        // A macro definition may not begin inside a step; if one is open, SAS
-        // has already ended it.
-        self.close_open_step_implicitly(index);
+    fn open_macro_def(&mut self, index: usize, at_statement_start: bool) {
+        // Between statements, an open step really has been ended by this —
+        // SAS itself has no construct that leaves one dangling there. Mid-
+        // statement, the opposite is true: the macro layer runs first and
+        // does not touch Base SAS statement boundaries, so a `%macro` nested
+        // inside one (e.g. building a `merge` list) ends nothing; it just
+        // becomes a nested block the enclosing step keeps scanning past.
+        if at_statement_start {
+            self.close_open_step_implicitly(index);
+        }
 
         let name_index = self
             .next_significant_after(index)
