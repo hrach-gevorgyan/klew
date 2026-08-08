@@ -1,0 +1,8 @@
+NOTE: Copyright (c) 2016-2023 SAS Institute Inc.  Cary, NC, USA.
+NOTE: SAS (r) Proprietary Software 9.4 (TS1M8)
+1  %include "pgm/qc/tfl/qc_t_14_3_1_ae_overall.sas";
+NOTE: %INCLUDE (level 1) file pgm/qc/tfl/qc_t_14_3_1_ae_overall.sas is file pgm/qc/tfl/qc_t_14_3_1_ae_overall.sas.
+NOTE: Writing RTF Body file: output/tables/qc_t_14_3_1_ae_overall.rtf
+NOTE: PROCEDURE MEANS used (Total process time):
+      real time           0.04 seconds
+      cpu time            0.03 seconds

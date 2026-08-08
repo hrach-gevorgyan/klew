@@ -1,0 +1,3 @@
+-- placeholder for QC.EX --
+This repository holds no study data. The real dataset is 5400 rows by 3
+variables and is built by pgm/qc/sdtm/qc_ex.sas.

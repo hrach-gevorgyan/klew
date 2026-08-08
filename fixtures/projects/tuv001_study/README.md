@@ -87,12 +87,16 @@ This is real doc/code disagreement, not a defect in this fixture — flagged,
 not silently resolved, per `CLAUDE.md`'s rule to stop and ask when a doc and
 the code disagree.
 
-### `QC020` on `qc/adam/qc_adsl.sas`, `qc_adtte.sas`, `qc/sdtm/qc_dm.sas`
+### `QC020` on 7 independent-QC comparisons
 
-4 `PROC COMPARE` steps narrowed by `criterion=`, `method=`, an `ID`
-statement, or `VAR`/`WITH` subsetting. This is QC020 working as designed —
-`ID` and `VAR` narrowing are deliberately treated as narrowing, per
-`docs/RULES-CATALOG.md` — not a QC-authoring bug planted for the fixture.
+`PROC COMPARE` steps narrowed by `criterion=`, `method=`, an `ID` statement,
+or `VAR`/`WITH` subsetting — every QC program in the study has at least one.
+This is QC020 working as designed — `ID` and `VAR` narrowing are
+deliberately treated as narrowing, per `docs/RULES-CATALOG.md` — not a
+QC-authoring bug planted for the fixture. It grew from 4 to 7 instances when
+Ext-Phase 2 added QC for `SDTM.AE`, `SDTM.EX` and `ADAM.ADAE`: every one of
+those new comparisons uses the same real, ordinary `ID` idiom as the
+originals, so the same real, ordinary finding fires on it.
 
 ### `SAFE002` + part of `DUP001` on the submission-package reference programs
 
@@ -148,16 +152,30 @@ finding; a later phase gives it one.
 
 ### `DEAD004` on the QC programs and the submission-package reference copies
 
-7 programs `pgm/drivers/run_all.sas` never reaches: the 4 independent QC
-programs (`qc_dm`, `qc_adsl`, `qc_adtte`, `qc_t_14_2_1_pfs`) and the 3
-submission-package reference copies. Both are correct exclusions, not gaps
-in the driver — QC runs on its own schedule, independently of production
-(the point of independent programming is that it does *not* share a run
-path with what it is checking), and the submission copies are static
-artifacts by design, per the RUN001 entry above.
+11 programs `pgm/drivers/run_all.sas` never reaches: the 8 independent QC
+programs (`qc_dm`, `qc_ae`, `qc_ex`, `qc_adsl`, `qc_adae`, `qc_adtte`,
+`qc_t_14_2_1_pfs`, `qc_t_14_3_1_ae_overall`) and the 3 submission-package
+reference copies. Both are correct exclusions, not gaps in the driver — QC
+runs on its own schedule, independently of production (the point of
+independent programming is that it does *not* share a run path with what it
+is checking), and the submission copies are static artifacts by design, per
+the RUN001 entry above.
+
+### `RISK001` on `ADAM.ADAE`
+
+10 other places now depend on `ADAM.ADAE` — the safety TFL tables that
+already read it, plus the two new Ext-Phase 2 QC programs (`qc_adae.sas`,
+`qc_t_14_3_1_ae_overall.sas`). This is genuine, not an artifact of adding
+QC for its own sake: a widely-read dataset carrying a derivation mistake
+produces wrong numbers everywhere it is read, and ADAE is exactly that
+dataset in this study — every AE table in Section 14.3 reads it. The
+remedy text ("make it the best-tested thing in the study") reads as if
+nothing tests it, which understates the qc_adae.sas that exists now; RISK001
+measures fan-in, not QC coverage, and the two are different questions with
+different answers here.
 
 ## Current baseline
 
-72 programs read, 51 datasets in libraries, 78 in WORK. 7 things to fix (1
-Critical, 3 High, 3 Low) plus 16 notes (the `UnknownConstruct` diagnostics
-above) — every one explained above, nothing else.
+76 programs read, 54 datasets in libraries, 82 in WORK. 8 things to fix (1
+Critical, 3 High, 1 Medium, 3 Low) plus 16 notes (the `UnknownConstruct`
+diagnostics above) — every one explained above, nothing else.

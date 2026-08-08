@@ -1,0 +1,3 @@
+-- placeholder for QC.ADAE --
+This repository holds no study data. The real dataset is 450 rows by 2
+variables and is built by pgm/qc/adam/qc_adae.sas.

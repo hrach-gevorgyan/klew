@@ -1,0 +1,3 @@
+-- placeholder for QC.AE --
+This repository holds no study data. The real dataset is 1800 rows by 3
+variables and is built by pgm/qc/sdtm/qc_ae.sas.

@@ -1,0 +1,11 @@
+NOTE: Copyright (c) 2016-2023 SAS Institute Inc.  Cary, NC, USA.
+NOTE: SAS (r) Proprietary Software 9.4 (TS1M8)
+1  %include "pgm/qc/sdtm/qc_ae.sas";
+NOTE: %INCLUDE (level 1) file pgm/qc/sdtm/qc_ae.sas is file pgm/qc/sdtm/qc_ae.sas.
+NOTE: The data set QC.AE has 1800 observations and 3 variables.
+NOTE: There were 1800 observations read from the data set WORK.PROD.
+NOTE: There were 1800 observations read from the data set WORK.QC.
+NOTE: No unequal values were found. All values compared are exactly equal.
+NOTE: PROCEDURE COMPARE used (Total process time):
+      real time           0.04 seconds
+      cpu time            0.03 seconds

@@ -1,0 +1,11 @@
+NOTE: Copyright (c) 2016-2023 SAS Institute Inc.  Cary, NC, USA.
+NOTE: SAS (r) Proprietary Software 9.4 (TS1M8)
+1  %include "pgm/qc/adam/qc_adae.sas";
+NOTE: %INCLUDE (level 1) file pgm/qc/adam/qc_adae.sas is file pgm/qc/adam/qc_adae.sas.
+NOTE: The data set QC.ADAE has 450 observations and 2 variables.
+NOTE: There were 450 observations read from the data set QC.ADAE.
+NOTE: There were 450 observations read from the data set WORK.ACTUAL.
+NOTE: No unequal values were found. All values compared are exactly equal.
+NOTE: PROCEDURE COMPARE used (Total process time):
+      real time           0.03 seconds
+      cpu time            0.02 seconds
