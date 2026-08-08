@@ -1,0 +1,10 @@
+NOTE: Copyright (c) 2016-2023 SAS Institute Inc.  Cary, NC, USA.
+NOTE: SAS (r) Proprietary Software 9.4 (TS1M8)
+1  %include "pgm/adhoc/2024_09_12_dsmb_safety_pull.sas";
+NOTE: %INCLUDE (level 1) file pgm/adhoc/2024_09_12_dsmb_safety_pull.sas is file pgm/adhoc/2024_09_12_dsmb_safety_pull.sas.
+NOTE: There were 1800 observations read from the data set SDTM.AE.
+NOTE: There were 450 observations read from the data set SDTM.DM.
+NOTE: The data set WORK.AE_DSMB has 450 observations and 4 variables.
+NOTE: PROCEDURE FREQ used (Total process time):
+      real time           0.03 seconds
+      cpu time            0.02 seconds

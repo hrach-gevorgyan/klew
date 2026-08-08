@@ -1,6 +1,6 @@
 //! TUV-001 is the realistic-study fixture — built for plausibility, not rule
 //! coverage, so it does not fit `coverage.rs`'s "every rule fires" pattern,
-//! and at 76 programs / 82 WORK datasets it is too large to hand-trace into
+//! and at 80 programs / 84 WORK datasets it is too large to hand-trace into
 //! an exact `golden.rs` graph the way `simple_study`/`clean_study` are.
 //!
 //! What it needs instead is a tripwire: a human read the report once
@@ -79,9 +79,10 @@ fn baseline_finding_counts_have_not_drifted() {
     );
     assert_eq!(
         by_severity.get(&Severity::Medium).copied().unwrap_or(0),
-        1,
+        3,
         "Medium count drifted from the README-documented baseline (RISK001 on \
-         ADAM.ADAE's fan-in, once its QC programs became two more readers of it)"
+         ADAM.ADAE's and SDTM.DM's fan-in, plus FMT001 on the archived $RSF \
+         typo vs. the current, fixed catalog)"
     );
     // TRACE004 ("18 starting inputs to this study") is a Limitation, not a
     // Problem — Klew reporting what it could not follow, not a defect. It is
@@ -100,8 +101,8 @@ fn baseline_finding_counts_have_not_drifted() {
     assert_eq!(
         rules.keys().copied().collect::<Vec<_>>(),
         vec![
-            "DEAD001", "DEAD004", "DUP001", "QC020", "RISK001", "RUN001", "SAFE002", "SAFE011",
-            "TRACE004"
+            "DEAD001", "DEAD004", "DUP001", "FMT001", "QC020", "RISK001", "RUN001", "SAFE002",
+            "SAFE011", "TRACE004"
         ],
         "the set of rules firing on tuv001_study changed — re-read the report \
          (README.md \"Documented quirks\") before updating this list"

@@ -1,0 +1,11 @@
+NOTE: Copyright (c) 2016-2023 SAS Institute Inc.  Cary, NC, USA.
+NOTE: SAS (r) Proprietary Software 9.4 (TS1M8)
+1  %include "pgm/adhoc/2025_03_04_site31_dm_recheck.sas";
+NOTE: %INCLUDE (level 1) file pgm/adhoc/2025_03_04_site31_dm_recheck.sas is file pgm/adhoc/2025_03_04_site31_dm_recheck.sas.
+NOTE: There were 8 observations read from the data set SDTM.DM.
+      WHERE siteid='SITE31'.
+NOTE: There were 8 observations read from the data set RAW.DEMOG.
+      WHERE siteid='SITE31'.
+NOTE: PROCEDURE PRINT used (Total process time):
+      real time           0.02 seconds
+      cpu time            0.01 seconds

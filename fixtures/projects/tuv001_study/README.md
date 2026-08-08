@@ -58,7 +58,11 @@ pgm/
              TU, TR, RS, TA, TE, TI, TV, TS, SUPPAE
   adam/      9 datasets — ADSL, ADAE, ADVS, ADLB, ADEG, ADCM, ADEX, ADTTE, ADRS
   tfl/       27 programs — ~26 ICH E3-numbered tables, listings and figures
-  qc/{sdtm,adam,tfl}/   independent-programming QC, not double-run of the same code
+  qc/{sdtm,adam,tfl}/   8 independent-programming QC programs, not double-run
+             of the same code
+  adhoc/     2 dated one-off requests, run once and never wired to a driver
+  archive/   2 superseded programs, kept on disk rather than deleted —
+             see "Documented quirks" below for why they matter
 data/
   raw/  sdtm/  adam/  qc/   placeholder stubs only — see data/README.md
 output/
@@ -150,32 +154,49 @@ library: added ahead of the table that will need it, not after. Left
 visible rather than deleted or force-fed a call site just to silence the
 finding; a later phase gives it one.
 
-### `DEAD004` on the QC programs and the submission-package reference copies
+### `DEAD004` on the QC, adhoc and archive programs, and the submission-package reference copies
 
-11 programs `pgm/drivers/run_all.sas` never reaches: the 8 independent QC
-programs (`qc_dm`, `qc_ae`, `qc_ex`, `qc_adsl`, `qc_adae`, `qc_adtte`,
-`qc_t_14_2_1_pfs`, `qc_t_14_3_1_ae_overall`) and the 3 submission-package
-reference copies. Both are correct exclusions, not gaps in the driver — QC
-runs on its own schedule, independently of production (the point of
-independent programming is that it does *not* share a run path with what it
-is checking), and the submission copies are static artifacts by design, per
-the RUN001 entry above.
+15 programs `pgm/drivers/run_all.sas` never reaches: the 8 independent QC
+programs, the 2 `pgm/adhoc/` one-offs, the 2 `pgm/archive/` superseded
+programs, and the 3 submission-package reference copies. All four groups
+are correct exclusions, not gaps in the driver — QC runs on its own
+schedule (the point of independent programming is that it does *not* share
+a run path with what it is checking); an ad hoc pull is by definition a
+one-time thing, run once by hand and never again; an archived program is,
+by definition, not meant to run again at all; and the submission copies are
+static artifacts by design, per the RUN001 entry above.
 
-### `RISK001` on `ADAM.ADAE`
+### `RISK001` on `ADAM.ADAE` and `SDTM.DM`
 
 10 other places now depend on `ADAM.ADAE` — the safety TFL tables that
-already read it, plus the two new Ext-Phase 2 QC programs (`qc_adae.sas`,
-`qc_t_14_3_1_ae_overall.sas`). This is genuine, not an artifact of adding
-QC for its own sake: a widely-read dataset carrying a derivation mistake
-produces wrong numbers everywhere it is read, and ADAE is exactly that
-dataset in this study — every AE table in Section 14.3 reads it. The
-remedy text ("make it the best-tested thing in the study") reads as if
-nothing tests it, which understates the qc_adae.sas that exists now; RISK001
-measures fan-in, not QC coverage, and the two are different questions with
-different answers here.
+already read it, plus the two Ext-Phase 2 QC programs (`qc_adae.sas`,
+`qc_t_14_3_1_ae_overall.sas`). A second `RISK001` fires on `SDTM.DM` for the
+same reason, once `pgm/adhoc/2025_03_04_site31_dm_recheck.sas` became one
+more reader of it. Both are genuine, not an artifact of adding QC or adhoc
+code for its own sake: a widely-read dataset carrying a derivation mistake
+produces wrong numbers everywhere it is read, and DM and ADAE are exactly
+those datasets in this study — DM feeds every domain that needs ARM or
+RFSTDTC, ADAE feeds every table in Section 14.3. `ADAM.ADAE`'s remedy text
+("make it the best-tested thing in the study") reads as if nothing tests
+it, which understates the `qc_adae.sas` that exists now; RISK001 measures
+fan-in, not QC coverage, and the two are different questions with different
+answers here.
+
+### `FMT001` on the archived format catalog
+
+`pgm/archive/v1_study_formats.sas` and the current
+`pgm/config/study_formats.sas` both define `$RSF`, and they disagree: the
+archived version has `"PR" = "Partial Reponse"` — a typo QC caught during
+SAP v2.0 review, before any table was built against it, per the archived
+file's own header. This is the one Ext-Phase 3 finding that was not
+predicted going in; it fell straight out of grounding the archive in the
+study's own real history (`adtte.sas`'s already-documented SAP v1.0 → v2.0
+change) rather than inventing a reason to archive something. `DUP001` also
+grows by one clone-pair here, for the same reason — the two catalogs are
+identical except for that one label.
 
 ## Current baseline
 
-76 programs read, 54 datasets in libraries, 82 in WORK. 8 things to fix (1
-Critical, 3 High, 1 Medium, 3 Low) plus 16 notes (the `UnknownConstruct`
+80 programs read, 54 datasets in libraries, 84 in WORK. 10 things to fix (1
+Critical, 3 High, 3 Medium, 3 Low) plus 16 notes (the `UnknownConstruct`
 diagnostics above) — every one explained above, nothing else.
