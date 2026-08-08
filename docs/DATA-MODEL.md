@@ -67,9 +67,8 @@ pub enum UnresolvableReason {
 
 ```rust
 pub enum EntityKind {
-    Program,          // a .sas or .R file
+    Program,          // a .sas file
     Macro,            // %macro definition
-    RFunction,
     Dataset,          // logical dataset, keyed LIB.NAME
     Library,          // libref
     MacroVariable,

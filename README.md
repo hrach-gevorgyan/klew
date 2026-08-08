@@ -1,6 +1,6 @@
 # Klew
 
-Local-first static analysis for clinical programming codebases (SAS today, R planned).
+Local-first static analysis for clinical programming codebases written in SAS.
 
 **Pinnacle 21 checks your data. Klew checks your code.**
 
@@ -117,9 +117,8 @@ Phases 0 through 7 — lexer, parser, lineage graph, metrics, all 42 findings
 rules, and the report itself — are done: 625+ tests across the workspace,
 fuzz targets on both the lexer and the parser, clippy clean, zero panics on
 any code path that touches parsed input. Phase 8 (packaging for a v1.0
-release) is in progress. R support (Phase 9) hasn't started. The full gated
-plan, with what "done" means for each phase, is in
-[`docs/ROADMAP.md`](docs/ROADMAP.md).
+release) is in progress. The full gated plan, with what "done" means for each
+phase, is in [`docs/ROADMAP.md`](docs/ROADMAP.md).
 
 ## Documentation
 

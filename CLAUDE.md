@@ -1,6 +1,6 @@
 # CLAUDE.md — Klew
 
-Local-first static analysis for clinical programming codebases (SAS, later R).
+Local-first static analysis for clinical programming codebases (SAS).
 A *clew* is Ariadne's thread — traces you out of the labyrinth, origin of the word "clue."
 
 **Positioning:** Pinnacle 21 checks your data. Klew checks your code.
@@ -234,7 +234,6 @@ crates/
 ├── klew-model/     types only, no logic — the shared contract
 ├── klew-lexer/     bytes → tokens, no semantics
 ├── klew-sas/       structural parse + fact extraction
-├── klew-r/         (v1.5)
 ├── klew-graph/     petgraph construction, lineage, traversal
 ├── klew-metrics/   complexity, duplication, staleness — pure functions
 ├── klew-findings/  rule registry: facts → findings

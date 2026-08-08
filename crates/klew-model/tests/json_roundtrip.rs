@@ -113,7 +113,6 @@ fn every_entity_kind_roundtrips() {
     for kind in [
         EntityKind::Program,
         EntityKind::Macro,
-        EntityKind::RFunction,
         EntityKind::Dataset,
         EntityKind::Library,
         EntityKind::MacroVariable,

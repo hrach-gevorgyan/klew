@@ -9,7 +9,6 @@ klew/
 │   ├── klew-model/           # shared types: entities, edges, findings, AuditResult
 │   ├── klew-lexer/           # tokenization, no semantics
 │   ├── klew-sas/             # SAS structural parse + fact extraction
-│   ├── klew-r/               # R parser (v1.5)
 │   ├── klew-graph/           # graph construction, lineage, traversal
 │   ├── klew-metrics/         # complexity, duplication, staleness
 │   ├── klew-findings/        # rule registry: facts → findings
@@ -25,9 +24,7 @@ klew/
 Strictly one-way. No cycles. Enforced by review and by the fact that a cycle won't compile.
 
 ```
-klew-lexer ──► klew-sas ──┐
-                          ├──► klew-graph ──► klew-metrics ──► klew-findings ──► klew-report ──► klew-cli
-klew-lexer ──► klew-r ────┘
+klew-lexer ──► klew-sas ──► klew-graph ──► klew-metrics ──► klew-findings ──► klew-report ──► klew-cli
 
                     klew-model  ◄── everything
 ```

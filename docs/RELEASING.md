@@ -106,8 +106,11 @@ its own number, and nothing catches that but this checklist.
    platforms up, one silently failed) is worse than no release, because
    nothing about the Release page says a platform is missing.
 5. Confirm the Release page (`github.com/hrach-gevorgyan/klew/releases/tag/vX.Y.Z`)
-   shows all three binaries attached: `klew-x86_64-pc-windows-msvc.exe`,
-   `klew-x86_64-unknown-linux-gnu`, `klew-aarch64-apple-darwin`.
+   shows all three binaries attached — `klew-windows.exe`, `klew-linux`,
+   `klew-macos` — named by plain OS, not target triple, and a release body
+   with per-platform run instructions. Both come from
+   `.github/workflows/release.yml`; if either is missing, the workflow
+   change didn't do what it was supposed to.
 6. Download at least one binary and actually run it —
    `klew audit fixtures/projects/xyz001_study` — before calling the release
    done. A build succeeding in CI is not the same claim as the artifact

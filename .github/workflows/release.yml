@@ -30,12 +30,15 @@ jobs:
           - os: windows-latest
             target: x86_64-pc-windows-msvc
             bin: klew.exe
+            asset: klew-windows.exe
           - os: ubuntu-latest
             target: x86_64-unknown-linux-gnu
             bin: klew
+            asset: klew-linux
           - os: macos-latest
             target: aarch64-apple-darwin
             bin: klew
+            asset: klew-macos
 
     runs-on: ${{ matrix.os }}
     steps:
@@ -47,20 +50,18 @@ jobs:
 
       - run: cargo build --release -p klew-cli --target ${{ matrix.target }}
 
-      # Named with its target triple so all three can sit in one release
-      # without a Windows and a Linux `klew` colliding.
+      # Named by plain OS, not target triple: the person downloading this is
+      # a study programmer, not someone who knows what `x86_64-pc-windows-
+      # msvc` means. `asset` is per matrix entry so this step never guesses.
       - name: Name the binary by platform
         shell: bash
         run: |
           mkdir -p dist
-          src="target/${{ matrix.target }}/release/${{ matrix.bin }}"
-          ext=""
-          [[ "${{ matrix.bin }}" == *.exe ]] && ext=".exe"
-          cp "$src" "dist/klew-${{ matrix.target }}$ext"
+          cp "target/${{ matrix.target }}/release/${{ matrix.bin }}" "dist/${{ matrix.asset }}"
 
       - uses: actions/upload-artifact@v4
         with:
-          name: klew-${{ matrix.target }}
+          name: ${{ matrix.asset }}
           path: dist/*
 
       - name: Attach to the GitHub Release
@@ -69,3 +70,19 @@ jobs:
         with:
           files: dist/*
           fail_on_unmatched_files: true
+          # Plain-language, not a changelog: whoever lands on this page
+          # decided what to download before reading anything else, and a
+          # bare asset list with no instructions was the actual complaint
+          # that got this block added.
+          body: |
+            ## klew ${{ github.ref_name }}
+
+            No installer. Download the file for your system below, then run it from a terminal — nothing to install, nothing to trust beyond the one file.
+
+            | System | File | To run it |
+            |---|---|---|
+            | Windows | `klew-windows.exe` | Open a terminal where you saved it: `klew-windows.exe audit path\to\study` |
+            | Linux | `klew-linux` | `chmod +x klew-linux && ./klew-linux audit path/to/study` |
+            | macOS (Apple Silicon — M1 or newer only) | `klew-macos` | `chmod +x klew-macos && ./klew-macos audit path/to/study`. Unsigned, so the first run needs one approval: System Settings → Privacy & Security → "Open Anyway". |
+
+            Full usage: [README.md](https://github.com/hrach-gevorgyan/klew#quick-start).

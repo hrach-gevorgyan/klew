@@ -5,11 +5,10 @@ use crate::{ids::EntityId, metrics::EntityMetrics, resolution::Resolution, span:
 #[derive(Debug, Clone, Copy, PartialEq, Eq, PartialOrd, Ord, Hash, Serialize, Deserialize)]
 #[non_exhaustive]
 pub enum EntityKind {
-    /// A `.sas` or `.R` file.
+    /// A `.sas` file.
     Program,
     /// A `%macro` definition.
     Macro,
-    RFunction,
     /// Logical dataset, keyed `LIB.NAME`.
     Dataset,
     /// A libref.

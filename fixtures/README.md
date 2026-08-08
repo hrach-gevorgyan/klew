@@ -40,7 +40,6 @@ scratch — no file derives from a real study, sanitized or otherwise.
 > 3. Capture the resulting real lineage and reconcile it against the
 >    hand-written expectations. Any disagreement is a bug in one of them, and
 >    finding out which is exactly the point.
-> 4. Apply the same discipline to the R fixtures when Phase 9 arrives.
 >
 > Until step 3 is done, a passing Klew test proves the parser agrees with a
 > human reading of the text — which is worth having, and is less than proving

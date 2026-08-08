@@ -4,7 +4,6 @@ members = [
     "crates/klew-model",
     "crates/klew-lexer",
     "crates/klew-sas",
-    "crates/klew-r",
     "crates/klew-graph",
     "crates/klew-metrics",
     "crates/klew-findings",
@@ -23,7 +22,6 @@ repository = "https://github.com/klew-analysis/klew"
 klew-model = { path = "crates/klew-model" }
 klew-lexer = { path = "crates/klew-lexer" }
 klew-sas = { path = "crates/klew-sas" }
-klew-r = { path = "crates/klew-r" }
 klew-graph = { path = "crates/klew-graph" }
 klew-metrics = { path = "crates/klew-metrics" }
 klew-findings = { path = "crates/klew-findings" }

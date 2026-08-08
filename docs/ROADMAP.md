@@ -144,14 +144,6 @@ That last set is the actual bar. Everything before it is preparation.
 
 ---
 
-## Phase 9 — R support (v1.5)
-
-**Build:** `klew-r`. R has a real grammar (parse via a proper R parser), but its own dynamism: `get()`, `assign()`, `do.call()`, non-standard evaluation. Same resolution ladder applies. `library()`/`source()` become the include-equivalent edges.
-
-**Gate:** same standard as the SAS parser — ≥95% correct, zero silent omissions, model unchanged.
-
----
-
 ## Explicitly out of scope for v1
 
 Deferred deliberately, listed so they don't creep in:

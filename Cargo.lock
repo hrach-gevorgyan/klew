@@ -262,7 +262,6 @@ dependencies = [
  "klew-lexer",
  "klew-metrics",
  "klew-model",
- "klew-r",
  "klew-report",
  "klew-sas",
  "rust_xlsxwriter",
@@ -322,10 +321,6 @@ dependencies = [
  "serde",
  "serde_json",
 ]
-
-[[package]]
-name = "klew-r"
-version = "0.1.0"
 
 [[package]]
 name = "klew-report"

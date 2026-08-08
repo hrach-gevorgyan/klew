@@ -11,7 +11,6 @@ description = "The klew binary."
 klew-model = { workspace = true }
 klew-lexer = { workspace = true }
 klew-sas = { workspace = true }
-klew-r = { workspace = true }
 klew-graph = { workspace = true }
 klew-metrics = { workspace = true }
 klew-findings = { workspace = true }

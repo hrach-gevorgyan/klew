@@ -32,7 +32,6 @@ Outstanding work, to be scheduled before the Phase 8 release gate:
 3. Reconcile the real lineage against `parser/expected.toml`,
    `resolution/expected.toml` and the Phase 4 golden graphs. Any disagreement
    is a bug in one of them; finding out which is the point of the exercise.
-4. Same discipline for the R fixtures in Phase 9.
 
 Writing the harness has already paid for itself once without a SAS session
 involved: auditing `fixtures/harness/` with Klew found a parser defect that

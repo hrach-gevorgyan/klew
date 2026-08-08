@@ -121,9 +121,9 @@ Architecture decision record. Every non-obvious choice, with the reasoning — n
 
 **Context:** Both matter in clinical programming, but SAS dominates regulated submission work and is the harder parsing problem.
 
-**Decision:** v1 is SAS-only. R support is a separate crate in v1.5, reusing the same model and resolution ladder.
+**Decision:** v1 is SAS-only.
 
-**Consequences:** Faster to a useful v1. Forces the data model to be language-agnostic from the start, which is the right design anyway. Cost: R-first shops get no value until v1.5.
+**Consequences:** Faster to a useful v1. Forces the data model to be language-agnostic from the start, which is the right design anyway — a real cost paid for no immediate benefit, since R support does not live in this repository. Cost: R-first shops get no value from this project.
 
 ---
 
