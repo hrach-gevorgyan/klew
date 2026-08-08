@@ -77,20 +77,31 @@ tuv001_study/
 ├── DESIGN.md            this file
 ├── pgm/
 │   ├── config/           study_setup.sas, study_formats.sas
+│   ├── macros/           shared macro library
+│   ├── drivers/          run_sdtm.sas, run_adam.sas, run_tfl.sas, run_all.sas
 │   ├── sdtm/
 │   ├── adam/
 │   ├── tfl/
-│   ├── macros/
-│   └── qc/{sdtm,adam,tfl}/
+│   ├── qc/{sdtm,adam,tfl}/
+│   ├── adhoc/            dated one-off requests
+│   └── archive/          superseded programs
 ├── docs/
-│   ├── protocol/  sap/  crf/  ib/  dmp/  reviewers-guide/
+│   ├── protocol/  sap/  crf/  ib/  dmp/
 ├── data/
-│   ├── raw/  sdtm/  adam/
+│   ├── raw/  sdtm/  adam/  qc/
 ├── output/
 │   ├── tables/  listings/  figures/  logs/
-├── submission/            eCTD package, assembled last
-└── archive/
+└── submission/            eCTD package, assembled last
 ```
+
+As-built, not as originally planned above this table: `reviewers-guide/`
+under `docs/` was cut — cSDRG and ADRG are real FDA-required documents with
+one correct home, `submission/.../tabulations/sdtm/csdrg.pdf` and
+`.../analysis/adam/datasets/adrg.pdf`, which is where they were built.
+A second, working-copy reviewers-guide under `docs/` would be a duplicate
+nothing in a real study keeps. `archive/` moved from the study root to
+`pgm/archive/`, alongside the new `pgm/adhoc/` it was built with — both
+hold *programs*, so both sit under `pgm/` with the rest of them.
 
 Single production-state snapshot — no dev/validation/production environment split modeled, since Klew audits a finished codebase, not a workflow mid-flight (matches `abc001_study`).
 
