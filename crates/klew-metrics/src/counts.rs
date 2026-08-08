@@ -328,13 +328,28 @@ fn slice_between(
 }
 
 /// Byte offset of a 1-based line and column.
+///
+/// Walks raw bytes looking for `\n`, rather than `str::lines()` plus an
+/// assumed `+ 1` per line: `lines()` strips a trailing `\r` along with the
+/// `\n`, so a length-based walk is one byte short per line on any CRLF file
+/// — real SAS almost always is, coming out of a Windows editor — and drifts
+/// further with every line above the target. Finding the actual `\n` bytes
+/// sidesteps the question entirely: whatever precedes one, `\r` or not, is
+/// part of the previous line, and the next line starts right after it.
 fn offset_of(source: &str, line: u32, col: u32) -> Option<usize> {
-    let mut offset = 0usize;
-    for (index, text) in source.lines().enumerate() {
-        if index as u32 + 1 == line {
-            return Some(offset + col.saturating_sub(1) as usize);
+    let mut current_line = 1u32;
+    let mut line_start = 0usize;
+    if current_line == line {
+        return Some(line_start + col.saturating_sub(1) as usize);
+    }
+    for (index, byte) in source.bytes().enumerate() {
+        if byte == b'\n' {
+            current_line += 1;
+            line_start = index + 1;
+            if current_line == line {
+                return Some(line_start + col.saturating_sub(1) as usize);
+            }
         }
-        offset += text.len() + 1;
     }
     None
 }
@@ -410,6 +425,21 @@ mod tests {
     }
 
     #[test]
+    fn offset_of_accounts_for_crlf_line_endings() {
+        // `\r\n` is two bytes per line break, not one. A walk that adds
+        // `line.len() + 1` per line — as `str::lines()` invites, since it
+        // strips the `\r` and yields a length that is one byte short of what
+        // is actually in the source — drifts one byte short per CRLF line
+        // above the target. Found by running Klew against a real (CRLF)
+        // file, where the drift was large enough to land 176 lines early, in
+        // an unrelated comment block, and report its text as a hardcoded
+        // path.
+        let source = "one\r\ntwo\r\nthree\r\n";
+        let start = source.find("three").expect("fixture contains it");
+        assert_eq!(offset_of(source, 3, 1), Some(start));
+    }
+
+    #[test]
     fn an_unquoted_path_in_a_let_is_a_hardcoded_path() {
         // How most studies write their root. It is not a string token, so a
         // scan of string literals alone never saw it — and this is the single
@@ -420,6 +450,34 @@ mod tests {
 
         assert_eq!(found.len(), 1, "{found:?}");
         assert_eq!(found[0].1, "/prod/studies/abc/output");
+    }
+
+    #[test]
+    fn an_unquoted_path_is_read_correctly_after_several_crlf_lines() {
+        // Same fact as the LF test above, but with the line-ending the real
+        // file that found this bug actually used, and enough lines above the
+        // `%let` for the byte-offset drift to matter — one CRLF line was not
+        // enough to reach a different token; several are exactly what a real
+        // program looks like.
+        let source = "%macro m;\r\n\t/* one */\r\n\t/* two */\r\n\t/* three */\r\n\t%let outpath = /prod/studies/abc/output;\r\n%mend m;\r\n";
+        let result = lexed(source);
+        let found = hardcoded_path_spans(&result.tokens, &result.source);
+
+        assert_eq!(found.len(), 1, "{found:?}");
+        assert_eq!(found[0].1, "/prod/studies/abc/output");
+    }
+
+    #[test]
+    fn a_macro_variable_value_after_several_crlf_lines_is_not_a_false_path() {
+        // The exact real-world shape of the bug: `%let exp = &in_exp;` is not
+        // a path, several CRLF lines below other statements. Before the fix,
+        // the drifted offset read from the wrong location in the source
+        // entirely and reported whatever garbage sat there as a path.
+        let source = "%macro m;\r\n\t/* one */\r\n\t/* two */\r\n\t/* three */\r\n\t%global exp;\r\n\t%let exp = &in_exp;\r\n%mend m;\r\n";
+        let result = lexed(source);
+        let found = hardcoded_path_spans(&result.tokens, &result.source);
+
+        assert!(found.is_empty(), "{found:?}");
     }
 
     #[test]
