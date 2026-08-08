@@ -7,7 +7,7 @@
 //! more QC, adhoc and archive clutter, a handful of curated real-world
 //! mistakes) happened to add up to.
 //!
-//! At 95 programs / 90 WORK datasets it is still too large to hand-trace
+//! At 97 programs / 91 WORK datasets it is still too large to hand-trace
 //! into an exact `golden.rs` graph the way `simple_study`/`clean_study` are,
 //! so this file does two jobs instead: the coverage tests below (adopted
 //! from the deleted `coverage.rs`, which audited `xyz001_study` the same

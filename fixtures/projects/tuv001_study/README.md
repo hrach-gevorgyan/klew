@@ -74,9 +74,10 @@ pgm/
              TU, TR, RS, TA, TE, TI, TV, TS, SUPPAE
   adam/      9 datasets — ADSL, ADAE, ADVS, ADLB, ADEG, ADCM, ADEX, ADTTE, ADRS
   tfl/       27 programs — ~26 ICH E3-numbered tables, listings and figures
-  qc/{sdtm,adam,tfl}/   10 independent-programming QC programs, not
-             double-run of the same code — except one, on purpose, see below
-  adhoc/     6 dated one-off requests, run once and never wired to a driver
+  qc/        11 independent-programming QC programs (qc/{sdtm,adam,tfl}/
+             plus one generic dispatcher directly in qc/), not double-run
+             of the same code — except one, on purpose, see below
+  adhoc/     7 dated one-off requests, run once and never wired to a driver
   archive/   2 superseded programs, kept on disk rather than deleted —
              see "Documented quirks" below for why they matter
   transfer/  4 programs that build the submission's define.xml and .xpt
@@ -182,8 +183,8 @@ deleted or force-fed a call site just to silence the finding.
 
 ### `DEAD004` on the QC, adhoc and archive programs, the submission-package reference copies, and 2 of the 4 `transfer/` programs
 
-23 programs `pgm/drivers/run_all.sas` never reaches: the 10 independent QC
-programs, the 6 `pgm/adhoc/` one-offs, the 2 `pgm/archive/` superseded
+25 programs `pgm/drivers/run_all.sas` never reaches: the 11 independent QC
+programs, the 7 `pgm/adhoc/` one-offs, the 2 `pgm/archive/` superseded
 programs, the 3 submission-package reference copies, and
 `build_define_sdtm.sas`/`build_define_adam.sas`. All five groups are
 correct exclusions, not gaps in the driver — QC runs on its own schedule
@@ -292,7 +293,7 @@ already defined in the other. Nobody planned the cycle; that is exactly how
 | `RISK003` | `m_shared_lookup.sas` / `m_shared_derive.sas` | `%include` each other |
 | `QC010` | `pgm/qc/adam/qc_adcm.sas` | 52% the same tokens as `pgm/adam/adcm.sas` — started as a copy, the one real case of the thing `docs/RULES-CATALOG.md` describes as common and worth catching |
 | `RISK006` | `pgm/drivers/run_adam.sas` | `adtte.sas` moved ahead of `adrs.sas` for the interim timeline; `adtte.sas`'s DOR parameter reads `ADAM.ADRS` |
-| `RUN002` | 6 of the 7 `PROC COMPARE` QC programs | only `qc_dm.sas` kept a `.lst` (`output/tables/qc_dm.lst`) |
+| `RUN002` | 7 of the 8 `PROC COMPARE` QC programs (Round 3's `qc_ta.sas` among them) | only `qc_dm.sas` kept a `.lst` (`output/tables/qc_dm.lst`) |
 | `RUN003` | `output/logs/adtte_interim_v0.log` | a log for a program older than the archived `v1_adtte_preamend1.sas` — orphaned by the same rename |
 | `RUN004` | `output/tables/t_14_1_4_popn.rtf` | 0 bytes — the run that wrote it stopped partway through |
 | `RUN006` | `pgm/tfl/l_16_2_7_2_deaths.sas` | writes `l_16_2_7_2_deaths.rtf`; the file is not in `output/listings/` |
@@ -467,13 +468,77 @@ no-`--review`-flag path, and the diagnostics test now expects the stale
 review notice as one of the 53 `UnknownConstruct` diagnostics — it is one,
 confirmed by running it rather than assumed.
 
+### Near-misses
+
+The other product gap the realism audit named: every curated issue from
+Ext-Phase 4 on had a positive trigger written for it, and none had a
+deliberate lookalike placed beside it to prove the rule stays quiet on
+legitimate code — the discipline `xyz001_study` applied to *every* rule,
+which this study had only applied by accident, where a near-miss happened
+to already exist in ordinary code written for other reasons.
+
+**Verified already present, not newly written:**
+
+- `usubjid = catx("-", studyid, subjid)` — throughout every SDTM domain
+  program. `HARD003` only fires on a subject *compared* in a condition;
+  building the identifier is how every one of these programs starts, and
+  none of them trip it.
+- `%m_assert_exists(data=..., minobs=...)` in both `run_sdtm.sas` and
+  `run_adam.sas` — a macro called correctly, right beside `TRACE003`'s
+  three undefined-macro cases (`%corp_audit_trail`,
+  `%cst_registerstandard`, `%definexml`), all real: the toolkit
+  dependency exists, the study's own macro isn't one of them.
+- `merge ... (in=insl ...) ...; by usubjid;` with a proper `BY` — every
+  ADaM program. `SAFE010`'s one no-`BY` case
+  (`2025_02_10_lab_reissue_patch.sas`) sits in a study where the correct
+  form is the overwhelming majority, not the only example.
+- `%include "pgm/config/study_setup.sas"` — every program in the study.
+  `TRACE006`'s one missing include (`m_domain_qc_ae.sas`) is the
+  exception in a codebase where every other `%include` resolves.
+- `$SEXF`/`$TRTF`/`$ECOGF`/`$CTCAEGRF` — all four defined identically in
+  both `pgm/config/study_formats.sas` and the archived
+  `pgm/archive/v1_study_formats.sas`. `FMT001` hashes each definition's
+  *content*, not just whether a name appears twice
+  (`crates/klew-findings/src/rules/formats.rs`), so these four sit right
+  beside `$RSF` — the one that actually differs — and correctly stay
+  silent.
+- Most of `run_sdtm.sas`/`run_adam.sas`/`run_tfl.sas` — correctly
+  ordered. `RISK006`'s one violation (`adtte.sas` before `adrs.sas`) is
+  a single deliberate mistake in an otherwise-correct dependency order,
+  not the driver's general state.
+
+**Written this round, because no natural example existed:**
+
+- `pgm/qc/sdtm/qc_ta.sas` — a full, unqualified `PROC COMPARE` (no
+  `criterion=`, no `id`, no `keep=`/`drop=`, `listall`). Every other QC
+  program in the study narrows its comparison somehow, which is exactly
+  what made all 8 of them `QC020` cases; nothing demonstrated that Klew
+  recognises a comparison done the strict way. Transcribed from the
+  protocol table via `datalines` rather than reproducing `ta.sas`'s own
+  `DO`-loop — the first version copied that loop and, correctly, tripped
+  `QC010` as well, which defeated the point of an isolated `QC020`
+  near-miss. Two independent transcriptions of a fixed design should
+  agree on the six rows, not on how the code producing them is written.
+- `pgm/adhoc/2025_05_03_bulk_freq_check.sas` — two near-misses in one
+  real scenario. `proc printto log="..." new; ... proc printto; run;`
+  around one noisy cross-tab is `GPP021`'s clean counterpart to
+  `2025_06_02_interim_dsmb_ae_patch.sas`'s `options nonotes;` left
+  permanently on. And `data work.ae_wide; set work.ae_wide; aetermf =
+  upcase(aeterm); run;` — adding a derived variable to a WORK dataset in
+  place — is `SAFE001`'s ordinary WORK-level form, beside
+  `2025_02_10_lab_reissue_patch.sas`'s one *permanent*-dataset case
+  (`data sdtm.lb; set sdtm.lb;`), which is what actually destroys
+  something.
+
 ## Current baseline
 
-95 programs read, 55 datasets in libraries, 90 in WORK. 39 findings (7
-Critical, 9 High, 12 Medium, 9 Low, 2 Info) — 37 to fix once
+97 programs read, 56 datasets in libraries, 91 in WORK. 45 findings total
+(7 Critical, 10 High, 14 Medium, 9 Low, 5 Info — Problems and Limitations
+together, unaffected by review status) — 37 Problems left to fix once
 `klew-review.json`'s 2 closed findings are set aside, 1 more in review —
 plus 6 things Klew could not follow (1 High, 2 Medium, 3 Info) plus 54
 notes (53 `UnknownConstruct` — 16 the `LIFETEST`/`PHREG`/`SGPLOT` gap, 30
 the `PROC COPY` gap, 6 Ext-Phase 4's own, 1 the deliberately stale review
 entry — and 1 `UnterminatedString`, `RISK005`'s unclosed quote). All 42
-rules fire; every one is explained above.
+rules fire, each with at least one verified near-miss beside it; every
+finding is explained above.

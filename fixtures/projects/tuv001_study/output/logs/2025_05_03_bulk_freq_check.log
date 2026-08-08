@@ -1,0 +1,29 @@
+NOTE: Copyright (c) 2016-2023 SAS Institute Inc.  Cary, NC, USA.
+NOTE: SAS (r) Proprietary Software 9.4 (TS1M8)
+1  %include "pgm/config/study_setup.sas";
+2
+3  data work.ae_wide;
+4  	set sdtm.ae;
+5  run;
+NOTE: There were 1800 observations read from the data set SDTM.AE.
+NOTE: The data set WORK.AE_WIDE has 1800 observations and 16 variables.
+6
+7  data work.ae_wide;
+8  	set work.ae_wide;
+9  	aetermf = upcase(aeterm);
+10  run;
+NOTE: There were 1800 observations read from the data set WORK.AE_WIDE.
+NOTE: The data set WORK.AE_WIDE has 1800 observations and 17 variables.
+11
+12  proc printto log="output/logs/2025_05_03_bulk_freq_check_crosstab.log" new;
+13  run;
+14
+15  proc freq data=work.ae_wide;
+16  	tables aetermf * aesoc * aetoxgr / list missing;
+17  run;
+18
+19  proc printto;
+20  run;
+NOTE: PROCEDURE FREQ used (Total process time):
+      real time           0.09 seconds
+      cpu time            0.07 seconds
