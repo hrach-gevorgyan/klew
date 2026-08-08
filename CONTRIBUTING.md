@@ -30,10 +30,10 @@ just what's relevant:
 | `docs/DECISIONS.md` | Before proposing an architectural change — check whether it's already been tried |
 
 `docs/DECISIONS.md` is worth a special mention: it's a log, not a design doc,
-and it includes the things that were tried and reversed, with why. The
-desktop app (D044–D052) went through four incompatible designs before being
-deleted; that record exists so a fifth attempt starts from what the first four
-got wrong, not from scratch.
+and it includes the things that were tried and reversed, with why. Before
+proposing something that touches an area with a history — review is one,
+D044 through D056 — read the nearby entries first; that record exists so the
+next attempt starts from what the earlier ones got wrong, not from scratch.
 
 ## Hard rules
 

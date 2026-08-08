@@ -446,8 +446,8 @@ p {
   /* Separate with no spacing, not `collapse`.
      Identical here — every rule in this table is a single `border-bottom`, so
      there are no adjacent borders for the collapsed model to merge — and it is
-     the one that renders correctly in the engine the desktop application uses,
-     which draws a full box around every cell under `collapse`. */
+     the one that renders correctly in Chromium-based browsers, which draw a
+     full box around every cell under `collapse`. */
   border-collapse: separate;
   border-spacing: 0;
   white-space: nowrap;
@@ -978,9 +978,9 @@ p {
 
    Flex rather than grid, and the widths live on the children. Identical here —
    the columns are one fixed, one elastic, one fixed — and grid on this element
-   is the one rule the desktop application's engine lays out wrongly: the name
-   sits alone, the badge floats away, and a hand's worth of empty space opens
-   under the row. */
+   is the one rule Chromium-based browsers lay out wrongly: the name sits
+   alone, the badge floats away, and a hand's worth of empty space opens under
+   the row. */
 .check-head {
   display: flex;
   align-items: baseline;
