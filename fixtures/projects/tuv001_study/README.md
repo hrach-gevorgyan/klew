@@ -55,7 +55,8 @@ a fixture that reads as a checklist.
 ```
 DESIGN.md         study identity, endpoints, domain/dataset/TFL list, build order
 docs/
-  protocol/  sap/  ib/  dmp/  crf/        8 real PDFs
+  protocol/  sap/  ib/  dmp/  crf/  dsmb/  specs/    11 real PDFs, 2 real
+             .xlsx mapping specs (see "Round 2" below)
 pgm/
   config/    study_setup.sas, study_formats.sas
   macros/    7 shared macros — a small library, not one macro per program
@@ -73,6 +74,9 @@ pgm/
   adhoc/     6 dated one-off requests, run once and never wired to a driver
   archive/   2 superseded programs, kept on disk rather than deleted —
              see "Documented quirks" below for why they matter
+  transfer/  4 programs that build the submission's define.xml and .xpt
+             files — the working end of what "Submission package" below
+             only showed as finished output
 data/
   raw/  sdtm/  adam/  qc/   placeholder stubs only — see data/README.md
 output/
@@ -171,17 +175,24 @@ been pointed at yet), `m_shared_lookup` and `m_shared_derive` (see
 separate findings about the same file, not one counted twice). None were
 deleted or force-fed a call site just to silence the finding.
 
-### `DEAD004` on the QC, adhoc and archive programs, and the submission-package reference copies
+### `DEAD004` on the QC, adhoc and archive programs, the submission-package reference copies, and 2 of the 4 `transfer/` programs
 
-21 programs `pgm/drivers/run_all.sas` never reaches: the 10 independent QC
+23 programs `pgm/drivers/run_all.sas` never reaches: the 10 independent QC
 programs, the 6 `pgm/adhoc/` one-offs, the 2 `pgm/archive/` superseded
-programs, and the 3 submission-package reference copies. All four groups
-are correct exclusions, not gaps in the driver — QC runs on its own
-schedule (the point of independent programming is that it does *not* share
-a run path with what it is checking); an ad hoc pull is by definition a
-one-time thing, run once by hand and never again; an archived program is,
-by definition, not meant to run again at all; and the submission copies are
-static artifacts by design, per the RUN001 entry above.
+programs, the 3 submission-package reference copies, and
+`build_define_sdtm.sas`/`build_define_adam.sas`. All five groups are
+correct exclusions, not gaps in the driver — QC runs on its own schedule
+(the point of independent programming is that it does *not* share a run
+path with what it is checking); an ad hoc pull is by definition a one-time
+thing, run once by hand and never again; an archived program is, by
+definition, not meant to run again at all; the submission copies are
+static artifacts by design, per the RUN001 entry above; and `transfer/`
+is a submission-assembly step run at milestone points, not part of the
+daily `run_all.sas` batch — see "Round 2" below.
+
+`build_xpt_sdtm.sas` and `build_xpt_adam.sas` are conspicuously *not* on
+this list, and that gap is real Klew behavior worth its own entry — see
+"Round 2".
 
 ### `RISK001` on `ADAM.ADAE` and `SDTM.DM`
 
@@ -296,11 +307,85 @@ really produce (`repeats of BY values` from the un-`BY`'d merge, `$SITEGRPF
 was not found` from the undefined format) — not inserted separately, the
 same cause read twice.
 
+## Round 2 — specs, transfer/, shells and charter
+
+Three structural gaps, closed together after the 5-phase extension plan
+above: real SDTM/ADaM mapping specifications (real studies build code
+*against* a spec, and this one didn't have one); `pgm/transfer/`, the
+programs that actually build the submission's `define.xml` and `.xpt`
+files (Phase 7 had only ever placed the finished files, never the code
+that makes them); and two companion documents — TLF shells and a DSMB
+charter — that ground documents already implied elsewhere in the study
+(`DESIGN.md` §1's "periodic safety review, one planned interim analysis";
+Ext-Phase 4's DSMB-adjacent adhoc scripts).
+
+**`docs/specs/tuv001_sdtm_spec_v1.0.xlsx` and `tuv001_adam_spec_v1.0.xlsx`**
+— real, valid `.xlsx` workbooks, one domain-summary sheet plus fully
+detailed variable-level sheets for the representative domains/datasets
+(DM, AE, EX, LB, RS; ADSL, ADTTE) — the same "fully detailed for the ones
+that matter, summary for the rest" scope discipline the define.xml files
+already used in Phase 7, applied to a new document type rather than
+invented fresh for it. Written to match the derivations already in
+`pgm/sdtm/`/`pgm/adam/`, not the other way around — the code was the
+source of truth, the spec documents what it already does.
+
+**`pgm/transfer/`** — `build_define_sdtm.sas` and `build_define_adam.sas`
+call a define.xml generator from the SAS Clinical Standards Toolkit
+(`%cst_registerstandard`, `%definexml`) rather than building Define-XML by
+hand — real practice; base SAS has no native Define-XML writer, and CST is
+the one this session's own research (`sassoftware/clinical-standards-toolkit`,
+archived but real) turned up. `build_xpt_sdtm.sas` and `build_xpt_adam.sas`
+convert every permanent dataset to SAS Transport (XPORT v5) format, one
+member per file per the submission convention — a `%macro` wrapping
+`PROC COPY` + `LIBNAME ... XPORT`, called once per domain/dataset, not one
+call per file.
+
+**`docs/sap/tuv001_tlf_shells_v1.0.pdf`** — mock table/listing/figure
+layouts for the SAP's TFL list, cross-referenced to `pgm/tfl/`'s file
+names. **`docs/dsmb/tuv001_dsmb_charter_v1.0.pdf`** — membership, meeting
+schedule, data flow and stopping rules for the DSMB `DESIGN.md` already
+committed this study to; Section 4 explicitly distinguishes a scheduled
+DSMB report from an ad hoc unblinded pull run outside the report cycle —
+the exact distinction `2024_09_12_dsmb_safety_pull.sas` and
+`2025_06_02_interim_dsmb_ae_patch.sas` already embody in code, now with
+the document that says it's expected practice.
+
+### Two things Round 2 found about Klew itself
+
+**`PROC COPY` is not in `KNOWN_PROCS` either.** Same shape as the
+`LIFETEST`/`PHREG`/`SGPLOT` gap above, found independently: `PROC COPY`
+is a completely ordinary base-SAS procedure — arguably more common than
+`LIFETEST`, since every submission's transport step uses it — and it is
+not in `crates/klew-sas/src/extract.rs`'s `KNOWN_PROCS`, nor claimed by
+`docs/SAS-PARSING.md`. 30 `UnknownConstruct` diagnostics (21 SDTM domains
++ 9 ADaM datasets): `data=`/`out=` are read from the `SELECT` statement's
+target, nothing else in the step is. A second real, independently-found
+gap, not a restatement of the first one.
+
+**A macro that defines and immediately loops over itself reads as an
+unused library, not a program that ran.** `build_xpt_sdtm.sas` defines
+`%make_sdtm_xpt` and calls it 21 times at the top level — an extremely
+ordinary real pattern, arguably more common than a macro *library* that
+defines something and calls nothing. `RUN001`/`DEAD004` both use
+`is_macro_library` (`crates/klew-findings/src/rules/run_evidence.rs:54`)
+to exclude genuine libraries — "defines a macro, has zero top-level
+`DATA`/`PROC` steps" — and that heuristic cannot tell "this file only
+*defines* macros" from "this file defines one macro and immediately
+*calls* it 21 times," because the calls themselves are not `DATA`/`PROC`
+blocks. The result: `build_xpt_sdtm.sas`/`build_xpt_adam.sas` are silently
+exempted from both "did this program leave a log" and "does any driver
+reach this program," the same silence a truly passive, never-called macro
+library earns correctly. This is a real, verified Klew limitation, not a
+mistake in these two files — left as ordinary, realistic code rather than
+restructured to dodge it, consistent with how the SAFE002/DUP001
+libref-identity limitation above was handled: investigated, confirmed,
+documented, not routed around.
+
 ## Current baseline
 
-90 programs read, 55 datasets in libraries, 89 in WORK. 37 things to fix (7
-Critical, 9 High, 10 Medium, 9 Low, 2 Info) plus 6 things Klew could not
-follow (1 High, 2 Medium, 3 Info) plus 23 notes (22 `UnknownConstruct` — 16
-the `docs/SAS-PARSING.md` gap, 6 Ext-Phase 4's own — and 1
-`UnterminatedString`, `RISK005`'s unclosed quote). All 42 rules fire; every
-one is explained above.
+94 programs read, 55 datasets in libraries, 90 in WORK. 39 things to fix (7
+Critical, 9 High, 12 Medium, 9 Low, 2 Info) plus 6 things Klew could not
+follow (1 High, 2 Medium, 3 Info) plus 53 notes (52 `UnknownConstruct` — 16
+the `LIFETEST`/`PHREG`/`SGPLOT` gap, 30 the `PROC COPY` gap, 6 Ext-Phase 4's
+own — and 1 `UnterminatedString`, `RISK005`'s unclosed quote). All 42 rules
+fire; every one is explained above.

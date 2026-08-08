@@ -1,0 +1,9 @@
+NOTE: Copyright (c) 2016-2023 SAS Institute Inc.  Cary, NC, USA.
+NOTE: SAS (r) Proprietary Software 9.4 (TS1M8)
+1  %include "pgm/transfer/build_xpt_sdtm.sas";
+NOTE: %INCLUDE (level 1) file pgm/transfer/build_xpt_sdtm.sas is file pgm/transfer/build_xpt_sdtm.sas.
+NOTE: Libref XPT was successfully assigned.
+NOTE: There were 21 members copied from SDTM to XPT.
+NOTE: PROCEDURE COPY used (Total process time):
+      real time           1.94 seconds
+      cpu time            1.52 seconds

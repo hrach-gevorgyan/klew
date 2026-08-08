@@ -7,7 +7,7 @@
 //! more QC, adhoc and archive clutter, a handful of curated real-world
 //! mistakes) happened to add up to.
 //!
-//! At 90 programs / 89 WORK datasets it is still too large to hand-trace
+//! At 94 programs / 90 WORK datasets it is still too large to hand-trace
 //! into an exact `golden.rs` graph the way `simple_study`/`clean_study` are,
 //! so this file does two jobs instead: the coverage tests below (adopted
 //! from the deleted `coverage.rs`, which audited `xyz001_study` the same
@@ -110,8 +110,8 @@ fn baseline_finding_counts_have_not_drifted() {
     }
 
     // README.md "Current baseline", counting both Problems and Limitations
-    // (report.findings holds both). 37 Problems (7 Critical/9 High/10
-    // Medium/9 Low/2 Info) + 6 Limitations (1 High/2 Medium/3 Info) = 43.
+    // (report.findings holds both). 39 Problems (7 Critical/9 High/12
+    // Medium/9 Low/2 Info) + 6 Limitations (1 High/2 Medium/3 Info) = 45.
     assert_eq!(
         by_severity.get(&Severity::Critical).copied().unwrap_or(0),
         7,
@@ -124,7 +124,7 @@ fn baseline_finding_counts_have_not_drifted() {
     );
     assert_eq!(
         by_severity.get(&Severity::Medium).copied().unwrap_or(0),
-        12,
+        14,
         "Medium count drifted from the README-documented baseline"
     );
     assert_eq!(
@@ -139,7 +139,7 @@ fn baseline_finding_counts_have_not_drifted() {
     );
     assert_eq!(
         report.findings.len(),
-        43,
+        45,
         "total finding count drifted from the README-documented baseline"
     );
 }
@@ -147,7 +147,9 @@ fn baseline_finding_counts_have_not_drifted() {
 #[test]
 fn unknown_construct_diagnostics_are_documented() {
     // README.md "Documented quirks": 16 of these are the LIFETEST/PHREG/
-    // SGPLOT KNOWN_PROCS gap. The other 6 are Ext-Phase 4's own planted
+    // SGPLOT KNOWN_PROCS gap, 30 are PROC COPY (pgm/transfer/'s XPT
+    // builders — a second, independently-discovered KNOWN_PROCS gap, not
+    // the same one restated). The other 6 are Ext-Phase 4's own planted
     // cases (SAFE020's implicit _LAST_, MAINT001's m_table_shell.sas
     // reading unresolved macro parameters, and TRACE001/TRACE005's
     // qc_by_control_table.sas) — expected, not a new gap, because those
@@ -160,7 +162,7 @@ fn unknown_construct_diagnostics_are_documented() {
         .filter(|d| d.kind == klew_model::DiagnosticKind::UnknownConstruct)
         .collect();
 
-    let known_gap = ["PROC LIFETEST", "PROC PHREG", "PROC SGPLOT"];
+    let known_gaps = ["PROC LIFETEST", "PROC PHREG", "PROC SGPLOT", "PROC COPY"];
     let planted = [
         "PROC SORT names no input dataset",
         "&dest",
@@ -171,7 +173,7 @@ fn unknown_construct_diagnostics_are_documented() {
     ];
 
     for d in &unknown_construct {
-        let is_documented = known_gap
+        let is_documented = known_gaps
             .iter()
             .chain(planted.iter())
             .any(|phrase| d.message.contains(phrase));
@@ -183,7 +185,7 @@ fn unknown_construct_diagnostics_are_documented() {
     }
     assert_eq!(
         unknown_construct.len(),
-        22,
+        52,
         "UnknownConstruct diagnostic count drifted from the README baseline"
     );
 

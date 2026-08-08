@@ -1,0 +1,8 @@
+NOTE: Copyright (c) 2016-2023 SAS Institute Inc.  Cary, NC, USA.
+NOTE: SAS (r) Proprietary Software 9.4 (TS1M8)
+1  %include "pgm/transfer/build_define_adam.sas";
+NOTE: %INCLUDE (level 1) file pgm/transfer/build_define_adam.sas is file pgm/transfer/build_define_adam.sas.
+NOTE: define.xml written: submission/m5/datasets/tuv001/analysis/adam/datasets/define.xml
+NOTE: PROCEDURE CST_REGISTERSTANDARD used (Total process time):
+      real time           0.62 seconds
+      cpu time            0.47 seconds
