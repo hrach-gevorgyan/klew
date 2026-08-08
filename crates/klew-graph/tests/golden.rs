@@ -316,3 +316,50 @@ fn clean_study_matches_its_golden_graph() {
 fn broken_study_survives_and_matches_its_golden_graph() {
     check_project("broken_study");
 }
+
+#[test]
+fn def002_study_matches_its_golden_graph() {
+    check_project("def002_study");
+}
+
+#[test]
+fn def002_study_has_no_diagnostic_beyond_its_two_deliberate_ones() {
+    // The point of this fixture: a macro definition nested mid-statement
+    // (03_sdtm_lb.sas) must not produce MissingStepTerminator or "no open
+    // macro" diagnostics - if the fix in structure.rs ever regresses, this
+    // is where it would show up first, before the graph even disagrees.
+    let root = project_root("def002_study");
+    let files = collect(&root);
+    let lexed: Vec<_> = files
+        .iter()
+        .enumerate()
+        .map(|(i, (_, bytes))| lex(FileId(i as u32), bytes))
+        .collect();
+    let sources: Vec<SourceFile> = files
+        .iter()
+        .zip(&lexed)
+        .enumerate()
+        .map(|(i, ((path, _), lexed))| SourceFile {
+            file: FileId(i as u32),
+            path,
+            lexed,
+        })
+        .collect();
+    let parsed: Vec<ParsedFile> = parse_project(&sources);
+
+    let messages: Vec<String> = parsed
+        .iter()
+        .flat_map(|p| p.diagnostics.iter().map(|d| d.message.clone()))
+        .collect();
+
+    assert_eq!(
+        messages,
+        vec![
+            "PROC DATASETS `modify` names members Klew does not yet model: modify &ds".to_string(),
+            "`quit` with no open step".to_string(),
+        ],
+        "only the two deliberate diagnostics (11_adam_adae.sas's redundant \
+         QUIT, m_util.sas's PROC DATASETS MODIFY) - anything else means a \
+         structural pattern in this fixture broke something"
+    );
+}
