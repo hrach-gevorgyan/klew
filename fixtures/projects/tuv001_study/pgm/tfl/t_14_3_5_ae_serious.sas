@@ -1,0 +1,34 @@
+/*****************************************************************************/
+/* t_14_3_5_ae_serious.sas - Serious Adverse Events                        */
+/* ADAM.ADAE -> t_14_3_5_ae_serious.rtf                                     */
+/*****************************************************************************/
+
+%include "pgm/config/study_setup.sas";
+%include "pgm/config/study_formats.sas";
+
+proc sql;
+	create table work.subj_pt as
+	select distinct usubjid, trt01p, aesoc, aedecod
+	from adam.adae
+	where trtemfl = "Y" and aeser = "Y";
+quit;
+
+proc freq data=work.subj_pt noprint;
+	tables trt01p * aesoc * aedecod / out=work.pt_n outpct;
+run;
+
+ods rtf file="output/tables/t_14_3_5_ae_serious.rtf" style=journal;
+
+title "Table 14.3.5  Serious Adverse Events by SOC and Preferred Term (Safety Population)";
+
+proc report data=work.pt_n nowd;
+	column aesoc aedecod trt01p count pct_row;
+	define aesoc   / group "System Organ Class" order=data;
+	define aedecod / group "Preferred Term" order=data;
+	define trt01p  / group "Treatment" format=$trtf.;
+	define count    / display "n";
+	define pct_row  / display "%" format=8.1;
+run;
+
+ods rtf close;
+title;

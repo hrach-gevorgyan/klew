@@ -1,0 +1,27 @@
+/*****************************************************************************/
+/* l_16_2_7_2_deaths.sas - Listing of Deaths                               */
+/* ADAM.ADSL -> l_16_2_7_2_deaths.rtf                                       */
+/*****************************************************************************/
+
+%include "pgm/config/study_setup.sas";
+%include "pgm/config/study_formats.sas";
+
+proc sort data=adam.adsl (where=(dthfl = "Y")) out=work.deaths;
+	by trt01p usubjid;
+run;
+
+ods rtf file="output/listings/l_16_2_7_2_deaths.rtf" style=journal;
+
+title "Listing 16.2.7.2  Deaths (Safety Population)";
+
+proc report data=work.deaths nowd;
+	column trt01p usubjid dthdt eosstt dcsreas;
+	define trt01p  / order "Treatment" format=$trtf.;
+	define usubjid / order "Subject";
+	define dthdt     / display "Date of Death" format=date9.;
+	define eosstt      / display "End of Study Status";
+	define dcsreas       / display "Discontinuation Reason";
+run;
+
+ods rtf close;
+title;

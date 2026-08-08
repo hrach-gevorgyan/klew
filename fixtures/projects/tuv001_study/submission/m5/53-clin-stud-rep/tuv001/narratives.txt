@@ -1,0 +1,31 @@
+TUV-001 - SAFETY NARRATIVES
+Fixture document, written from scratch. No real subject data.
+
+================================================================================
+Subject TUV-001-0001-01 (SITE01) - TUV 200 mg QD
+================================================================================
+
+This 62-year-old male with Stage IV NSCLC (adenocarcinoma, EGFR-negative,
+ALK-negative, former smoker) was randomized to TUV on 05-JUN-2024 following
+progression on prior carboplatin/pemetrexed. He experienced a Grade 2
+diarrhea event starting 15-JUL-2024, assessed as related to study drug,
+managed with a dose reduction to 150 mg beginning Cycle 4; the event
+resolved on 22-JUL-2024. Tumor assessment at Week 12 showed a partial
+response, confirmed by both investigator and BICR. At Week 24
+(20-NOV-2024) the subject was assessed as progressive disease by both
+evaluators, with a new liver lesion, and was discontinued from study
+treatment for progressive disease the same day. The subject remained alive
+at last contact (15-FEB-2025) and started subsequent anticancer therapy
+(docetaxel) on 02-DEC-2024.
+
+This subject's data is traced in full through the cSDRG and ADRG worked
+examples and is the same subject illustrated on the completed CRF
+(docs/crf/tuv001_filled_crf_subject_0001.pdf).
+
+--------------------------------------------------------------------------------
+
+[Additional narratives for other serious adverse events and deaths would
+appear here in a real study report. This fixture carries one worked
+example deliberately, rather than one entry per SAE/death, since the
+point is to demonstrate the narrative-to-data traceability pattern, not
+to enumerate a full safety population.]
