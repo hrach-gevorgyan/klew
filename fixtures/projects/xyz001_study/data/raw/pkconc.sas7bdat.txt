@@ -1,3 +1,0 @@
--- placeholder for RAW.pkconc --
-This repository holds no study data. The real dataset is 2010 rows by 11
-variables and arrives from the bioanalytical laboratory transfer.

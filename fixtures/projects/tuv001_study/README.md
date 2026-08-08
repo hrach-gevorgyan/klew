@@ -11,13 +11,16 @@ data, no real paths, no company names. Full derivation and provenance in
 
 ## Why it exists
 
-`abc001_study` and `xyz001_study` are built to exercise Klew's rules — every
-rule fires, every rule has a near-miss, and that is the right shape for a
-rule-coverage fixture. Neither is built to answer a different question: does
-Klew hold up against a study that looks like a real one, end to end —
-protocol through submission package, real document types, a real eCTD shape,
-21 SDTM domains and 9 ADaM datasets built the way a real oncology trial
-builds them?
+`abc001_study` is built to exercise Klew's rules — every rule it covers fires,
+every one has a near-miss, and that is the right shape for a rule-coverage
+fixture. It is not built to answer a different question: does Klew hold up
+against a study that looks like a real one, end to end — protocol through
+submission package, real document types, a real eCTD shape, 21 SDTM domains
+and 9 ADaM datasets built the way a real oncology trial builds them?
+
+(An earlier fixture, `xyz001_study`, fired all 42 rules but was judged too
+synthetic in its own construction to keep — "dummy and dirty" — and was
+removed rather than kept as a compromise between the two goals.)
 
 TUV-001 is that fixture. It is not tuned to fire every rule, and it is not
 tuned to fire none. It is tuned to be plausible, and whatever Klew finds in

@@ -4,7 +4,7 @@
 //!
 //! ```sas
 //! /*--------------------------------------------------------------------
-//!   Study    : XYZ001
+//!   Study    : DEMO001
 //!   Program  : 54_adlb.sas
 //!   Purpose  : Build ADLB in BDS structure.
 //!   Inputs   : SDTM.LB, ADAM.ADSL
@@ -44,7 +44,7 @@ fn loc(source: &str) -> u32 {
 }
 
 const HEADER: &str = "/*----------------------------------------------------------\n\
-                        Study    : XYZ001\n\
+                        Study    : DEMO001\n\
                         Program  : 54_adlb.sas\n\
                         Purpose  : Build ADLB in BDS structure.\n\
                         Author   : Statistical Programming\n\

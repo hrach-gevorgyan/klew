@@ -1,3 +1,0 @@
--- placeholder for RAW.medhist --
-This repository holds no study data. The real dataset is 1655 rows by 12
-variables and arrives from the EDC extract.

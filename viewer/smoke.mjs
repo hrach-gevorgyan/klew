@@ -319,9 +319,10 @@ function run(path) {
   //
   // A link that falls back to the program's summary page looks like a working
   // link until it is clicked — the panel opens, a heading appears, and only a
-  // reader who knew what to expect can tell it is the wrong thing. On xyz001
-  // that was 306 of 1,050 links: source was carried for files with findings
-  // only, while a location is also rendered for a duplicated block, a
+  // reader who knew what to expect can tell it is the wrong thing. On a
+  // full-pipeline study fixture that was 306 of 1,050 links: source was
+  // carried for files with findings only, while a location is also rendered
+  // for a duplicated block, a
   // PROC COMPARE, a macro definition, a graph edge and a broken chain. A
   // further 114 were a second builder, whereRange, that nobody updated.
   const linkFailures = [];

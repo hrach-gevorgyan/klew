@@ -36,9 +36,12 @@ not mistake a green trigger/near-miss pair for a working rule.
 ### The four causes, and what to do about each
 
 **1. Validation against code written to be validated.**
-Run every rule against `xyz001_study` before calling it done. That fixture is
-a whole study, raw extract to submission, and every rule fires on it from a
-cause a clinical programmer would recognise.
+Run every rule against `tuv001_study` before calling it done. That fixture is
+a whole study, protocol through submission, built for plausibility rather
+than rule coverage — whatever it finds is found, not planted. (No fixture
+here currently guarantees every rule fires on a realistic study; that
+coverage property is tracked separately, see `tuv001_study`'s expansion
+plan.)
 
 **2. Nobody read the output as its reader.**
 `.lst` used for both a SAS destination and a clinical listing; `&ORIENT`
@@ -64,7 +67,7 @@ test with a hand-worked expected value.
 The single highest-yield activity. Run it on a rule when it is written, and on
 the whole report before a phase gate.
 
-For each finding on `xyz001_study`:
+For each finding on `tuv001_study`:
 
 1. **Open the code it points at.** Not the rule — the SAS.
 2. **Ask: is this work, or noise?** Would a programmer act on it, or argue
@@ -165,7 +168,7 @@ Run against a genuine sanitized study before each release. Manually review every
 | `klew-sas` | ~90% | Complex, error-prone |
 | `klew-graph` | ~90% | Correctness is invisible if wrong |
 | `klew-metrics` | ~95%, **each measure tested directly** | A wrong measurement looks exactly like a correct rule |
-| `klew-findings` | 100% of rules, **each read as output on `xyz001_study`** | Every rule needs positive + near-miss, and neither finds real defects |
+| `klew-findings` | 100% of rules, **each read as output on `tuv001_study` where it fires there** | Every rule needs positive + near-miss, and neither finds real defects |
 | `klew-report` | ~70% | Rendering, verified manually |
 | `klew-cli` | ~50% | Thin orchestration |
 

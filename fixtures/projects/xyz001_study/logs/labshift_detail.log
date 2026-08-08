@@ -1,7 +1,0 @@
-NOTE: Log redirected here by PROC PRINTTO at 16:52.
-
-NOTE: The data set WORK.GRADED has 39882 observations and 44 variables.
-NOTE: Missing values were generated as a result of performing an operation on
-      missing values.
-      Each place is given by: (Number of times) at (Line):(Column).
-      240 at 61:29

@@ -92,7 +92,7 @@ tuv001_study/
 └── archive/
 ```
 
-Single production-state snapshot — no dev/validation/production environment split modeled, since Klew audits a finished codebase, not a workflow mid-flight (matches `xyz001_study`/`abc001_study`).
+Single production-state snapshot — no dev/validation/production environment split modeled, since Klew audits a finished codebase, not a workflow mid-flight (matches `abc001_study`).
 
 ## 8. Build order
 

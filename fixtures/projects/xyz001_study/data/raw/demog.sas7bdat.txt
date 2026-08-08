@@ -1,3 +1,0 @@
--- placeholder for RAW.demog --
-This repository holds no study data. The real dataset is 412 rows by 31
-variables and arrives from the EDC extract, refreshed at each cut.

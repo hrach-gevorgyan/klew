@@ -172,9 +172,9 @@ pub fn build(input: ReportInput) -> AuditResult {
 /// a finding, a duplicated block, a `PROC COMPARE`, where a macro is defined,
 /// an edge in the graph, a chain that breaks — and the first version of this
 /// carried source for findings alone. The other five silently fell back to the
-/// program's summary page: on `xyz001_study`, 306 of 1,050 location links
-/// opened something that was not the code they named, and each one looked like
-/// a working link until it was clicked.
+/// program's summary page: on a full-pipeline study fixture, 306 of 1,050
+/// location links opened something that was not the code they named, and
+/// each one looked like a working link until it was clicked.
 fn linked_files(result: &AuditResult) -> HashSet<FileId> {
     let mut wanted = HashSet::new();
     let mut add = |span: &klew_model::SourceSpan| {

@@ -3,7 +3,7 @@
 //! ```sas
 //! /* adhoc/2024_02_14_relab_request.sas */
 //! proc export data = adam.adlb
-//!             outfile = "C:\temp\xyz001_relab\adlb_corrected.csv"
+//!             outfile = "C:\temp\demo001_relab\adlb_corrected.csv"
 //!             dbms = csv replace;
 //! run;
 //! ```
@@ -52,7 +52,7 @@ fn an_export_to_a_temp_folder_is_not_a_missing_deliverable() {
     let found = findings(
         "data work.corrected;\n   set adam.adlb;\nrun;\n\n\
          proc export data = work.corrected\n\
-                     outfile = \"C:\\temp\\xyz001_relab\\adlb_corrected.csv\"\n\
+                     outfile = \"C:\\temp\\demo001_relab\\adlb_corrected.csv\"\n\
                      dbms = csv replace;\n\
          run;\n",
     );
@@ -68,7 +68,7 @@ fn an_export_to_a_server_share_is_not_one_either() {
     let found = findings(
         "data work.x;\n   set adam.adlb;\nrun;\n\n\
          proc export data = work.x\n\
-                     outfile = \"\\\\partner-ftp\\incoming\\xyz001_lb.csv\"\n\
+                     outfile = \"\\\\partner-ftp\\incoming\\demo001_lb.csv\"\n\
                      dbms = csv replace;\n\
          run;\n",
     );

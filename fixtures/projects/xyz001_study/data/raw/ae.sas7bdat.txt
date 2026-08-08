@@ -1,3 +1,0 @@
--- placeholder for RAW.ae --
-This repository holds no study data. The real dataset is 2841 rows by 34
-variables and arrives from the EDC extract.

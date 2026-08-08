@@ -2497,8 +2497,8 @@
    * Its own builder rather than whereLink because the label is a range — the
    * size of the block is the point. That separateness is also how it was
    * missed: whereLink learned to open the source and this did not, so 114 rows
-   * on xyz001 went on opening the program's summary page. Whoever adds a third
-   * of these should make it open the code as well. */
+   * on a full-pipeline study fixture went on opening the program's summary
+   * page. Whoever adds a third of these should make it open the code as well. */
   function whereRange(span) {
     var path = (fileById[span.file] || "?").replace(/^.*\//, "");
     var text = path + ":" + span.line_start + "-" + span.line_end;

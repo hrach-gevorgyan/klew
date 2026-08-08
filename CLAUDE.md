@@ -153,7 +153,7 @@ in mind. Every defect ever found here came from one of three things:
 3. grepping for a **shape** across all rules at once
 
 So a rule is not done when its two fixtures pass. It is done when it has been
-run against `xyz001_study` and its output read as a statistical programmer
+run against `tuv001_study` and its output read as a statistical programmer
 would read it — is this row work, or noise? That question has found more
 defects than every other method combined.
 

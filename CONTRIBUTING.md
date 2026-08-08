@@ -90,7 +90,7 @@ understood before code gets built on a misreading.
 `fixtures/rules/` — one that triggers it, one deliberate near-miss that must
 not. The near-miss is the one that actually matters; a trigger fixture alone
 only proves the rule fires on the exact shape its author had in mind. Then
-run it against `fixtures/projects/xyz001_study` — a whole synthetic study —
+run it against `fixtures/projects/tuv001_study` — a whole synthetic study —
 and read the output the way a statistical programmer would: is this row work,
 or noise? That question, and reading a real report by hand, has found more
 real defects in this project's history than every other method combined; a

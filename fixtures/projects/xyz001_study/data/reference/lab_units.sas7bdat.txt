@@ -1,3 +1,0 @@
--- placeholder for REF.lab_units --
-This repository holds no study data. The real dataset is 148 rows by 5
-variables and arrives from the standards group conversion table.

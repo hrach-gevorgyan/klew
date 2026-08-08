@@ -1,3 +1,0 @@
--- placeholder for RAW.visits --
-This repository holds no study data. The real dataset is 3618 rows by 6
-variables and arrives from the EDC extract.

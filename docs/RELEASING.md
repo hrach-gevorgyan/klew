@@ -112,7 +112,7 @@ its own number, and nothing catches that but this checklist.
    `.github/workflows/release.yml`; if either is missing, the workflow
    change didn't do what it was supposed to.
 6. Download at least one binary and actually run it —
-   `klew audit fixtures/projects/xyz001_study` — before calling the release
+   `klew audit fixtures/projects/tuv001_study` — before calling the release
    done. A build succeeding in CI is not the same claim as the artifact
    working; this project's whole testing philosophy (`CLAUDE.md`) is that a
    thing is verified by running it for real, not by trusting the step before

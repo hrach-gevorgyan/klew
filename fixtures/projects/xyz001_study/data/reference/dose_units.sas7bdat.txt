@@ -1,3 +1,0 @@
--- placeholder for REF.dose_units --
-This repository holds no study data. The real dataset is 22 rows by 3
-variables and arrives from the standards group unit table.

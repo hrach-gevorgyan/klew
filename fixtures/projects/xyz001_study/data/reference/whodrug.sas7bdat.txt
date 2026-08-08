@@ -1,3 +1,0 @@
--- placeholder for REF.whodrug --
-This repository holds no study data. The real dataset is 9611 rows by 7
-variables and arrives from WHODrug Global B3 Mar 2024.

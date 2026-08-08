@@ -768,7 +768,7 @@ mod tests {
     fn skeleton() -> AuditResult {
         serde_json::from_str(
             r#"{"schema_version":"0.6.0","klew_version":"0.1.0","generated_at":1770000000,
-                "project":{"root":"c:/studies/xyz001","name":"xyz001","file_count":1,
+                "project":{"root":"c:/studies/demo001","name":"demo001","file_count":1,
                            "scanned_at":0,"code_identity":"","hash_algorithm":""},
                 "files":[],"entities":[],"edges":[],"findings":[],
                 "metrics":{"total_loc":120,"program_count":1,"macro_count":0,
@@ -1146,7 +1146,7 @@ mod tests {
         let mut wb: Xlsx<_> =
             calamine::open_workbook_from_rs(Cursor::new(bytes)).expect("a readable workbook");
         let range = wb.worksheet_range("Summary").expect("the sheet exists");
-        let found = range.rows().any(|row| row.iter().any(|c| c == "xyz001"));
+        let found = range.rows().any(|row| row.iter().any(|c| c == "demo001"));
         assert!(
             found,
             "the study name appears somewhere on the summary sheet"
