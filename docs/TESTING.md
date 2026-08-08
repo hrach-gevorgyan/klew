@@ -37,11 +37,13 @@ not mistake a green trigger/near-miss pair for a working rule.
 
 **1. Validation against code written to be validated.**
 Run every rule against `tuv001_study` before calling it done. That fixture is
-a whole study, protocol through submission, built for plausibility rather
-than rule coverage — whatever it finds is found, not planted. (No fixture
-here currently guarantees every rule fires on a realistic study; that
-coverage property is tracked separately, see `tuv001_study`'s expansion
-plan.)
+a whole study, protocol through submission, built for plausibility first —
+whatever it finds is found, not planted, with one exception: a small,
+documented set of curated real-world cases (`fixtures/projects/tuv001_study/README.md`,
+"Ext-Phase 4") closes the gap to all 42 rules firing, the property
+`xyz001_study` used to hold. Every rule needs positive + near-miss fixtures
+under `fixtures/rules/` *and* to survive contact with a whole study; neither
+alone finds real defects.
 
 **2. Nobody read the output as its reader.**
 `.lst` used for both a SAS destination and a clinical listing; `&ORIENT`
@@ -168,7 +170,7 @@ Run against a genuine sanitized study before each release. Manually review every
 | `klew-sas` | ~90% | Complex, error-prone |
 | `klew-graph` | ~90% | Correctness is invisible if wrong |
 | `klew-metrics` | ~95%, **each measure tested directly** | A wrong measurement looks exactly like a correct rule |
-| `klew-findings` | 100% of rules, **each read as output on `tuv001_study` where it fires there** | Every rule needs positive + near-miss, and neither finds real defects |
+| `klew-findings` | 100% of rules, **each read as output on `tuv001_study`, where every rule fires** | Every rule needs positive + near-miss, and neither finds real defects |
 | `klew-report` | ~70% | Rendering, verified manually |
 | `klew-cli` | ~50% | Thin orchestration |
 

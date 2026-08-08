@@ -1,0 +1,20 @@
+%macro m_visit_window(date=, target=, window=3, partial=N);
+	%local result;
+	%if &partial = Y %then %do;
+		%let result = 1;
+	%end;
+	%else %do;
+		%if %sysevalf(&date ne ., boolean) and %sysevalf(&target ne ., boolean) %then %do;
+			%if %sysfunc(abs(%sysevalf(&date - &target))) <= &window %then %do;
+				%let result = 1;
+			%end;
+			%else %do;
+				%let result = 0;
+			%end;
+		%end;
+		%else %do;
+			%let result = 0;
+		%end;
+	%end;
+	&result
+%mend m_visit_window;

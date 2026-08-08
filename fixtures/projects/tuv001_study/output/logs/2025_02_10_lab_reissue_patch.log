@@ -1,0 +1,38 @@
+NOTE: Copyright (c) 2016-2023 SAS Institute Inc.  Cary, NC, USA.
+NOTE: SAS (r) Proprietary Software 9.4 (TS1M8)
+1  %include "pgm/config/study_setup.sas";
+2
+3  options missing='.';
+4
+5  data work.lb_preview;
+6  	set sdtm.lb (obs=20);
+7  run;
+NOTE: There were 20 observations read from the data set SDTM.LB.
+NOTE: The data set WORK.LB_PREVIEW has 20 observations and 25 variables.
+8
+9  data sdtm.lb;
+10  	set sdtm.lb;
+11  	if usubjid = "TUV-001-0044-01" and lbtestcd = "ALT" then lbstresn = 42;
+12  run;
+NOTE: There were 10000 observations read from the data set SDTM.LB.
+NOTE: The data set SDTM.LB has 10000 observations and 25 variables.
+13
+14  data work.recheck;
+15  	merge sdtm.ex sdtm.dm;
+16  run;
+NOTE: MERGE statement has more than one data set with repeats of BY values.
+NOTE: There were 5400 observations read from the data set SDTM.EX.
+NOTE: There were 450 observations read from the data set SDTM.DM.
+NOTE: The data set WORK.RECHECK has 5400 observations and 36 variables.
+17
+18  proc sort data=work.recheck;
+19  	by usubjid;
+20  run;
+21
+22  proc sort data=work.recheck;
+23  	by usubjid;
+24  run;
+25
+26  proc sort;
+27  	by usubjid;
+28  run;

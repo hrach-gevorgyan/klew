@@ -1,0 +1,14 @@
+NOTE: Copyright (c) 2016-2023 SAS Institute Inc.  Cary, NC, USA.
+NOTE: SAS (r) Proprietary Software 9.4 (TS1M8)
+1  %include "pgm/config/study_setup.sas";
+NOTE: %INCLUDE (level 1) file pgm/config/study_setup.sas is file pgm/config/study_setup.sas.
+NOTE: There were 1800 observations read from the data set RAW.AE.
+NOTE: The data set WORK.AE_RECODE has 1800 observations and 4 variables.
+NOTE: DATA statement used (Total process time):
+      real time           0.09 seconds
+      cpu time            0.07 seconds
+
+NOTE: There were 1800 observations read from the data set WORK.AE_RECODE.
+NOTE: PROCEDURE FREQ used (Total process time):
+      real time           0.03 seconds
+      cpu time            0.02 seconds

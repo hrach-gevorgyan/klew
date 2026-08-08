@@ -1,0 +1,17 @@
+NOTE: Copyright (c) 2016-2023 SAS Institute Inc.  Cary, NC, USA.
+NOTE: SAS (r) Proprietary Software 9.4 (TS1M8)
+1  %include "pgm/config/study_setup.sas";
+2
+3  proc freq data=sdtm.dm;
+4  	tables siteid;
+5  run;
+NOTE: There were 450 observations read from the data set SDTM.DM.
+NOTE: PROCEDURE FREQ used (Total process time):
+      real time           0.02 seconds
+      cpu time            0.01 seconds
+
+6
+7  title "Sites Query Status - As Of Today's Cut;
+WARNING: The quoted string currently being processed has become more than
+         262 characters long.  Either the closing quote is missing or the
+         string is too long.

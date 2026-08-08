@@ -1,0 +1,11 @@
+NOTE: Copyright (c) 2016-2023 SAS Institute Inc.  Cary, NC, USA.
+NOTE: SAS (r) Proprietary Software 9.4 (TS1M8)
+1  %include "pgm/qc/adam/qc_adcm.sas";
+NOTE: %INCLUDE (level 1) file pgm/qc/adam/qc_adcm.sas is file pgm/qc/adam/qc_adcm.sas.
+NOTE: The data set QC.ADCM has 2200 observations and 2 variables.
+NOTE: There were 2200 observations read from the data set WORK.PROD.
+NOTE: There were 2200 observations read from the data set WORK.QC.
+NOTE: No unequal values were found. All values compared are exactly equal.
+NOTE: PROCEDURE COMPARE used (Total process time):
+      real time           0.04 seconds
+      cpu time            0.03 seconds

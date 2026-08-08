@@ -1,16 +1,24 @@
-//! TUV-001 is the realistic-study fixture — built for plausibility, not rule
-//! coverage, so it does not fit `coverage.rs`'s "every rule fires" pattern,
-//! and at 80 programs / 84 WORK datasets it is too large to hand-trace into
-//! an exact `golden.rs` graph the way `simple_study`/`clean_study` are.
+//! TUV-001 is the realistic-study fixture — built for plausibility first, not
+//! rule coverage. As of Ext-Phase 4 it also carries the coverage property
+//! `xyz001_study` used to: every rule fires on it, each from a cause a
+//! clinical programmer would recognise (README.md "Documented quirks" says
+//! which). Unlike xyz001, coverage was not the starting design — it is what
+//! filling in every gap the realistic build was missing (a driver, logs,
+//! more QC, adhoc and archive clutter, a handful of curated real-world
+//! mistakes) happened to add up to.
 //!
-//! What it needs instead is a tripwire: a human read the report once
-//! (`fixtures/projects/tuv001_study/README.md` documents each finding's
-//! cause) and this test freezes that read so a rule breaking, or a fixture
-//! edit changing the code, is caught instead of drifting unnoticed. A count
-//! changing here is not necessarily wrong — it means go re-read the report
-//! and update both this test and the README together.
+//! At 90 programs / 89 WORK datasets it is still too large to hand-trace
+//! into an exact `golden.rs` graph the way `simple_study`/`clean_study` are,
+//! so this file does two jobs instead: the coverage tests below (adopted
+//! from the deleted `coverage.rs`, which audited `xyz001_study` the same
+//! way) and a count-drift tripwire. A count changing here is not
+//! necessarily wrong — it means go re-read the report and update both this
+//! test and the README together.
 
-use std::{collections::BTreeMap, path::PathBuf};
+use std::{
+    collections::{BTreeMap, BTreeSet},
+    path::PathBuf,
+};
 
 use klew_model::Severity;
 
@@ -40,10 +48,56 @@ fn audit() -> klew_model::AuditResult {
             include_snippets: false,
             now: 0,
             reviews: Default::default(),
+            // LOG001/LOG003 only run where Klew is given a log directory —
+            // omitting this silently drops two of the 42 rules from the
+            // coverage test below, which is exactly the gap that made this
+            // test disagree with a real `klew audit ... --logs ...` run
+            // the first time Ext-Phase 4 was checked.
             logs: Some(root.join("output/logs")),
             other_paths: other,
         },
     )
+}
+
+#[test]
+fn every_rule_fires_somewhere_in_a_real_study() {
+    let report = audit();
+    let fired: BTreeSet<&str> = report.findings.iter().map(|f| f.rule.as_str()).collect();
+    let registered: BTreeSet<&str> = report.checks.iter().map(|c| c.rule.as_str()).collect();
+
+    let silent: Vec<&&str> = registered.difference(&fired).collect();
+
+    assert!(
+        silent.is_empty(),
+        "{} of {} rules produce nothing on tuv001_study: {:?}\n\
+         Either the study needs the case planted, or the rule has stopped working.",
+        silent.len(),
+        registered.len(),
+        silent
+    );
+}
+
+#[test]
+fn no_check_is_skipped_on_a_study_that_has_everything() {
+    // tuv001_study has a driver, logs, listings, comparisons and an output
+    // folder, so nothing here has an excuse to say it could not look.
+    let report = audit();
+    let skipped: Vec<(&str, &str)> = report
+        .checks
+        .iter()
+        .filter_map(|c| {
+            c.skipped_because
+                .as_deref()
+                .map(|why| (c.rule.as_str(), why))
+        })
+        .collect();
+
+    assert!(
+        skipped.is_empty(),
+        "{} check(s) reported as skipped on a study with everything they need: {:?}",
+        skipped.len(),
+        skipped
+    );
 }
 
 #[test]
@@ -55,67 +109,49 @@ fn baseline_finding_counts_have_not_drifted() {
         *by_severity.entry(finding.severity).or_default() += 1;
     }
 
-    // README.md "Current baseline": 1 Critical, 3 High, 3 Low, verified by hand
-    // this session against each finding's evidence.
+    // README.md "Current baseline", counting both Problems and Limitations
+    // (report.findings holds both). 37 Problems (7 Critical/9 High/10
+    // Medium/9 Low/2 Info) + 6 Limitations (1 High/2 Medium/3 Info) = 43.
     assert_eq!(
         by_severity.get(&Severity::Critical).copied().unwrap_or(0),
-        1,
-        "Critical count drifted from the README-documented baseline (SAFE002 \
-         on the submission-package reference-copy programs)"
+        7,
+        "Critical count drifted from the README-documented baseline"
     );
     assert_eq!(
         by_severity.get(&Severity::High).copied().unwrap_or(0),
-        3,
-        "High count drifted from the README-documented baseline (DUP001 + \
-         QC020 + RUN001 on the submission-package reference copies, which \
-         have no log because they are never executed as part of this study)"
-    );
-    assert_eq!(
-        by_severity.get(&Severity::Low).copied().unwrap_or(0),
-        3,
-        "Low count drifted from the README-documented baseline (an UnsafeMerge \
-         + DEAD001 on the not-yet-called m_pct macro + DEAD004 on QC and the \
-         submission-package reference copies, none of which any driver reaches)"
+        10,
+        "High count drifted from the README-documented baseline"
     );
     assert_eq!(
         by_severity.get(&Severity::Medium).copied().unwrap_or(0),
-        3,
-        "Medium count drifted from the README-documented baseline (RISK001 on \
-         ADAM.ADAE's and SDTM.DM's fan-in, plus FMT001 on the archived $RSF \
-         typo vs. the current, fixed catalog)"
+        12,
+        "Medium count drifted from the README-documented baseline"
     );
-    // TRACE004 ("18 starting inputs to this study") is a Limitation, not a
-    // Problem — Klew reporting what it could not follow, not a defect. It is
-    // still one entry in `report.findings` alongside the four Problems above.
+    assert_eq!(
+        by_severity.get(&Severity::Low).copied().unwrap_or(0),
+        9,
+        "Low count drifted from the README-documented baseline"
+    );
     assert_eq!(
         by_severity.get(&Severity::Info).copied().unwrap_or(0),
-        1,
-        "Info count drifted from the README-documented baseline (TRACE004, \
-         the study's external inputs)"
+        5,
+        "Info count drifted from the README-documented baseline"
     );
-
-    let rules: BTreeMap<&str, usize> = report.findings.iter().fold(BTreeMap::new(), |mut m, f| {
-        *m.entry(f.rule.as_str()).or_default() += 1;
-        m
-    });
     assert_eq!(
-        rules.keys().copied().collect::<Vec<_>>(),
-        vec![
-            "DEAD001", "DEAD004", "DUP001", "FMT001", "QC020", "RISK001", "RUN001", "SAFE002",
-            "SAFE011", "TRACE004"
-        ],
-        "the set of rules firing on tuv001_study changed — re-read the report \
-         (README.md \"Documented quirks\") before updating this list"
+        report.findings.len(),
+        43,
+        "total finding count drifted from the README-documented baseline"
     );
 }
 
 #[test]
-fn unknown_construct_diagnostics_are_only_the_documented_gap() {
-    // README.md "docs/SAS-PARSING.md overclaims KNOWN_PROCS": LIFETEST, PHREG
-    // and SGPLOT are not in klew-sas's KNOWN_PROCS table, and TUV-001's
-    // survival-analysis programs use all three. 16 diagnostics, verified by
-    // hand this session. Any other UnknownConstruct here is a new gap, not
-    // this one — investigate before touching the count.
+fn unknown_construct_diagnostics_are_documented() {
+    // README.md "Documented quirks": 16 of these are the LIFETEST/PHREG/
+    // SGPLOT KNOWN_PROCS gap. The other 6 are Ext-Phase 4's own planted
+    // cases (SAFE020's implicit _LAST_, MAINT001's m_table_shell.sas
+    // reading unresolved macro parameters, and TRACE001/TRACE005's
+    // qc_by_control_table.sas) — expected, not a new gap, because those
+    // rules are documented as built on exactly these diagnostics.
     let report = audit();
 
     let unknown_construct: Vec<&klew_model::ParseDiagnostic> = report
@@ -124,20 +160,40 @@ fn unknown_construct_diagnostics_are_only_the_documented_gap() {
         .filter(|d| d.kind == klew_model::DiagnosticKind::UnknownConstruct)
         .collect();
 
+    let known_gap = ["PROC LIFETEST", "PROC PHREG", "PROC SGPLOT"];
+    let planted = [
+        "PROC SORT names no input dataset",
+        "&dest",
+        "&data",
+        "&outds",
+        "&srcds",
+        "code generated at run time",
+    ];
+
     for d in &unknown_construct {
-        let is_documented_gap = ["PROC LIFETEST", "PROC PHREG", "PROC SGPLOT"]
+        let is_documented = known_gap
             .iter()
-            .any(|proc| d.message.contains(proc));
+            .chain(planted.iter())
+            .any(|phrase| d.message.contains(phrase));
         assert!(
-            is_documented_gap,
-            "unexpected UnknownConstruct not covered by the README's \
-             LIFETEST/PHREG/SGPLOT gap: {}",
+            is_documented,
+            "unexpected UnknownConstruct not covered by any documented case: {}",
             d.message
         );
     }
     assert_eq!(
         unknown_construct.len(),
-        16,
+        22,
         "UnknownConstruct diagnostic count drifted from the README baseline"
+    );
+
+    let unterminated = report
+        .diagnostics
+        .iter()
+        .filter(|d| d.kind == klew_model::DiagnosticKind::UnterminatedString)
+        .count();
+    assert_eq!(
+        unterminated, 1,
+        "RISK005's unclosed-quote case (pgm/adhoc/2024_11_20_query_status_check.sas) drifted"
     );
 }

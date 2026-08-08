@@ -1,0 +1,11 @@
+NOTE: Copyright (c) 2016-2023 SAS Institute Inc.  Cary, NC, USA.
+NOTE: SAS (r) Proprietary Software 9.4 (TS1M8)
+1  %include "pgm/qc/qc_by_control_table.sas";
+NOTE: %INCLUDE (level 1) file pgm/qc/qc_by_control_table.sas is file pgm/qc/qc_by_control_table.sas.
+NOTE: The data set WORK.CONTROL has 1 observations and 2 variables.
+NOTE: The data set QC.AECHK has 1800 observations and 35 variables.
+NOTE: There were 60 CALL EXECUTE routines used to queue statements for
+      execution.
+NOTE: PROCEDURE FREQ used (Total process time):
+      real time           0.61 seconds
+      cpu time            0.48 seconds
