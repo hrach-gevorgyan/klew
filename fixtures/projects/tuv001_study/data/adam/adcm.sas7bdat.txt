@@ -1,0 +1,2 @@
+-- placeholder for ADAM.ADCM --
+This repository holds no study data. The real dataset is 2200 rows by 25 variables and is built by pgm/adam/adcm.sas

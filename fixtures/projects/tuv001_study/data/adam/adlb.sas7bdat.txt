@@ -1,0 +1,2 @@
+-- placeholder for ADAM.ADLB --
+This repository holds no study data. The real dataset is 10000 rows by 35 variables and is built by pgm/adam/adlb.sas

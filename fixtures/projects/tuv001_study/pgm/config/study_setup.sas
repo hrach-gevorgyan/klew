@@ -7,7 +7,7 @@
 %let studyid = TUV-001;
 %let cutoffdt = 15FEB2025;
 
-libname raw  "data/raw";
+libname raw  "data/raw" access=readonly;
 libname sdtm "data/sdtm";
 libname adam "data/adam";
 

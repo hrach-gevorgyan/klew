@@ -1,0 +1,10 @@
+NOTE: Copyright (c) 2016-2023 SAS Institute Inc.  Cary, NC, USA.
+NOTE: SAS (r) Proprietary Software 9.4 (TS1M8)
+1  %include "pgm/drivers/run_all.sas";
+NOTE: %INCLUDE (level 1) file pgm/drivers/run_all.sas is file pgm/drivers/run_all.sas.
+NOTE: %INCLUDE (level 2) file pgm/drivers/run_sdtm.sas is file pgm/drivers/run_sdtm.sas.
+NOTE: %INCLUDE (level 2) file pgm/drivers/run_adam.sas is file pgm/drivers/run_adam.sas.
+NOTE: %INCLUDE (level 2) file pgm/drivers/run_tfl.sas is file pgm/drivers/run_tfl.sas.
+NOTE: DATA statement used (Total process time):
+      real time           4.61 seconds
+      cpu time            3.58 seconds

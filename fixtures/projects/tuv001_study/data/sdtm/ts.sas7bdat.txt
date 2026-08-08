@@ -1,0 +1,2 @@
+-- placeholder for SDTM.TS --
+This repository holds no study data. The real dataset is 40 rows by 4 variables and is built by pgm/sdtm/ts.sas

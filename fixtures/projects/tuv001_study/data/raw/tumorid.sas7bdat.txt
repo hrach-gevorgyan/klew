@@ -1,0 +1,2 @@
+-- placeholder for RAW.TUMORID --
+This repository holds no study data. The real dataset is 1500 rows by 8 variables and arrives from the EDC extract, baseline lesion identification

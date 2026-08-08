@@ -1,0 +1,14 @@
+NOTE: Copyright (c) 2016-2023 SAS Institute Inc.  Cary, NC, USA.
+NOTE: SAS (r) Proprietary Software 9.4 (TS1M8)
+1  %include "pgm/qc/sdtm/qc_dm.sas";
+NOTE: %INCLUDE (level 1) file pgm/qc/sdtm/qc_dm.sas is file pgm/qc/sdtm/qc_dm.sas.
+NOTE: The data set QC.DM has 450 observations and 12 variables.
+NOTE: DATA statement used (Total process time):
+      real time           0.06 seconds
+      cpu time            0.04 seconds
+
+NOTE: There were 450 observations read from the data set WORK.PROD.
+NOTE: PROCEDURE COMPARE used (Total process time):
+      real time           0.05 seconds
+      cpu time            0.03 seconds
+

@@ -1,0 +1,2 @@
+-- placeholder for SDTM.SUPPAE --
+This repository holds no study data. The real dataset is 600 rows by 10 variables and is built by pgm/sdtm/suppae.sas

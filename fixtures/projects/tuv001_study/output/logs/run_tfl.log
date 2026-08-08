@@ -1,0 +1,34 @@
+NOTE: Copyright (c) 2016-2023 SAS Institute Inc.  Cary, NC, USA.
+NOTE: SAS (r) Proprietary Software 9.4 (TS1M8)
+1  %include "pgm/drivers/run_tfl.sas";
+NOTE: %INCLUDE (level 1) file pgm/drivers/run_tfl.sas is file pgm/drivers/run_tfl.sas.
+NOTE: Writing RTF Body file: output/tables/t_14_1_1_disposition.rtf
+NOTE: Writing RTF Body file: output/tables/t_14_1_2_demog.rtf
+NOTE: Writing RTF Body file: output/tables/t_14_1_4_popn.rtf
+NOTE: Writing RTF Body file: output/tables/t_14_2_1_pfs.rtf
+NOTE: Writing RTF Body file: output/figures/f_14_2_1_km_pfs.rtf
+NOTE: Writing RTF Body file: output/tables/t_14_2_2_os.rtf
+NOTE: Writing RTF Body file: output/figures/f_14_2_2_km_os.rtf
+NOTE: Writing RTF Body file: output/tables/t_14_2_3_orr.rtf
+NOTE: Writing RTF Body file: output/tables/t_14_2_4_dor.rtf
+NOTE: Writing RTF Body file: output/tables/t_14_2_5_subgroup_pfs.rtf
+NOTE: Writing RTF Body file: output/figures/f_14_2_5_forest_pfs.rtf
+NOTE: Writing RTF Body file: output/tables/t_14_2_6_bestchg.rtf
+NOTE: Writing RTF Body file: output/figures/f_14_2_6_waterfall.rtf
+NOTE: Writing RTF Body file: output/tables/t_14_3_1_ae_overall.rtf
+NOTE: Writing RTF Body file: output/tables/t_14_3_2_ae_socpt.rtf
+NOTE: Writing RTF Body file: output/tables/t_14_3_3_ae_grade.rtf
+NOTE: Writing RTF Body file: output/tables/t_14_3_4_ae_related.rtf
+NOTE: Writing RTF Body file: output/tables/t_14_3_5_ae_serious.rtf
+NOTE: Writing RTF Body file: output/tables/t_14_3_6_ae_discont.rtf
+NOTE: Writing RTF Body file: output/tables/t_14_3_7_deaths.rtf
+NOTE: Writing RTF Body file: output/tables/t_14_3_8_lab_shift.rtf
+NOTE: Writing RTF Body file: output/tables/t_14_3_9_vs_summary.rtf
+NOTE: Writing RTF Body file: output/tables/t_14_3_10_ecg_qtc.rtf
+NOTE: Writing RTF Body file: output/listings/l_16_2_1_discont.rtf
+NOTE: Writing RTF Body file: output/listings/l_16_2_4_1_conmeds.rtf
+NOTE: Writing RTF Body file: output/listings/l_16_2_7_1_sae.rtf
+NOTE: Writing RTF Body file: output/listings/l_16_2_7_2_deaths.rtf
+NOTE: PROCEDURE REPORT used (Total process time):
+      real time           2.14 seconds
+      cpu time            1.68 seconds

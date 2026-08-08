@@ -50,22 +50,29 @@ docs/
   protocol/  sap/  ib/  dmp/  crf/        8 real PDFs
 pgm/
   config/    study_setup.sas, study_formats.sas
+  macros/    m_assert_exists.sas, m_pct.sas — a small shared-macro library,
+             not one macro per program the way the SDTM/ADaM layers are
+  drivers/   run_sdtm.sas, run_adam.sas, run_tfl.sas, run_all.sas —
+             QC is deliberately not called from any driver, see below
   sdtm/      21 domains — DM, SE, SV, EX, CM, AE, DS, MH, LB, VS, EG, SC,
              TU, TR, RS, TA, TE, TI, TV, TS, SUPPAE
   adam/      9 datasets — ADSL, ADAE, ADVS, ADLB, ADEG, ADCM, ADEX, ADTTE, ADRS
   tfl/       27 programs — ~26 ICH E3-numbered tables, listings and figures
   qc/{sdtm,adam,tfl}/   independent-programming QC, not double-run of the same code
 data/
-  raw/  sdtm/  adam/  qc/
+  raw/  sdtm/  adam/  qc/   placeholder stubs only — see data/README.md
 output/
+  logs/      one .log per program that a driver actually runs
+  tables/  listings/  figures/   the RTF deliverables the TFL layer writes
 submission/          eCTD package, assembled last — see "Submission package" below
 ```
 
 ## Documented quirks
 
-Three things surfaced while building this that are Klew behavior, not study
-authoring mistakes — each was verified before being left in, and none should
-be "fixed" by editing the fixture to make the finding disappear.
+Several things surfaced while building this that are Klew behavior, or
+deliberate real-world study structure, not authoring mistakes — each was
+verified before being left in, and none should be "fixed" by editing the
+fixture to make the finding disappear.
 
 ### `docs/SAS-PARSING.md` overclaims `KNOWN_PROCS`
 
@@ -121,8 +128,36 @@ consistent with how every other quirk found while building this fixture
 (the `LIFETEST`/`PHREG`/`SGPLOT` gap above, `QC020`'s `ID`/`VAR` behavior)
 was handled.
 
+### `RUN001` on the three submission-package reference programs
+
+The same three copies from the SAFE002/DUP001 case above have no `.log` in
+`output/logs/` — correctly. They are reference copies included in the
+submission package to show FDA reviewers the exact code that built the
+datasets; nothing in this study's own batch process ever executes them
+standalone, so there is no log for them to have. A log appearing for these
+would be the actual red flag — it would mean something ran a program that is
+supposed to be a static, submitted artifact.
+
+### `DEAD001` on `pgm/macros/m_pct.sas`
+
+`m_pct` (the `n (pct%)` display-string macro) is in the shared library and
+not yet called by anything — a genuine, ordinary state for a utility macro
+library: added ahead of the table that will need it, not after. Left
+visible rather than deleted or force-fed a call site just to silence the
+finding; a later phase gives it one.
+
+### `DEAD004` on the QC programs and the submission-package reference copies
+
+7 programs `pgm/drivers/run_all.sas` never reaches: the 4 independent QC
+programs (`qc_dm`, `qc_adsl`, `qc_adtte`, `qc_t_14_2_1_pfs`) and the 3
+submission-package reference copies. Both are correct exclusions, not gaps
+in the driver — QC runs on its own schedule, independently of production
+(the point of independent programming is that it does *not* share a run
+path with what it is checking), and the submission copies are static
+artifacts by design, per the RUN001 entry above.
+
 ## Current baseline
 
-66 programs read, 51 datasets in libraries, 78 in WORK. 4 things to fix (1
-Critical, 2 High, 1 Low) plus 16 notes (the `UnknownConstruct` diagnostics
-above) — all three explained above, nothing else.
+72 programs read, 51 datasets in libraries, 78 in WORK. 7 things to fix (1
+Critical, 3 High, 3 Low) plus 16 notes (the `UnknownConstruct` diagnostics
+above) — every one explained above, nothing else.

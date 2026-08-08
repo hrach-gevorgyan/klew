@@ -1,0 +1,2 @@
+-- placeholder for RAW.BICR_TUMORMEAS --
+This repository holds no study data. The real dataset is 8000 rows by 12 variables and arrives from the imaging CRO (BICR vendor transfer)

@@ -1,0 +1,2 @@
+-- placeholder for SDTM.EX --
+This repository holds no study data. The real dataset is 5400 rows by 10 variables and is built by pgm/sdtm/ex.sas

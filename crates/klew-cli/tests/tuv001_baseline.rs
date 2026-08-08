@@ -1,6 +1,6 @@
 //! TUV-001 is the realistic-study fixture — built for plausibility, not rule
 //! coverage, so it does not fit `coverage.rs`'s "every rule fires" pattern,
-//! and at 66 programs / 78 WORK datasets it is too large to hand-trace into
+//! and at 72 programs / 78 WORK datasets it is too large to hand-trace into
 //! an exact `golden.rs` graph the way `simple_study`/`clean_study` are.
 //!
 //! What it needs instead is a tripwire: a human read the report once
@@ -23,8 +23,14 @@ fn fixture() -> PathBuf {
 fn audit() -> klew_model::AuditResult {
     let root = fixture();
     let (files, other, _) = klew_cli::discover::discover_all(&root);
-    let config = klew_cli::config::Config::load_from_project(&root)
+    let mut config = klew_cli::config::Config::load_from_project(&root)
         .expect("tuv001_study has no klew.toml, so this is the documented default config");
+
+    // Mirrors `pipeline::run`: several rules (RUN001 among them) are only
+    // correct once they know which folder is which, and the raw default
+    // config's layout is unresolved until this runs.
+    let sas_paths: Vec<String> = files.iter().map(|f| f.path.clone()).collect();
+    config.layout = klew_cli::layout::resolve(&config.layout, &sas_paths, &other);
 
     klew_cli::audit::run(
         &root,
@@ -34,7 +40,7 @@ fn audit() -> klew_model::AuditResult {
             include_snippets: false,
             now: 0,
             reviews: Default::default(),
-            logs: None,
+            logs: Some(root.join("output/logs")),
             other_paths: other,
         },
     )
@@ -49,7 +55,7 @@ fn baseline_finding_counts_have_not_drifted() {
         *by_severity.entry(finding.severity).or_default() += 1;
     }
 
-    // README.md "Current baseline": 1 Critical, 2 High, 1 Low, verified by hand
+    // README.md "Current baseline": 1 Critical, 3 High, 3 Low, verified by hand
     // this session against each finding's evidence.
     assert_eq!(
         by_severity.get(&Severity::Critical).copied().unwrap_or(0),
@@ -59,13 +65,17 @@ fn baseline_finding_counts_have_not_drifted() {
     );
     assert_eq!(
         by_severity.get(&Severity::High).copied().unwrap_or(0),
-        2,
-        "High count drifted from the README-documented baseline (DUP001 + QC020)"
+        3,
+        "High count drifted from the README-documented baseline (DUP001 + \
+         QC020 + RUN001 on the submission-package reference copies, which \
+         have no log because they are never executed as part of this study)"
     );
     assert_eq!(
         by_severity.get(&Severity::Low).copied().unwrap_or(0),
-        1,
-        "Low count drifted from the README-documented baseline (an UnsafeMerge)"
+        3,
+        "Low count drifted from the README-documented baseline (an UnsafeMerge \
+         + DEAD001 on the not-yet-called m_pct macro + DEAD004 on QC and the \
+         submission-package reference copies, none of which any driver reaches)"
     );
     assert_eq!(
         by_severity.get(&Severity::Medium).copied().unwrap_or(0),
@@ -88,7 +98,7 @@ fn baseline_finding_counts_have_not_drifted() {
     });
     assert_eq!(
         rules.keys().copied().collect::<Vec<_>>(),
-        vec!["DUP001", "QC020", "SAFE002", "SAFE011", "TRACE004"],
+        vec!["DEAD001", "DEAD004", "DUP001", "QC020", "RUN001", "SAFE002", "SAFE011", "TRACE004"],
         "the set of rules firing on tuv001_study changed — re-read the report \
          (README.md \"Documented quirks\") before updating this list"
     );

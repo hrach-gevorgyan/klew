@@ -1,0 +1,2 @@
+-- placeholder for RAW.CONMEDS --
+This repository holds no study data. The real dataset is 2200 rows by 12 variables and arrives from the EDC extract

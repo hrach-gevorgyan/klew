@@ -1,0 +1,2 @@
+-- placeholder for RAW.EXPOSURE --
+This repository holds no study data. The real dataset is 5400 rows by 8 variables and arrives from the EDC extract, one row per dosing record

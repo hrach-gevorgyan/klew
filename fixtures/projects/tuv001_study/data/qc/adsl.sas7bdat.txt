@@ -1,0 +1,2 @@
+-- placeholder for QC.ADSL --
+This repository holds no study data. The real dataset is 450 rows by 3 variables and is built by pgm/qc/adam/qc_adsl.sas

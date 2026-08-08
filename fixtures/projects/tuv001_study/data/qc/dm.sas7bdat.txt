@@ -1,0 +1,2 @@
+-- placeholder for QC.DM --
+This repository holds no study data. The real dataset is 450 rows by 12 variables and is built by pgm/qc/sdtm/qc_dm.sas

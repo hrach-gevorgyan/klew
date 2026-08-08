@@ -1,0 +1,2 @@
+-- placeholder for RAW.LABS --
+This repository holds no study data. The real dataset is 10000 rows by 15 variables and arrives from the central lab vendor

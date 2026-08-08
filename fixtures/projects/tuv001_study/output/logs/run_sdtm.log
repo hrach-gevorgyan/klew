@@ -1,0 +1,28 @@
+NOTE: Copyright (c) 2016-2023 SAS Institute Inc.  Cary, NC, USA.
+NOTE: SAS (r) Proprietary Software 9.4 (TS1M8)
+1  %include "pgm/drivers/run_sdtm.sas";
+NOTE: %INCLUDE (level 1) file pgm/drivers/run_sdtm.sas is file pgm/drivers/run_sdtm.sas.
+NOTE: The data set SDTM.DM has 450 observations and 28 variables.
+NOTE: The data set SDTM.SE has 5400 observations and 6 variables.
+NOTE: The data set SDTM.EX has 5400 observations and 10 variables.
+NOTE: The data set SDTM.AE has 1800 observations and 35 variables.
+NOTE: The data set SDTM.SUPPAE has 600 observations and 10 variables.
+NOTE: The data set SDTM.CM has 2200 observations and 22 variables.
+NOTE: The data set SDTM.DS has 450 observations and 12 variables.
+NOTE: The data set SDTM.EG has 2700 observations and 20 variables.
+NOTE: The data set SDTM.LB has 10000 observations and 25 variables.
+NOTE: The data set SDTM.MH has 1500 observations and 18 variables.
+NOTE: The data set SDTM.RS has 5400 observations and 16 variables.
+NOTE: The data set SDTM.SC has 450 observations and 10 variables.
+NOTE: The data set SDTM.SV has 5400 observations and 8 variables.
+NOTE: The data set SDTM.VS has 3600 observations and 18 variables.
+NOTE: The data set SDTM.TA has 10 observations and 8 variables.
+NOTE: The data set SDTM.TE has 4 observations and 10 variables.
+NOTE: The data set SDTM.TI has 30 observations and 10 variables.
+NOTE: The data set SDTM.TR has 16000 observations and 16 variables.
+NOTE: The data set SDTM.TS has 40 observations and 4 variables.
+NOTE: The data set SDTM.TU has 1500 observations and 14 variables.
+NOTE: The data set SDTM.TV has 15 observations and 8 variables.
+NOTE: DATA statement used (Total process time):
+      real time           1.42 seconds
+      cpu time            1.10 seconds

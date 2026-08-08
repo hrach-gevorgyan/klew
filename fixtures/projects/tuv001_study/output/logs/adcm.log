@@ -1,0 +1,9 @@
+NOTE: Copyright (c) 2016-2023 SAS Institute Inc.  Cary, NC, USA.
+NOTE: SAS (r) Proprietary Software 9.4 (TS1M8)
+1  %include "pgm/adam/adcm.sas";
+NOTE: %INCLUDE (level 1) file pgm/adam/adcm.sas is file pgm/adam/adcm.sas.
+NOTE: The data set ADAM.ADCM has 2200 observations and 25 variables.
+NOTE: DATA statement used (Total process time):
+      real time           0.06 seconds
+      cpu time            0.04 seconds
+

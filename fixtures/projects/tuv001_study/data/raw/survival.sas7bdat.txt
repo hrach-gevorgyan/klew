@@ -1,0 +1,2 @@
+-- placeholder for RAW.SURVIVAL --
+This repository holds no study data. The real dataset is 1800 rows by 8 variables and arrives from the EDC survival follow-up form

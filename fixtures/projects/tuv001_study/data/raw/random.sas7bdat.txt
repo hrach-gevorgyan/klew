@@ -1,0 +1,2 @@
+-- placeholder for RAW.RANDOM --
+This repository holds no study data. The real dataset is 450 rows by 6 variables and arrives from the IWRS randomization system

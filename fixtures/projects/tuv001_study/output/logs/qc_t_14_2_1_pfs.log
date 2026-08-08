@@ -1,0 +1,6 @@
+NOTE: Copyright (c) 2016-2023 SAS Institute Inc.  Cary, NC, USA.
+NOTE: SAS (r) Proprietary Software 9.4 (TS1M8)
+1  %include "pgm/qc/tfl/qc_t_14_2_1_pfs.sas";
+NOTE: %INCLUDE (level 1) file pgm/qc/tfl/qc_t_14_2_1_pfs.sas is file pgm/qc/tfl/qc_t_14_2_1_pfs.sas.
+NOTE: Writing HTML Body file: output/tables/qc_t_14_2_1_pfs.rtf
+NOTE: The file output/tables/qc_t_14_2_1_pfs.rtf is in a format that is native to this platform.

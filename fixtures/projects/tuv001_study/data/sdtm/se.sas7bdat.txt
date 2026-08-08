@@ -1,0 +1,2 @@
+-- placeholder for SDTM.SE --
+This repository holds no study data. The real dataset is 5400 rows by 6 variables and is built by pgm/sdtm/se.sas

@@ -1,0 +1,2 @@
+-- placeholder for ADAM.ADRS --
+This repository holds no study data. The real dataset is 450 rows by 18 variables and is built by pgm/adam/adrs.sas

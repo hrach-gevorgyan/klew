@@ -1,0 +1,2 @@
+-- placeholder for ADAM.ADVS --
+This repository holds no study data. The real dataset is 3600 rows by 25 variables and is built by pgm/adam/advs.sas

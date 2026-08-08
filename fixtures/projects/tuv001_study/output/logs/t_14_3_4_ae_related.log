@@ -1,0 +1,6 @@
+NOTE: Copyright (c) 2016-2023 SAS Institute Inc.  Cary, NC, USA.
+NOTE: SAS (r) Proprietary Software 9.4 (TS1M8)
+1  %include "pgm/tfl/t_14_3_4_ae_related.sas";
+NOTE: %INCLUDE (level 1) file pgm/tfl/t_14_3_4_ae_related.sas is file pgm/tfl/t_14_3_4_ae_related.sas.
+NOTE: Writing HTML Body file: output/tables/t_14_3_4_ae_related.rtf
+NOTE: The file output/tables/t_14_3_4_ae_related.rtf is in a format that is native to this platform.

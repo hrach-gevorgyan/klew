@@ -1,0 +1,2 @@
+-- placeholder for ADAM.ADEG --
+This repository holds no study data. The real dataset is 2700 rows by 25 variables and is built by pgm/adam/adeg.sas
