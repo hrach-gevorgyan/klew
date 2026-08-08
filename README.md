@@ -30,9 +30,11 @@ graph of what reads and writes what, and reports:
   verified" is more useful, and more honest, than a lineage graph that looks
   complete and isn't.
 
-The output is one self-contained HTML report — open it in any browser, offline,
-nothing to install — plus a versioned JSON alongside it for anything else that
-wants to read the same data.
+The output is a self-contained HTML report — open it in any browser, offline,
+nothing to install — a versioned JSON for anything else that wants to read
+the same data, and an Excel workbook to actually review from: one row per
+finding, a status dropdown, and the same shared-drive workflow teams already
+use for a P21 issue tracker.
 
 ## Why it's built this way
 
@@ -68,7 +70,7 @@ cargo build --release -p klew-cli
 # binary at target/release/klew (or klew.exe on Windows)
 ```
 
-Requires Rust 1.75 or later. No other dependencies — the whole workspace
+Requires Rust 1.83 or later. No other dependencies — the whole workspace
 builds with `cargo build`, nothing to configure first.
 
 **Prebuilt binaries** for Windows, Linux, and macOS are built by
@@ -81,16 +83,22 @@ tagged release and published to the repo's Releases page.
 klew audit path/to/study
 ```
 
-Writes `audit.html` and `audit.json` into the current directory (`--output-dir`
-to choose another). Open `audit.html` in a browser — it's the whole report,
-self-contained, no server needed.
+Writes three files into the current directory (`--output-dir` to choose
+another):
 
-Work through the findings there: mark each one **In review** or **Closed**
-(closing requires a reason). Press **Save report** and the decisions are
-written into the file itself — there's no separate file to lose track of.
-Re-running `klew audit` on the same study reads the newest report in the
-output folder automatically and carries those decisions forward, so review
-work is never repeated.
+- `audit.html` — the report. Open it in a browser, offline, no server
+  needed. Read-only, on purpose.
+- `audit.xlsx` — the worksheet you actually review from. One row per
+  finding, a Status dropdown (Open / In review / Closed, closing requires a
+  reason), plus a Rules coverage sheet and a study summary — the way a P21
+  issue tracker works: a shared file on a network drive, one editor at a
+  time, Excel's own file lock doing the coordination.
+- `audit.json` — the same data, for anything else that wants to read it.
+
+Review happens in the worksheet. Re-running `klew audit` on the same study
+finds the newest workbook in the output folder automatically and carries its
+decisions forward — closed stays closed, in review stays in review — so
+review work is never repeated.
 
 ```bash
 klew impact ADAM.ADSL          # what has to run to produce this, and what reads it

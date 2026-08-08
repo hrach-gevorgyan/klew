@@ -13,8 +13,8 @@ klew/
 │   ├── klew-graph/           # graph construction, lineage, traversal
 │   ├── klew-metrics/         # complexity, duplication, staleness
 │   ├── klew-findings/        # rule registry: facts → findings
-│   ├── klew-report/          # JSON + self-contained HTML emit
-│   └── klew-cli/             # binary: `klew`, the only shipped front end
+│   ├── klew-report/          # JSON + self-contained HTML + review workbook
+│   └── klew-cli/             # binary: `klew` — the only shipped front end
 ├── viewer/                   # Svelte + D3 report bundle
 ├── fixtures/                 # sanitized SAS test corpora
 └── docs/                     # public-facing docs (README, CONTRIBUTING, ARCHITECTURE)
@@ -32,19 +32,8 @@ klew-lexer ──► klew-r ────┘
                     klew-model  ◄── everything
 ```
 
-`klew-model` depends on nothing but serde.
-
-There is no `klew-app`. A desktop window was built and rebuilt across several
-designs — a native Win32 findings screen, a WebView2 host for the whole
-report, a setup-only window with a loopback save server — and every one of
-them either fought the platform (WebView2 crashes, opaque-origin restrictions
-on saving from `file://`) or fought the workflow it was meant to serve. Read
-D044 through D052 in `DECISIONS.md` before proposing another one; they are the
-record of what was tried and why each attempt stopped being worth it, not a
-design to resume from. `klew-cli` — `klew audit`, run from a terminal — is the
-only shipped front end. It is depended on by nothing, the way every binary
-crate here should be: analysis logic never lives somewhere a test cannot reach
-it.
+`klew-model` depends on nothing but serde. Nothing depends on `klew-cli` —
+no analysis logic may live in a binary where no test can reach it.
 
 ## Data flow
 
@@ -73,7 +62,7 @@ project directory
   klew-findings ───────────► Vec<Finding> with severity + evidence
       │
       ▼
-  klew-report ─────────────► audit.json  +  audit.html
+  klew-report ─────────────► audit.json  +  audit.html  +  audit.xlsx
 ```
 
 Each stage consumes the previous stage's output and nothing else. This is what makes the pipeline testable — you can feed hand-written facts into the graph builder without running the parser.
@@ -92,7 +81,7 @@ Each stage consumes the previous stage's output and nothing else. This is what m
 
 **klew-findings** — A registry of `Rule` implementations. Each rule reads an `AnalysisContext` (graph + metrics + facts) and emits findings with severity, evidence, and locations. Finding text is generated from templates over structured evidence — never free prose. This is the extension point: new checks are new rules, not changes elsewhere.
 
-**klew-report** — Serializes `AuditResult` to `audit.json`, and inlines it with the viewer bundle into a single self-contained `audit.html`. Handles `--no-snippets` by omitting source text while keeping spans.
+**klew-report** — Serializes `AuditResult` to `audit.json`, inlines it with the viewer bundle into a single self-contained `audit.html`, and renders `audit.xlsx` — the workbook a reviewer actually edits (D053). Handles `--no-snippets` by omitting source text while keeping spans.
 
 **klew-cli** — Argument parsing, config loading, file discovery, progress output, orchestration. Thin; all logic lives in the library crates so it can be tested without the binary.
 

@@ -1,5 +1,5 @@
-//! One audit, start to finish: read the folder, run the phases, write the two
-//! files.
+//! One audit, start to finish: read the folder, run the phases, write the
+//! report, its JSON, and the workbook a reviewer edits.
 //!
 //! Here rather than in `main` because there are two front ends — the command
 //! line and the desktop window — and an audit that behaves differently
@@ -17,10 +17,28 @@ use klew_model::AuditResult;
 
 use crate::{audit::AuditOptions, config::Config, review::ReviewRecord};
 
+/// The decisions to carry forward from `path` — the newest report, or
+/// whatever `--review-from` named.
+///
+/// A workbook next to it, same stem, wins: that is where a reviewer actually
+/// works once `audit.xlsx` exists (D053), and `audit.html` stops being
+/// resaved. Its absence — an older study, or a report copied without its
+/// workbook — falls back to reading the report itself, exactly as before
+/// this existed.
+fn load_reviews(path: &Path) -> Result<ReviewRecord, String> {
+    let workbook = path.with_extension("xlsx");
+    if workbook.is_file() {
+        ReviewRecord::from_workbook(&workbook)
+            .map_err(|error| format!("{}: {error}", workbook.display()))
+    } else {
+        ReviewRecord::from_report(path).map_err(|error| format!("{}: {error}", path.display()))
+    }
+}
+
 pub struct Options<'a> {
-    /// Where the report and its JSON go.
+    /// Where the report, its JSON, and the workbook go.
     pub output_dir: PathBuf,
-    /// What the two files are called, without an extension.
+    /// What the three files are called, without an extension.
     ///
     /// `audit` from the command line, where overwriting the last run is what
     /// somebody typing a command expects. The window stamps it —
@@ -31,7 +49,9 @@ pub struct Options<'a> {
     /// no logs were given, never that no errors were found.
     pub logs: Option<PathBuf>,
     /// A report somebody has reviewed, to carry its decisions forward. Without
-    /// it the `audit.html` already in the output folder is used.
+    /// it the newest `audit*.html` already in the output folder is used. A
+    /// workbook next to whichever report is chosen, same stem, wins over the
+    /// report itself — see `load_reviews`.
     pub review_from: Option<PathBuf>,
     /// Unix seconds. Passed in so a run is reproducible and testable.
     pub now: i64,
@@ -45,6 +65,7 @@ pub struct Outcome {
     pub audit: AuditResult,
     pub json_path: PathBuf,
     pub html_path: PathBuf,
+    pub xlsx_path: PathBuf,
     /// Findings that are neither closed nor a limitation — the number the
     /// front end puts in front of the user.
     pub to_fix: usize,
@@ -123,8 +144,7 @@ pub fn run(root: &Path, options: &Options) -> Result<Outcome, String> {
         .or_else(|| newest_report(&options.output_dir));
     let reviews = match &previous {
         Some(path) => {
-            let record = ReviewRecord::from_report(path)
-                .map_err(|error| format!("{}: {error}", path.display()))?;
+            let record = load_reviews(path)?;
             if !record.is_empty() {
                 say(&format!(
                     "{}: {} in review, {} closed, carried forward",
@@ -169,6 +189,8 @@ pub fn run(root: &Path, options: &Options) -> Result<Outcome, String> {
 
     let json = klew_report::render_json(&audit).map_err(|e| format!("cannot write JSON: {e}"))?;
     let html = klew_report::render_html(&audit).map_err(|e| format!("cannot write HTML: {e}"))?;
+    let xlsx =
+        klew_report::render_xlsx(&audit).map_err(|e| format!("cannot write worksheet: {e}"))?;
 
     std::fs::create_dir_all(&options.output_dir)
         .map_err(|e| format!("cannot create {}: {e}", options.output_dir.display()))?;
@@ -176,10 +198,13 @@ pub fn run(root: &Path, options: &Options) -> Result<Outcome, String> {
     // The second of the only two fatal errors (ARCHITECTURE.md).
     let json_path = options.output_dir.join(format!("{}.json", options.name));
     let html_path = options.output_dir.join(format!("{}.html", options.name));
+    let xlsx_path = options.output_dir.join(format!("{}.xlsx", options.name));
     std::fs::write(&json_path, &json)
         .map_err(|e| format!("cannot write {}: {e}", json_path.display()))?;
     std::fs::write(&html_path, &html)
         .map_err(|e| format!("cannot write {}: {e}", html_path.display()))?;
+    std::fs::write(&xlsx_path, &xlsx)
+        .map_err(|e| format!("cannot write {}: {e}", xlsx_path.display()))?;
 
     let count = |wanted: klew_model::ReviewStatus| {
         audit
@@ -209,6 +234,7 @@ pub fn run(root: &Path, options: &Options) -> Result<Outcome, String> {
         audit,
         json_path,
         html_path,
+        xlsx_path,
     })
 }
 
@@ -319,5 +345,113 @@ mod tests {
             &["t_14_1_01_disp.html", "notes.html", "audit.json"],
         );
         assert_eq!(newest_report(&dir), None);
+    }
+
+    fn minimal_audit() -> klew_model::AuditResult {
+        let mut audit: klew_model::AuditResult = serde_json::from_str(
+            r#"{"schema_version":"0.6.0","klew_version":"0.1.0","generated_at":0,
+                "project":{"root":"s","name":"s","file_count":0,"scanned_at":0,
+                           "code_identity":"","hash_algorithm":""},
+                "files":[],"entities":[],"edges":[],"findings":[],
+                "metrics":{"total_loc":0,"program_count":0,"macro_count":0,
+                           "resolution_coverage":1.0,"permanent_dataset_count":0,
+                           "work_dataset_count":0,"step_census":{}},
+                "diagnostics":[],
+                "config":{"risk_weights":{},"thresholds":{},"disabled_rules":[],
+                          "severity_overrides":{},"rule_ignores":{},"no_snippets":false}}"#,
+        )
+        .expect("a minimal audit");
+        audit.findings.push(klew_model::Finding {
+            id: klew_model::FindingId(1),
+            rule: klew_model::RuleId::new("HARD001"),
+            kind: klew_model::FindingKind::Problem,
+            review: None,
+            key: "HARD001|a.sas|A path".to_string(),
+            severity: klew_model::Severity::Medium,
+            category: klew_model::FindingCategory::Maintainability,
+            title: "A path".to_string(),
+            detail: "detail".to_string(),
+            remedy: None,
+            locations: vec![klew_model::SourceSpan {
+                file: klew_model::FileId(0),
+                line_start: 1,
+                line_end: 1,
+                col_start: 1,
+                col_end: 1,
+            }],
+            instances: vec![],
+            summary: None,
+            entities: vec![],
+            evidence: klew_model::Evidence::ExternalInclude {
+                target: "x".to_string(),
+            },
+            snippet: None,
+        });
+        audit
+    }
+
+    #[test]
+    fn a_workbook_next_to_the_report_wins_over_the_reports_own_review_block() {
+        // The report was never resaved this time — only the workbook was
+        // edited — so the html's embedded review is stale and the workbook is
+        // the truth.
+        let dir = folder("workbook_wins", &[]);
+        let audit = minimal_audit();
+
+        let html_path = dir.join("audit.html");
+        std::fs::write(
+            &html_path,
+            klew_report::render_html(&audit).expect("renders"),
+        )
+        .unwrap();
+
+        let mut closed = audit.clone();
+        closed.findings[0].review = Some(klew_model::Review {
+            status: klew_model::ReviewStatus::Closed,
+            reason: "closed in the workbook".to_string(),
+            who: "L".to_string(),
+            date: "2026-08-06".to_string(),
+        });
+        std::fs::write(
+            dir.join("audit.xlsx"),
+            klew_report::render_xlsx(&closed).expect("renders"),
+        )
+        .unwrap();
+
+        let record = load_reviews(&html_path).expect("reads");
+        assert_eq!(
+            record
+                .review_of("HARD001|a.sas|A path")
+                .expect("matched")
+                .status,
+            klew_model::ReviewStatus::Closed
+        );
+    }
+
+    #[test]
+    fn no_workbook_falls_back_to_the_reports_own_review_block() {
+        let dir = folder("no_workbook", &[]);
+        let mut audit = minimal_audit();
+        audit.findings[0].review = Some(klew_model::Review {
+            status: klew_model::ReviewStatus::InReview,
+            reason: String::new(),
+            who: "L".to_string(),
+            date: "2026-08-06".to_string(),
+        });
+        let html_path = dir.join("audit.html");
+        std::fs::write(
+            &html_path,
+            klew_report::render_html(&audit).expect("renders"),
+        )
+        .unwrap();
+
+        let record = load_reviews(&html_path).expect("reads");
+        assert_eq!(
+            record
+                .review_of("HARD001|a.sas|A path")
+                .expect("matched")
+                .status,
+            klew_model::ReviewStatus::InReview
+        );
     }
 }

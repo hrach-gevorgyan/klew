@@ -63,7 +63,7 @@ cargo build --workspace
 cargo test --workspace
 ```
 
-Rust 1.75 or later (`rust-version` in the workspace `Cargo.toml`). No other
+Rust 1.83 or later (`rust-version` in the workspace `Cargo.toml`). No other
 setup — no Node, no Python, nothing to install beyond a Rust toolchain.
 
 Before sending a change, all of these need to be clean:

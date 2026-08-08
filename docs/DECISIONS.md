@@ -1988,133 +1988,6 @@ walk each block, assert it contains no closing tag — can never fail, because
 the block is *defined* as ending at the first one. It was written that way
 first, passed against the live bug, and had to be rewritten.
 
-The exe this is all for does not exist yet. What it needs from Klew now does:
-point at a folder, show the report, let the reviewer work inside it.
-
----
-
-## D046 — a window in front of the audit, and one audit behind both
-
-**Superseded in part by D047.** The Win32 screen and the browser hand-off
-lasted one review: opening the report in another application and downloading a
-copy on Save were both rejected, and both followed from not embedding a
-browser.
-
-**Status:** accepted
-
-**Context:** the tool was a command line, and its users are statistical
-programmers on Citrix. A line like `klew audit S:\studies\xyz001 --logs ...` is
-not the shape of a thing they will run.
-
-**Decision:**
-
-`klew-app`, a Win32 welcome screen, built as `klew-desktop.exe`. Plain native
-controls: one static 2.9 MB binary, no runtime, no admin rights, no GPU.
-
-**No embedded browser.** Showing the report in the same window means WebView2,
-which is absent on some locked-down images and needs admin rights to install —
-the exact failure C2 exists to prevent, and one that would appear on the machine
-that matters rather than on the machine it was built on. The report opens in
-whatever browser is already there.
-
-**The folder table is the screen.** Detection fills it in and says that it
-guessed; the user corrects roles, adds folders and removes them; what they
-confirm is written to `klew.toml`, so the second audit of a study does not guess
-again. An existing `klew.toml` is never overwritten — it holds thresholds and
-suppressions this screen knows nothing about.
-
-**One audit behind both front ends.** `klew_cli::pipeline` runs a study from
-folder to written report, and the terminal and the window both call it. Two
-front ends that audited differently would be indefensible in a regulated
-setting. Progress goes through a `say` callback — stderr on one side, the status
-line on the other, the same words because they are written once.
-
-**Consequences:**
-
-`ARCHITECTURE.md` said nothing depends on `klew-cli`. Now one thing does, on one
-module of it. The rule it was protecting — no analysis logic inside a binary
-where no test can reach it — is exactly why `pipeline` is a library module and
-not a longer `main`.
-
-Six crates added, all Win32 plumbing: bitflags, lazy_static, muldiv,
-newline-converter, stretch, winapi. `cargo tree` stays clean of networking.
-
-**What is not verified: nobody has clicked the buttons.** The five things
-testable without a screen are — the `klew.toml` the screen writes is read back
-by the real config loader, an existing one survives untouched, the logs folder
-is found under any of its usual names, and every role has its own label. The
-window has been launched and stays up. What it *looks* like has been checked by
-reading the layout, which this project's own history says is the weakest kind
-of checking there is.
-
----
-
-## D047 — one window, and the app writes the file
-
-**Superseded by D049.** The embedded browser lasted one session: Export closed
-the application, and the fourteen lockfile advisories were all there to support
-a platform this tool does not ship on.
-
-**Status:** accepted, supersedes the Win32 half of D046
-
-**Context:** D046 avoided WebView2 on the grounds that a missing runtime opens
-a blank window on a locked-down machine. The cost of avoiding it was two things
-that were rejected on sight:
-
-- **The report opened in another application.** A user pressed Audit and their
-  browser came to the front. Nobody described that as one tool.
-- **Save downloaded a copy.** A page in a browser cannot write over the file it
-  was opened from — the best it can do is download, which lands in Downloads as
-  `audit (1).html`, which is not the file the next run reads. So the review
-  that D045 put *inside* the report could not get back into the report.
-
-Both followed from the same choice, and the caution was worth less than it
-cost: WebView2 ships with Edge on current Windows, and it is present on this
-machine.
-
-**Decision:**
-
-The window is a WebView2, via `wry` and `tao`. The welcome screen is HTML in
-that window, the report loads in the same window when the audit finishes, and
-**Save writes the report in place** — the page hands its bytes to the process
-over IPC and the process writes them where the report already lives. No
-download, no second copy, nothing in Downloads for the next run to miss.
-
-The welcome screen being HTML is also what makes it possible to design: it uses
-the report's tokens, so the two screens look like one product. Native controls
-could not be made to.
-
-Where WebView2 is genuinely absent the app says so and points at
-`klew audit <folder>`, rather than opening a blank window.
-
-**Consequences:**
-
-109 crates instead of 6. That is the price of a webview and it is worth
-recording plainly; `cargo tree` stays clean of networking, which is the
-constraint that actually matters (C1).
-
-GitHub raised two advisories against the lockfile within the hour. Fourteen
-crates are flagged in total and **none of them is compiled into the Windows
-binary**: twelve are the retired GTK3 bindings, and they are in `Cargo.lock`
-only because Cargo resolves every target and `wry` supports Linux too. They
-are listed in `.cargo/audit.toml` with that reason, and `scripts/shipped-crates.sh`
-checks the claim rather than asserting it — it exits non-zero the moment a
-flagged crate enters the Windows build, which is the point at which the ignore
-list stops being defensible and the dependency has to go.
-
-The first version of that script read the ignore list it was meant to be
-checking and reported one flagged crate instead of fourteen. It now audits a
-copy of the lockfile from a scratch directory, where the config cannot be seen.
-
-Everything crossing into `evaluate_script` goes through one escaper, because a
-study folder is named by somebody else and a quote in a path would otherwise
-end the string literal and run what followed it. Tested with a hostile path.
-
-The first version of that test asserted no `"` appeared inside the literal at
-all, which fails on correctly escaped input — it was asserting the wrong thing
-and it caught itself. It now asserts what the requirement actually is: the
-literal ends where it is meant to end.
-
 ---
 
 ## D048 — a decision belongs to an occurrence, not to a finding
@@ -2152,8 +2025,7 @@ discovered.
 
 Save names the file it wrote, in full, and the message stays until dismissed.
 **Export a copy…** writes the report wherever the reader chooses, leaving the
-original where the next run will find it. The welcome screen gained a step for
-where the report goes, defaulting to the study folder.
+original where the next run will find it.
 
 **Consequences:**
 
@@ -2162,242 +2034,145 @@ other 26 open. Before this change all 27 moved together.
 
 ---
 
-## D049 — the application is the reviewer; the report is what you send
-
-**Status:** superseded by D050, within the same session. The actual workflow
-opens the report in a real browser and reviews there, which a native list
-cannot substitute for — the report has six menus of content and this native
-screen covered a fifth of one of them. Kept as the record of why a native
-review screen was tried, and what it cost to build and then remove.
-
-**Context:** the embedded browser lasted one session. Export closed the
-application outright, Edge was described as buggy and problematic, and the
-lockfile carried fourteen advisories that existed only to support a platform
-this tool does not ship on.
-
-The likely cause of the crash is worth recording even though it is now moot:
-the page handed the whole report — 1.26 MB — across the IPC channel as one
-string and then opened a modal file dialog from inside the webview's own
-callback. Either is enough to take the process down, and the design was wrong
-anyway: the process already holds the audit and can write the report itself.
-
-**Decision:**
-
-No embedded browser, and no HTML engine of any kind. There is no small, safe,
-embeddable renderer to swap in — the field is WebView2, Chromium at 150 MB, or
-a commercial engine with a licence fee — so the answer is not to render HTML in
-the application at all.
-
-The window shows the findings natively: a list of every occurrence with
-severity, status, check, where, and what; the detail and the SAS source beside
-it; Open, In review and Closed on the selection. The review lives here.
-
-The HTML report is still written on every run and still carries the decisions.
-It is now the thing you **send** — to QA, to the TMF, to somebody without Klew
-— rather than the thing you work in. That split is what let the browser go.
-
-**Consequences:**
-
-The lockfile went from 348 crates to 86, the Windows build from 109 to 42, and
-`cargo audit` from fourteen advisories to **none**. `.cargo/audit.toml` was
-deleted rather than kept: an ignore list that excuses nothing is worse than no
-file, because the next person assumes it is load-bearing.
-
-The exe is 3.0 MB and holds 16 MB of memory with a study open. It survives
-`taskkill /F /IM msedgewebview2.exe`, which is the blunt way of proving there
-is no browser in it.
-
-What is decided lives in `rows.rs` and `review.rs`, which have no window in
-them and carry 15 tests — every occurrence gets a row, the worst is first, a
-close without a reason is refused, one occurrence does not disturb its
-siblings. What is left in `ui.rs` is placement and wiring, which no test can
-check and which needs somebody to look at it.
-
----
-
-## D050 — a loopback server, alive only while the window is
-
-**Status:** accepted, supersedes D049
-
-**Context:** the native review screen was rejected — the report is six menus
-of content and the screen replicated a fifth of one — for the workflow
-actually wanted: open the exe, set the study up, audit, and hand the finished
-report to a real browser to review, save, and pick up again tomorrow.
-
-That collided with something settled in D047 and never actually solved: a page
-a browser opens from `file://` is an *opaque origin*, and browsers forbid
-opaque origins from writing to disk. The most such a page can do is
-*download* a copy, which lands in the Downloads folder and is not the file
-beside the study — so a decision made there needs a second step to get where
-the next run looks for it, or it needs somewhere else to land it.
-
-Two shapes were on the table. Move review into the app and leave the HTML
-read-only — tried, D049, wrong scope for what a report actually is. Or serve
-the report from `127.0.0.1` instead of `file://`, which turns the same page
-into an ordinary origin that can hand its decisions back over the wire.
-
-Asked directly: if the report is only reachable at a localhost URL, how does
-somebody open it tomorrow by double-clicking the file, with Klew not running?
-Answer: they can, and it reads exactly as it does today — every disposition
-already recorded, right there in the HTML, because the report still carries
-its own review (D045). What a `file://` open cannot do is *change* one in
-place. To do that, open Klew and press **Open the report**; it serves the same
-file from a loopback port for as long as the window stays open, and Save
-writes straight back into the folder.
-
-**Decision:**
-
-`server.rs`: `std::net`, no crate, bound to `127.0.0.1` explicitly and never
-`0.0.0.0`, port `0` so the operating system hands out a free one and two
-copies of Klew never collide, alive only for the life of the window. Every
-request — including the page itself — must carry a token generated at
-startup from `RtlGenRandom`, or it is refused with 403. `GET` serves a file
-from the report's own folder and nowhere above it. What `POST /save` did is
-superseded by D051 — the save protocol below is what ships.
-
-This is a deviation from `CONSTRAINTS.md` C1 — "no network calls, ever" — and
-it is recorded as one rather than argued away. What makes it defensible: it
-listens, it does not connect anywhere; the address is loopback-only, checked
-at the OS level during this work (`netstat` showed `127.0.0.1:PORT`, not
-`0.0.0.0`); the token stops another program on the same machine from reading a
-study's source or overwriting a report by guessing a port; and it exists only
-while the window is open, gone the moment it closes. Nothing this tool does
-crosses the machine's boundary, which is the property C1 exists to protect —
-the letter of the rule bends, the reason behind it does not.
-
-**Consequences:**
-
-The report went back to being purely HTML, read by whatever browser the
-machine already has — the native findings list, `rows.rs`, and the review
-module built for D049 are gone. `viewer/app.js` gained `localServer()`, which
-checks the page's own origin and a token in the URL before ever assuming a
-server is listening — a report copied elsewhere and opened cold from disk must
-fall back to downloading a copy, not fail trying to reach a process that is
-not there.
-
-Verified against the real binary, not simulated: the compiled exe was launched
-and `netstat` showed the loopback bind at the OS level; a request with no
-token and one with the wrong token both came back 403 and left the file on
-disk untouched; a `POST /save` against the running server rewrote the actual
-stamped report — `audit_2026-08-06_1209.html` — with a real decision, and the
-JSON beside it changed too. Two debug hooks were added to make this possible
-without a way to script the native folder-choose dialog, and both were removed
-before anything was committed.
-
-Directory traversal is blocked by resolving both the requested path and the
-report's folder with `canonicalize` and checking one starts with the other,
-covered by a test that writes a real file next to the report and one outside
-it. Client-side URL normalisation meant this could not be proven end-to-end
-against the live server with an ordinary HTTP client — a browser or
-`Invoke-WebRequest` collapses `..` before the request is even sent — which is
-itself evidence the browsers this ships to already close most of that door;
-the unit test is what stands behind the rest of it.
-
----
-
-## D051 — the page sends the file it built, not a diff of it
-
-**Status:** accepted, supersedes the save protocol in D050
-
-**Context:** D050's `POST /save` sent only the session's decisions — a few KB
-— and `save.rs` rebuilt the report by applying them to the `AuditResult` this
-process held in memory, calling `klew_report::render_html`/`render_json` to
-produce the bytes actually written. That meant two independent things had to
-agree on what a saved review looks like: `save.rs::apply` in Rust, and
-`reportBytes()` in `app.js`, which already builds the exact same document for
-Export by patching the DOM and re-serialising it. The rule this whole feature
-exists to serve — "the report shows what is written in it and nothing else" —
-was being enforced twice, by two pieces of code that could drift.
-
-They had already drifted once: `reportBytes()`'s Export copy and the
-server's post-save copy were built from different code paths and nothing
-would have caught them producing different bytes for the same review.
-
-**Decision:** the page sends the whole file. `reportBytes()` (already built
-for Export) is what Save `PUT`s to `{origin}/{reportName}?t={token}`; a new
-`reportJSON()` does the equivalent for the sidecar, patching a clone of
-`window.KLEW_DATA` — which is exactly the object `audit.json` serialises,
-since `klew-report/src/html.rs` inlines `serde_json::to_string(audit)`
-verbatim — and `PUT`s it to `{origin}/{jsonName}?t={token}`. `server.rs` no
-longer holds an `AuditResult` at all; `Shared` shrank to the report path.
-`save_file` in `server.rs` is the write half of `serve_file`: resolve the
-path inside the report's folder, the same `inside()` guard `GET` already
-uses, write the bytes it was given. No parsing, no rebuilding, no second copy
-of the review schema on the Rust side.
-
-**Consequences:** `save.rs` is deleted — there is nothing left in it once the
-rebuild is gone. `stamp::today()` went with it; nothing else called it, since
-the `date` a decision carries has always been stamped by the page's own
-`today()`, not the server's. `app.js` lost `decisionsForApp()` and gained
-`reportJSON()`, `jsonName()`, and `putFile()`. Two PUTs happen per save
-(`.html` then `.json`); if the JSON one fails the HTML has already saved, and
-the page says so rather than claiming the whole save failed — a stale sidecar
-next to a correct report is a smaller problem than losing the reviewer's
-newly-closed findings.
-
-The wire protocol changed enough to be worth proving over a real socket, not
-just by calling `save_file` directly: `server.rs` gained a test that starts
-the real listener, connects over TCP, and sends a raw `PUT` with a
-`Content-Length` header exactly as a browser would, then reads the file back
-off disk. A wrong-token `PUT` on the same live server is asserted to leave
-the file untouched.
-
----
-
-## D052 — the desktop app is deleted, not rewritten a fourth time
+## D053 — review happens in a workbook, not in the report
 
 **Status:** accepted
 
-**Context:** D044 through D051 are eight entries tracking one front end
-through four incompatible shapes — native Win32 controls, a WebView2 host for
-the whole report, a native review screen next to the report, and finally a
-setup-only window with a loopback server so the report could save itself back
-into the study folder. Each rewrite fixed the problem the previous one hit and
-produced a new one: WebView2 crashed on export; the native review screen
-covered a sixth of what the report actually needed to show; the loopback
-server made Save depend on Klew still running, which nobody using the report
-day-to-day was going to remember or want. The last gap, reported directly:
-open the report by double-clicking it — the ordinary way to reopen a file
-you were just working in — make another change, press Save, and it downloads
-a copy instead of writing back, because a `file://` page is barred from
-writing to disk and there was no way to resume an existing report through
-Klew without re-running the whole audit into a new, differently-named file.
+**Context:** D044 through D052 tried, in four different shapes, to make the
+report itself the place a reviewer disposition findings — and D052 deleted
+the whole desktop app rather than build a fifth. Talking through what a
+desktop app should actually do next raised a different question first: what
+should own review at all, independent of whether an app exists?
 
-That is not one bug to patch. It is the fourth time this front end's shape
-turned out to be wrong for the workflow once it met real use, and each
-attempt cost a full rewrite of the window, the IPC surface, and often
-`viewer/app.js`'s save path along with it. Patching it a fifth time would be
-building on the same unstated assumption that produced the first four misses:
-that the window's shape could be designed before anyone had used a report day
-over day.
+The answer that came out of that conversation is the one clinical teams
+already use for P21: a shared Excel workbook on a network drive, one editor
+at a time, Excel's own file lock doing the coordination. Multiple people,
+multiple days, one file — the requirement every version of the desktop app
+tried and failed to serve — is a problem Excel already solves, and has for
+longer than Klew has existed.
 
-**Decision:** delete `crates/klew-app` and `viewer/welcome.html` outright.
-`klew audit` — the CLI — is the whole shipped product. It already has
-everything the desktop app's save story needed and never used: `--review-from`,
-and reading the newest report in the output folder automatically when that
-flag is not given (`pipeline::newest_report`). A reviewer runs the audit,
-opens the HTML from disk, dispositions findings, and downloads the result —
-Save and Export are now the same action, because there is no process on the
-machine that could make them different. Feeding that download back in with
-`--review-from` (or just leaving it where the study's reports already live)
-is the entire "continue tomorrow" story, and it was true before any desktop
-app existed.
+Splitting review out of the report changes what the report is *for*. It
+stops being an editable surface and becomes what P21's own report already
+is: something you read. Every reason the report needed saving-in-place —
+opaque origins, loopback servers, tokens — was a consequence of the report
+also being where you worked. Once it isn't, none of that is needed.
 
-**Consequences:** `viewer/app.js` lost `localServer()`, `putFile()`,
-`jsonName()`, and `reportJSON()` — all of it existed to talk to a server that
-no longer ships. `saveReport()` is a download, same as `exportReport()`,
-differing only in that Save marks this session's dispositions as the ones now
-on disk. The workspace lost `wry`, `tao`, `rfd`, and the `winapi` shellapi/
-ntsecapi features along with it — those were `klew-app`-only dependencies, so
-`cargo tree` gets smaller and the dependabot alerts tied to them go with the
-crate. `CONSTRAINTS.md` C1 goes back to unqualified: nothing shipped binds a
-socket.
+**Decision:** `klew audit` writes three files, not two: `audit.html` (read
+only, unchanged), `audit.json` (unchanged), and `audit.xlsx` — a workbook
+with five sheets, all derived from the same `AuditResult` the other two are,
+so none of the three can disagree about a number:
 
-D044 through D051 are left as written, not deleted or rewritten to read as if
-this were planned — they are the record of four real designs, what each one
-got right, and specifically what broke it. The next desktop app, whenever it
-is designed, starts by reading that record and this entry, not by re-running
-the same instinct that produced the first one.
+- **Summary** — study identity, file and rule counts, resolution coverage,
+  findings by disposition. The P21-style front page.
+- **Issues** — one row per finding, or one row per occurrence for a finding
+  that aggregates several (D048's per-occurrence model, unchanged). A Status
+  column carries a data-validation dropdown — Open, In review, Closed — and
+  Reason, Who, Date beside it. A hidden Key column carries the identity the
+  next run matches against; visible columns can be reordered or resized
+  freely, the read side finds columns by header text, not position.
+- **Rules** — the full catalogue, all 42, not just the ones that fired. Same
+  "N of M ran, N of M found something" shape the report's own coverage view
+  uses.
+- **Datasets**, **Programs** — what Klew found, split from the graph rather
+  than dumped as edges; a spreadsheet is not the right shape for lineage, the
+  HTML report already draws that.
+
+Reading it back is `klew-cli::review::ReviewRecord::from_workbook`, a sibling
+to the existing `from_report` (reads an HTML's embedded review) and `parse`
+(the raw JSON shape, still used for `klew-review.json`). `pipeline::run`
+prefers a workbook next to whichever report it would otherwise read from —
+same stem, `.xlsx` instead of `.html` — because that is where the actual
+edits are once one exists; the report is a fallback for a study reviewed
+before this existed, or one whose workbook was not carried along with it.
+
+The same rule the report enforces is enforced reading the workbook back:
+closing a row without a Reason is refused, failing the run with the row
+number named. Excel's dropdown cannot enforce that on its own — it validates
+which words are legal, not which fields must be filled in together — so the
+read side is where the rule actually lives, same as it always has for the
+JSON and HTML paths.
+
+**New dependencies**, asked and approved: `rust_xlsxwriter` (klew-report,
+write) and `calamine` (klew-cli, read). Both pure Rust — no C toolchain, no
+change to the single-static-binary story in C2 — and both resolve to
+MSRV-1.75-compatible versions automatically. `cargo tree` stays free of every
+networking crate C1 forbids.
+
+**Consequences:** `pipeline::Outcome` gained `xlsx_path`; `Options` docs
+updated from "two files" to "three." A review's `date` is whatever a person
+or the report's own JS wrote, same as before. Tested at
+three levels: `klew-report`'s own tests read every sheet's real cells back
+with `calamine` rather than only asserting the writer didn't error; a
+`klew-cli` test builds a workbook with `render_xlsx`, edits it the way a
+reviewer would (Status set, Reason left blank), and asserts the refusal;
+`pipeline`'s own test proves a workbook wins over a stale report's embedded
+review when both exist. Also run for real: `klew audit` against
+`xyz001_study` produced a 5-sheet, well-formed OOXML package — checked by
+unzipping it and reading `xl/workbook.xml` directly, not only by trusting
+`calamine` to agree with the writer that produced the file it is reading.
+
+A desktop front end was built on top of this decision, went through a further
+rewrite, and was removed again — see the note at the end of D056.
+
+---
+
+## D056 — the workbook was silently dropping decisions it had no finding for
+
+**Status:** accepted (bug fix)
+
+**Context:** found by running the real app twice in a row against a real
+study — not by a test, and not by code review. First run read three
+decisions out of `klew-review.json`: two matched live findings, one
+(`RISK001`, closed with a real, specific reason) matched nothing this run
+and correctly landed in `reviews_unmatched`. Second run, one minute later,
+read the workbook first run had written — and the `RISK001` decision was
+gone. Not carried, not in `reviews_unmatched`, nowhere.
+
+Root cause: `xlsx.rs`'s Issues sheet only ever wrote a row per finding in
+`audit.findings`. It never wrote a row for `audit.reviews_unmatched` —
+decisions that matched nothing *this* run, kept specifically so they are not
+lost. `klew_model::ReviewEntry`'s own doc comment names the rule this broke:
+*"a stale entry is worth reporting and is never worth deleting on the
+reviewer's behalf."* The HTML report and the JSON both still honored it —
+the report's embedded review block writes the whole record back out
+regardless of what matched, per D045. Only the workbook silently dropped it,
+and because the workbook is what a second run reads from (D053), one audit
+cycle was enough to permanently lose a real decision.
+
+**Decision:** `issues_sheet` writes a row for every `reviews_unmatched`
+entry too, appended after the live findings. Without a `Finding` to read
+Rule/Title from, they're parsed back out of the key (`RULE|file|title`,
+`Finding::key`'s own shape); Severity and Category read "—" / "Not in this
+run" rather than guessing; the finding-detail columns explain plainly why
+the row has no location: the rule may have stopped firing, the file may have
+moved, or it may already be fixed, and the decision is kept in case it comes
+back.
+
+**Consequences:** `crates/klew-report/src/xlsx.rs` gained a test proving the
+row exists; `crates/klew-cli/src/review.rs` gained the test that actually
+matters —`render_xlsx` a decision that matches nothing, write it to disk,
+read it back with `ReviewRecord::from_workbook`, assert it survived. Verified
+a third way, past both tests: reran the exact two-run sequence that found
+this, through the real compiled binary against the real fixture, and
+confirmed `RISK001`'s decision — same reason, same reviewer — is in
+`reviews_unmatched` after the second run.
+
+This is the second time a workbook round-trip bug was only caught by running
+two real audits back to back rather than by the unit tests written for the
+feature. Worth remembering next time a change touches what the workbook
+carries forward: write the "read it back a second time" test *before*
+trusting the sheet looks right.
+
+**Note, added later:** a desktop front end was rebuilt on top of D053 —
+a setup screen that ran the audit and handed the two output files to
+whatever program already owned them — and was removed again shortly after.
+The report and the workbook this decision and D053 describe are unaffected;
+`klew audit` from a terminal is the whole shipped product, same as it was
+before any desktop app existed. The detailed history of every version of
+that front end, including this last one, is in git log and diff prior to the
+commit that removed it, not in this file — a decision log that keeps
+re-narrating an abandoned UI is exactly the kind of document that stops
+being useful to read.
 
 ---
 

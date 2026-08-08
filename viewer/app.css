@@ -2287,6 +2287,7 @@ body.searching .sheet {
 }
 
 .review-state {
+  display: inline-block;
   border: 1px solid var(--line);
   background: var(--paper);
   color: var(--ink-2);
@@ -2294,12 +2295,6 @@ body.searching .sheet {
   padding: 4px 12px;
   font: inherit;
   font-size: 12.5px;
-  cursor: pointer;
-}
-
-.review-state:hover {
-  border-color: var(--ink-3);
-  color: var(--ink);
 }
 
 /* The state a finding is actually in, filled rather than outlined. One tone
@@ -2342,44 +2337,6 @@ body.searching .sheet {
   opacity: 1;
 }
 
-/* Fixed to the bottom, because the reader is somewhere in a long list when
-   they need it and scrolling to a header to save is how a review gets lost. */
-.review-bar {
-  position: fixed;
-  z-index: 40;
-  left: 50%;
-  bottom: 20px;
-  transform: translateX(-50%);
-  display: flex;
-  align-items: center;
-  gap: 14px;
-  max-width: min(720px, calc(100vw - 40px));
-  padding: 11px 16px;
-  border: 1px solid var(--line);
-  border-radius: 999px;
-  background: var(--chrome);
-  backdrop-filter: saturate(180%) blur(20px);
-  box-shadow: 0 6px 24px rgba(0, 0, 0, 0.12);
-}
-
-.review-bar-what {
-  font-size: 13px;
-  color: var(--ink-2);
-}
-
-.review-save {
-  border: 0;
-  border-radius: 999px;
-  padding: 6px 16px;
-  background: var(--accent);
-  color: #fff;
-  font: inherit;
-  font-size: 13px;
-  font-weight: 600;
-  cursor: pointer;
-  white-space: nowrap;
-}
-
 /* The file itself. Scrolls in its own box so a long line of SAS never makes
    the page scroll sideways. */
 .source {
@@ -2417,98 +2374,7 @@ body.searching .sheet {
 }
 
 @media print {
-  /* A save button on paper is furniture. */
-  .review-bar {
-    display: none;
-  }
-
   .work-row.is-closed {
     opacity: 1;
   }
-}
-
-/* The disposition form, asked in the row. Not a dialog: a browser policy or a
-   sandboxed frame suppresses window.prompt outright, and a suppressed prompt
-   is indistinguishable from Cancel — the button does nothing and says nothing. */
-.review-form {
-  display: flex;
-  flex-direction: column;
-  gap: 10px;
-  margin: 4px 0 10px;
-  padding: 14px 16px;
-  border: 1px solid var(--line);
-  border-radius: var(--radius-sm);
-  background: var(--paper-2);
-}
-
-.review-field {
-  display: flex;
-  flex-direction: column;
-  gap: 4px;
-}
-
-.review-label {
-  font-size: 12px;
-  color: var(--ink-3);
-}
-
-.review-input {
-  width: 100%;
-  box-sizing: border-box;
-  border: 1px solid var(--line);
-  border-radius: var(--radius-sm);
-  padding: 8px 10px;
-  background: var(--paper);
-  color: var(--ink);
-  font: inherit;
-  font-size: 13px;
-  resize: vertical;
-}
-
-.review-input:focus {
-  outline: 2px solid var(--accent);
-  outline-offset: -1px;
-}
-
-.review-actions {
-  display: flex;
-  gap: 8px;
-}
-
-/* Why the form would not take what was typed. Red, in the form, next to the
-   field it is about — a validation failure that only appears in a dialog is a
-   validation failure nobody sees. */
-.review-problem:empty {
-  display: none;
-}
-
-.review-problem {
-  font-size: 12.5px;
-  color: var(--bad);
-}
-
-.review-said {
-  flex-basis: 100%;
-  font-size: 12.5px;
-  color: var(--ink-2);
-}
-
-.review-said .review-input {
-  margin-top: 8px;
-  font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
-  font-size: 12px;
-}
-
-/* Once there is a form or a message inside it, the bar stops being a pill. */
-.review-bar {
-  flex-wrap: wrap;
-}
-
-/* Where the file went. Stays on screen until dismissed — the complaint was
-   not knowing where it saved, and an answer that fades after three seconds is
-   the same complaint with extra steps. */
-.review-bar-what.saved {
-  color: var(--accent-ink);
-  font-weight: 600;
-  word-break: break-all;
 }

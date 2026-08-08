@@ -776,11 +776,6 @@
     var checks = DATA.checks || [];
     if (!checks.length) return;
 
-    /* Rows from a previous visit to this screen are gone from the document.
-     * Keeping them would mean redrawing nodes nobody can see, and the list
-     * growing on every switch between screens. */
-    ROWS = {};
-
     var byRule = {};
     worklist().forEach(function (item) {
       (byRule[item.finding.rule] = byRule[item.finding.rule] || []).push(item);
@@ -872,13 +867,6 @@
     var list = el("ol", { class: "work" });
     items.forEach(function (item) {
       var node = workRow(item);
-      /* Registered here rather than inside workRow, which is also called to
-       * redraw: registering there would add a second entry for every row every
-       * time one was clicked. */
-      (ROWS[keyOf(item)] = ROWS[keyOf(item)] || []).push({
-        node: node,
-        item: item,
-      });
       list.appendChild(node);
     });
     host.appendChild(list);
@@ -987,43 +975,29 @@
     return 4;
   }
 
-  /* ---- Review: where each finding stands with the person reading it ----
+  /* ---- Review: where each finding stands, read-only ----
    *
-   * Two places hold it, and they are not equals. `klew-review.json` beside the
-   * study is the record: it is what the next run reads, what a colleague sees,
-   * and what an inspector is shown. The browser's storage holds edits that
-   * have not been saved to that file yet, so that closing a tab halfway
-   * through a review does not lose the morning's work.
+   * Review happens in the workbook now (`audit.xlsx`), not in this page
+   * (D053) — the report shows what was decided there as of the last audit,
+   * and has no control anywhere in it to change that. A second place a
+   * decision could be made is a second place it could disagree with the
+   * first, and a dropdown here would be exactly that.
    *
-   * So the file always wins on load, and anything in storage that disagrees
-   * with it is shown as unsaved rather than silently applied — a reviewer must
-   * never be looking at a disposition that exists nowhere but their own
-   * browser without being told. */
+   * Read from the report's own review block, which is what a saved workbook's
+   * decisions are baked into on the way in — this page does not know or care
+   * which of them put a given entry there. */
   var REVIEW_STATES = [
     { key: "open", word: "Open", hint: "Nobody has looked at this yet." },
     { key: "in_review", word: "In review", hint: "Being looked at. Still counts as a thing to fix." },
-    { key: "closed", word: "Closed", hint: "Fixed, or reviewed and accepted. Needs a reason." },
+    { key: "closed", word: "Closed", hint: "Fixed, or reviewed and accepted." },
   ];
 
-  /* What the file said, by finding key. The baseline this session is measured
-   * against. */
-  /* What this report was saved holding.
-   *
-   * The report carries its own review record, in a block beside the data, and
-   * rewrites that block when it is saved. So the reviewer handles one file and
-   * never a JSON: they open a report, close findings, press Save, and hand on
-   * a report — the way a P21 report is one file you send to somebody.
-   *
-   * Read from the block rather than assembled from the findings, because the
-   * block is the whole record. It holds decisions about findings this run did
-   * not produce as well, and those have to survive a save or the first person
-   * to press it deletes them. */
-  var REVIEWED_ON_DISK = {};
+  var REVIEWS = {};
   (function () {
     var held = (window.KLEW_REVIEW || {}).reviews || [];
     held.forEach(function (entry) {
       if (!entry || !entry.key || !entry.status || entry.status === "open") return;
-      REVIEWED_ON_DISK[entry.key] = {
+      REVIEWS[entry.key] = {
         status: entry.status,
         reason: entry.reason || "",
         who: entry.who || "",
@@ -1035,25 +1009,16 @@
      * hold what matched them, which is most of it. */
     if (!held.length) {
       FINDINGS.forEach(function (f) {
-        if (f.review && f.key) REVIEWED_ON_DISK[f.key] = f.review;
+        if (f.review && f.key) REVIEWS[f.key] = f.review;
         (f.instances || []).forEach(function (i) {
-          if (i.review && i.key) REVIEWED_ON_DISK[i.key] = i.review;
+          if (i.review && i.key) REVIEWS[i.key] = i.review;
         });
       });
       (DATA.reviews_unmatched || []).forEach(function (entry) {
-        if (entry && entry.key && entry.review) REVIEWED_ON_DISK[entry.key] = entry.review;
+        if (entry && entry.key && entry.review) REVIEWS[entry.key] = entry.review;
       });
     }
   })();
-
-  var REVIEWS = {};
-  Object.keys(REVIEWED_ON_DISK).forEach(function (key) {
-    REVIEWS[key] = REVIEWED_ON_DISK[key];
-  });
-
-  /* Rows on screen, by finding key, so that setting a disposition on one
-   * occurrence updates every row of the same finding. */
-  var ROWS = {};
 
   /* No browser memory, deliberately.
    *
@@ -1095,270 +1060,6 @@
       });
     }
     return isClosed(f.key);
-  }
-
-  /* Whether this session has said anything the file on disk does not. */
-  function unsavedKeys() {
-    var same = function (a, b) {
-      if (!a && !b) return true;
-      if (!a || !b) return false;
-      return (
-        a.status === b.status && a.reason === b.reason && a.who === b.who && a.date === b.date
-      );
-    };
-    var keys = {};
-    Object.keys(REVIEWS).forEach(function (k) {
-      keys[k] = true;
-    });
-    Object.keys(REVIEWED_ON_DISK).forEach(function (k) {
-      keys[k] = true;
-    });
-    return Object.keys(keys).filter(function (k) {
-      return !same(REVIEWS[k], REVIEWED_ON_DISK[k]);
-    });
-  }
-
-  function setReview(key, status, reason, who) {
-    if (status === "open") delete REVIEWS[key];
-    else {
-      REVIEWS[key] = {
-        status: status,
-        reason: reason || "",
-        who: who || "",
-        date: today(),
-      };
-    }
-  }
-
-  /* ISO, because it sorts and because it is the one format nobody misreads as
-   * a different date. Klew does not parse this field; a person does. */
-  function today() {
-    var now = new Date();
-    var pad = function (n) {
-      return (n < 10 ? "0" : "") + n;
-    };
-    return now.getFullYear() + "-" + pad(now.getMonth() + 1) + "-" + pad(now.getDate());
-  }
-
-  /* The name typed last, for the length of this page.
-   *
-   * Not stored in the browser: the point of dropping that was that a report
-   * should show what is written in it and nothing else. Within one sitting,
-   * typing your name once is enough. */
-  var LAST_REVIEWER = "";
-
-  function reviewer() {
-    return LAST_REVIEWER;
-  }
-
-  function rememberReviewer(name) {
-    LAST_REVIEWER = name;
-  }
-
-  /* The bar that says what this session has changed and gets it onto disk.
-   *
-   * Present only once something has been said, because a report nobody has
-   * reviewed does not need a save button explaining itself. */
-  var reviewBar = null;
-
-  function refreshReviewBar() {
-    var unsaved = unsavedKeys().length;
-    if (!unsaved) {
-      if (reviewBar && reviewBar.parentNode) {
-        reviewBar.parentNode.removeChild(reviewBar);
-        reviewBar = null;
-      }
-      return;
-    }
-
-    if (!reviewBar) {
-      reviewBar = el("div", { class: "review-bar", id: "klew-review-bar" });
-      document.body.appendChild(reviewBar);
-    }
-    reviewBar.textContent = "";
-
-    reviewBar.appendChild(
-      el("span", {
-        class: "review-bar-what",
-        text:
-          plural(unsaved, "finding") +
-          " dispositioned in this browser and not yet saved into the report.",
-      })
-    );
-
-    var save = el("button", { type: "button", class: "review-save", text: "Save report" });
-    save.addEventListener("click", saveReport);
-    reviewBar.appendChild(save);
-
-    /* A copy somewhere else — the validation folder, a shared drive, an email
-     * attachment. This is a download in every case: whether Save writes in
-     * place or downloads too depends on how the report was opened, but Export
-     * always means "give me a file", which is what a download is. */
-    var copy = el("button", { type: "button", class: "review-state", text: "Export a copy…" });
-    copy.addEventListener("click", exportReport);
-    reviewBar.appendChild(copy);
-  }
-
-  /* The report is always exported as a download: Export means "give me a
-   * file", and that is what a download is. */
-  function exportReport() {
-    var text = reportBytes();
-    if (text === null) return;
-    downloadCopy(text, reportName());
-  }
-
-  function downloadCopy(text, name) {
-    try {
-      var blob = new Blob([text], { type: "text/html" });
-      var url = URL.createObjectURL(blob);
-      var link = el("a", { href: url, download: name });
-      document.body.appendChild(link);
-      link.click();
-      document.body.removeChild(link);
-      window.setTimeout(function () {
-        URL.revokeObjectURL(url);
-      }, 0);
-      savedWhere("Downloaded " + name + ". Your browser puts it wherever downloads go.");
-    } catch (error) {
-      saidAfterSaving("This browser would not write the file: " + error.message, null);
-    }
-  }
-
-  /* Saves this report as a file with the current session's reviews baked in.
-   *
-   * There is no process on this machine that can write into the study folder
-   * — Klew is `klew audit`, a command line tool, one run at a time, and
-   * nothing else. So Save and Export do the same thing: a download. What
-   * makes Save different is bookkeeping, not delivery — it marks this
-   * session's dispositions as the ones now on disk, which is true the moment
-   * the download completes because the downloaded file *is* the report.
-   *
-   * To carry a review into the next audit, hand the saved file to
-   * `klew audit <study> --review-from <file>` — or leave it where the study's
-   * reports already are, since the CLI reads the newest one there on its own
-   * when `--review-from` is not given. */
-  function saveReport() {
-    var text = reportBytes();
-    if (text === null) return;
-    downloadCopy(text, reportName());
-    REVIEWED_ON_DISK = {};
-    Object.keys(REVIEWS).forEach(function (key) {
-      REVIEWED_ON_DISK[key] = REVIEWS[key];
-    });
-  }
-
-  /* This report as a file, with the decisions of this session inside it.
-   *
-   * Returns null and says why when it cannot. Shared by Save and Export so the
-   * two cannot drift into producing different bytes.
-   *
-   * The trick is that the page can rebuild itself: everything on screen was
-   * drawn from the data block at load, so emptying what was drawn leaves the
-   * original document — head, data, review, script — and serialising that is a
-   * report that opens and draws itself again. Without the emptying the saved
-   * file would carry both the data and a copy of everything drawn from it, and
-   * would grow every time it was saved. */
-  function reportBytes() {
-    var block = document.getElementById("klew-review");
-    if (!block) {
-      saidAfterSaving(
-        "This report was written by an older Klew that cannot hold a review. " +
-          "Re-run the audit to get one that can.",
-        null
-      );
-      return null;
-    }
-
-    var reviews = Object.keys(REVIEWS)
-      .sort()
-      .map(function (key) {
-        var r = REVIEWS[key];
-        return {
-          key: key,
-          status: r.status,
-          reason: r.reason || "",
-          who: r.who,
-          date: r.date,
-        };
-      });
-
-    /* Escaped exactly as klew-report escapes it, so a reason mentioning a
-     * closing script tag cannot end the block and take the rest of the file
-     * with it. The reader undoes this on the way back in. */
-    block.textContent = JSON.stringify({ reviews: reviews }).split("</").join("<\\/");
-
-    var app = document.getElementById("app");
-    var drawer = document.getElementById("klew-detail");
-    var bar = reviewBar;
-    var text;
-    try {
-      /* The panel and the save bar are appended to <body>, so they are not
-       * inside #app and have to be taken out by hand. A saved report that
-       * opened with somebody else's source panel already on screen would be a
-       * strange thing to hand to an inspector. */
-      if (drawer && drawer.parentNode) drawer.parentNode.removeChild(drawer);
-      if (bar && bar.parentNode) bar.parentNode.removeChild(bar);
-      if (app) app.textContent = "";
-      text = "<!DOCTYPE html>\n" + document.documentElement.outerHTML;
-    } finally {
-      /* Whatever happened, the reader gets their page back. */
-      if (bar) document.body.appendChild(bar);
-      if (drawer) document.body.appendChild(drawer);
-      mount();
-    }
-
-    return text;
-  }
-
-  /* What the saved report is called.
-   *
-   * The name it already has, so saving over the original is one click in the
-   * browser's own dialog. A browser that will not overwrite adds its own
-   * "(1)", which is the browser's convention and not something to invent a
-   * different one for. */
-  function reportName() {
-    var here = String(window.location && window.location.pathname ? window.location.pathname : "");
-    var last = here.split("/").pop();
-    return last && /\.html?$/i.test(last) ? last : "audit.html";
-  }
-
-  /* Where the file went, left on screen until the reader dismisses it.
-   *
-   * Not a toast that fades: the whole complaint was not knowing where the file
-   * had gone, and an answer that disappears after three seconds is the same
-   * complaint with extra steps. */
-  function savedWhere(said) {
-    if (!reviewBar) {
-      reviewBar = el("div", { class: "review-bar", id: "klew-review-bar" });
-      document.body.appendChild(reviewBar);
-    }
-    reviewBar.textContent = "";
-    reviewBar.appendChild(el("span", { class: "review-bar-what saved", text: said }));
-
-    var close = el("button", { type: "button", class: "review-state", text: "Dismiss" });
-    close.addEventListener("click", function () {
-      if (reviewBar && reviewBar.parentNode) {
-        reviewBar.parentNode.removeChild(reviewBar);
-        reviewBar = null;
-      }
-    });
-    reviewBar.appendChild(close);
-  }
-
-  /* What the save did, said in the page.
-   *
-   * Not an alert: a dialog is suppressed in a sandboxed frame and under some
-   * browser policies, and a save that silently appears to do nothing is how a
-   * reviewer concludes the report is broken and stops using it. */
-  function saidAfterSaving(message, text) {
-    if (!reviewBar) return;
-    var note = el("div", { class: "review-said" }, [el("span", { text: message })]);
-    if (text) {
-      var box = el("textarea", { class: "review-input", rows: "8", readonly: "readonly" });
-      box.value = text;
-      note.appendChild(box);
-    }
-    reviewBar.appendChild(note);
   }
 
   function worklist() {
@@ -1440,7 +1141,7 @@
       );
     }
 
-    host.appendChild(reviewControl(f, host, item));
+    host.appendChild(reviewBadge(item));
 
     var tech = el("details", { class: "tech" });
     tech.appendChild(el("summary", { text: "Check: " + checkName(f.rule) }));
@@ -1458,31 +1159,25 @@
     return host;
   }
 
-  /* Open / In review / Closed, on the row the reader is already looking at.
-   *
-   * The disposition belongs to the occurrence. This row and no other: nine
-   * duplicated blocks are nine files, nine fixes and nine decisions, and the
-   * first version of this set all nine from one click. */
-  function reviewControl(finding, row, item) {
+  /* Open / In review / Closed, as a fact about this occurrence — not
+   * something this page can change. Review happens in the workbook now
+   * (D053); this shows what it decided, nothing more. */
+  function reviewBadge(item) {
     var host = el("div", { class: "review" });
     var key = keyOf(item);
     var current = statusOf(key);
     var review = reviewOf(key);
+    var state = REVIEW_STATES.filter(function (s) {
+      return s.key === current;
+    })[0];
 
-    REVIEW_STATES.forEach(function (state) {
-      var mine = state.key === current;
-      var button = el("button", {
-        type: "button",
-        class: "review-state" + (mine ? " is-on" : ""),
-        title: state.hint,
-        text: state.word,
-      });
-      button.addEventListener("click", function () {
-        if (mine) return;
-        chooseStatus(key, state.key, row, item);
-      });
-      host.appendChild(button);
-    });
+    host.appendChild(
+      el("span", {
+        class: "review-state is-on",
+        title: state ? state.hint : "",
+        text: state ? state.word : current,
+      })
+    );
 
     if (review) {
       var said = review.who + (review.date ? ", " + review.date : "");
@@ -1492,131 +1187,6 @@
       }
     }
     return host;
-  }
-
-  /* Closing asks for a reason and a name; the other two do not.
-   *
-   * A close with no rationale is the thing the review record exists to
-   * prevent, and the run refuses one — so the report must not be able to write
-   * a file the next run will reject. In review asks only who, because
-   * requiring a written justification to say "I am looking at this" is how you
-   * get nobody saying it.
-   *
-   * Asked in the row rather than with window.prompt. A prompt is suppressed
-   * outright in a sandboxed frame and by some browser policies, and a
-   * suppressed prompt returns null — which is indistinguishable from the
-   * reviewer pressing Cancel. The button then does nothing, says nothing, and
-   * the reader is left believing the report is broken or, worse, that they
-   * closed something they did not. */
-  function chooseStatus(key, status, row, item) {
-    if (status === "open") {
-      setReview(key, "open");
-      redrawRow(row, item);
-      return;
-    }
-    openReviewForm(key, status, row, item);
-  }
-
-  function openReviewForm(key, status, row, item) {
-    if (!row) return;
-    var existing = row.querySelector ? row.querySelector(".review-form") : null;
-    if (existing && existing.parentNode) existing.parentNode.removeChild(existing);
-
-    var previous = reviewOf(key) || {};
-    var host = el("form", { class: "review-form" });
-    var problem = el("div", { class: "review-problem" });
-
-    var who = el("input", {
-      type: "text",
-      class: "review-input",
-      name: "who",
-      placeholder: "Your name",
-      "aria-label": "Your name, for the record",
-    });
-    who.value = previous.who || reviewer();
-    host.appendChild(
-      el("label", { class: "review-field" }, [
-        el("span", { class: "review-label", text: "Who" }),
-        who,
-      ])
-    );
-
-    var why = null;
-    if (status === "closed") {
-      why = el("textarea", {
-        class: "review-input",
-        name: "reason",
-        rows: "3",
-        placeholder: "Fixed, or reviewed and accepted because —",
-        "aria-label": "Why this is closed",
-      });
-      why.value = previous.reason || "";
-      host.appendChild(
-        el("label", { class: "review-field" }, [
-          el("span", { class: "review-label", text: "Why" }),
-          why,
-        ])
-      );
-    }
-
-    var save = el("button", {
-      type: "submit",
-      class: "review-save",
-      text: status === "closed" ? "Close it" : "Mark in review",
-    });
-    var cancel = el("button", { type: "button", class: "review-state", text: "Cancel" });
-    cancel.addEventListener("click", function () {
-      if (host.parentNode) host.parentNode.removeChild(host);
-    });
-    host.appendChild(el("div", { class: "review-actions" }, [save, cancel]));
-    host.appendChild(problem);
-
-    var submit = function (event) {
-      if (event && event.preventDefault) event.preventDefault();
-      var name = String(who.value || "").trim();
-      if (!name) {
-        problem.textContent = "A disposition needs a name against it.";
-        return;
-      }
-      var reason = why ? String(why.value || "").trim() : "";
-      if (status === "closed" && !reason) {
-        problem.textContent =
-          "Closing needs a reason. It is the part an inspector reads, and a run " +
-          "refuses a close without one.";
-        return;
-      }
-      rememberReviewer(name);
-      setReview(key, status, reason, name);
-      redrawRow(row, item);
-    };
-
-    host.addEventListener("submit", submit);
-    /* Older browsers do not fire submit on a button click inside a form built
-     * this way, and this one has to work from a file:// path on whatever is
-     * installed on the validation machine. */
-    save.addEventListener("click", submit);
-
-    row.appendChild(host);
-    if (who.focus) who.focus();
-  }
-
-  /* Every row on screen for this occurrence, redrawn.
-   *
-   * Usually one. A key can appear twice where the same occurrence is listed on
-   * two screens, and both have to agree — a reader who set a row on one screen
-   * and saw it still Open on another would be right to distrust the page. */
-  function redrawRow(row, item) {
-    var mine = ROWS[keyOf(item)] || [];
-    if (!mine.length && row && row.parentNode) {
-      row.parentNode.replaceChild(workRow(item), row);
-    }
-    mine.forEach(function (entry) {
-      if (!entry.node || !entry.node.parentNode) return;
-      var fresh = workRow(entry.item);
-      entry.node.parentNode.replaceChild(fresh, entry.node);
-      entry.node = fresh;
-    });
-    refreshReviewBar();
   }
 
   /* The evidence itself: the log line, the code, the two paths.
@@ -4688,7 +4258,6 @@
     );
 
     select(current);
-    refreshReviewBar();
   }
 
   /* The date the report was read, where there is one. `--now 0` pins the clock

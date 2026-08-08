@@ -9,9 +9,11 @@
 mod assemble;
 mod bands;
 mod html;
+mod xlsx;
 
 pub use assemble::{build, ReportInput};
 pub use html::render as render_html;
+pub use xlsx::render as render_xlsx;
 
 use klew_model::AuditResult;
 

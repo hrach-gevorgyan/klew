@@ -27,7 +27,7 @@ No HTTP clients, no telemetry, no analytics, no update checks, no crash reportin
 
 **Why it's absolute:** this is the single feature that makes the IT security conversation trivial. "It cannot phone home, here is the source" is a five-minute review. Anything else is a months-long review that may fail.
 
-**No exceptions currently ship.** A loopback-only save server was built for a desktop app (D050, D051) and, with the app, torn back out (D052) — its own workflow made saving only work from inside a running Klew process, which was worse than the `file://` limit it existed to route around. Nothing in the shipped codebase binds a socket, listens, or connects anywhere. If a future desktop front end reaches for something like it again, the reasoning that made the old one defensible — loopback-only, token-gated, alive only for the life of the window, no outbound connection ever — is worth rereading in `DECISIONS.md`, but treat it as a cautionary precedent, not a template to copy.
+**No exceptions ship.** Nothing in the codebase binds a socket, listens, or connects anywhere.
 
 ---
 
