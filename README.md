@@ -133,6 +133,7 @@ plan, with what "done" means for each phase, is in
 | [`docs/TESTING.md`](docs/TESTING.md) | The test strategy — snapshots, property tests, fuzzing, golden graphs |
 | [`docs/DECISIONS.md`](docs/DECISIONS.md) | Design decisions in the order they were made, including the ones later reversed |
 | [`docs/GLOSSARY.md`](docs/GLOSSARY.md) | User-facing terms, defined once |
+| [`docs/RELEASING.md`](docs/RELEASING.md) | How a version gets from this repo onto someone else's machine — the checklist, the tag, what triggers what |
 
 Want to contribute? Start with [`CONTRIBUTING.md`](CONTRIBUTING.md).
 
