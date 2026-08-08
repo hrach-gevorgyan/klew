@@ -5,14 +5,13 @@
 
 %include "pgm/config/study_setup.sas";
 %include "pgm/config/study_formats.sas";
+%include "pgm/macros/m_std_titles.sas";
 
 proc sort data=adam.adae (where=(trtemfl = "Y" and aeser = "Y")) out=work.sae;
 	by trt01p usubjid astdt;
 run;
 
-ods rtf file="output/listings/l_16_2_7_1_sae.rtf" style=journal;
-
-title "Listing 16.2.7.1  Serious Adverse Events (Safety Population)";
+%m_std_open(dest="output/listings/l_16_2_7_1_sae.rtf", title1=%str(Listing 16.2.7.1  Serious Adverse Events (Safety Population)));
 
 proc report data=work.sae nowd;
 	column trt01p usubjid aedecod astdt atoxgr aerel aeout;
@@ -25,5 +24,4 @@ proc report data=work.sae nowd;
 	define aeout         / display "Outcome";
 run;
 
-ods rtf close;
-title;
+%m_std_close;

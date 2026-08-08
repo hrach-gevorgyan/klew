@@ -8,6 +8,7 @@
 
 %include "pgm/config/study_setup.sas";
 %include "pgm/config/study_formats.sas";
+%include "pgm/macros/m_std_titles.sas";
 
 data work.orr;
 	merge adam.adrs (in=inr)
@@ -16,9 +17,7 @@ data work.orr;
 	if inr;
 run;
 
-ods rtf file="output/tables/t_14_2_3_orr.rtf" style=journal;
-
-title "Table 14.2.3  Objective Response Rate (BICR, ITT Population)";
+%m_std_open(dest="output/tables/t_14_2_3_orr.rtf", title1=%str(Table 14.2.3  Objective Response Rate (BICR, ITT Population)));
 
 proc freq data=work.orr;
 	tables egfrstat * trt01p * respfl / cmh noprint;
@@ -44,5 +43,4 @@ proc report data=work.cmh nowd;
 	define prob       / display "p-value" format=pvalue6.4;
 run;
 
-ods rtf close;
-title;
+%m_std_close;

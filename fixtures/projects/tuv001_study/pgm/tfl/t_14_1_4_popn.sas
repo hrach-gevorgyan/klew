@@ -5,15 +5,14 @@
 
 %include "pgm/config/study_setup.sas";
 %include "pgm/config/study_formats.sas";
+%include "pgm/macros/m_std_titles.sas";
 
 proc freq data=adam.adsl noprint;
 	tables trt01p * ittfl / out=work.itt_n;
 	tables trt01p * saffl / out=work.saf_n;
 run;
 
-ods rtf file="output/tables/t_14_1_4_popn.rtf" style=journal;
-
-title "Table 14.1.4  Analysis Populations";
+%m_std_open(dest="output/tables/t_14_1_4_popn.rtf", title1=%str(Table 14.1.4  Analysis Populations));
 
 proc report data=work.itt_n nowd;
 	where ittfl = "Y";
@@ -29,5 +28,4 @@ proc report data=work.saf_n nowd;
 	define count   / display "Safety, n";
 run;
 
-ods rtf close;
-title;
+%m_std_close;

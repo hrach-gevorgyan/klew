@@ -5,6 +5,7 @@
 
 %include "pgm/config/study_setup.sas";
 %include "pgm/config/study_formats.sas";
+%include "pgm/macros/m_std_titles.sas";
 
 proc means data=adam.adsl noprint;
 	where ittfl = "Y";
@@ -22,9 +23,7 @@ proc freq data=adam.adsl noprint;
 	tables trt01p * smokstat / out=work.smok_n;
 run;
 
-ods rtf file="output/tables/t_14_1_2_demog.rtf" style=journal;
-
-title "Table 14.1.2  Demographics and Baseline Characteristics (ITT Population)";
+%m_std_open(dest="output/tables/t_14_1_2_demog.rtf", title1=%str(Table 14.1.2  Demographics and Baseline Characteristics (ITT Population)));
 
 proc report data=work.age_stats nowd;
 	column trt01p agen agemean agestd agemed;
@@ -49,5 +48,4 @@ proc report data=work.egfr_n nowd;
 	define count    / display "n";
 run;
 
-ods rtf close;
-title;
+%m_std_close;

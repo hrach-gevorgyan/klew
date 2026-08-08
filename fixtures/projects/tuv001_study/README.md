@@ -61,10 +61,13 @@ docs/
              .xlsx mapping specs (see "Round 2" below)
 pgm/
   config/    study_setup.sas, study_formats.sas
-  macros/    7 shared macros — a small library, not one macro per program
-             the way the SDTM/ADaM layers are; 5 of the 7 are not called by
-             anything yet, which is ordinary for a growing library and is
-             explained below rather than papered over
+  macros/    7 files, 8 macro definitions — a small library, not one macro
+             per program the way the SDTM/ADaM layers are; 5 definitions
+             are not called by anything yet, which is ordinary for a
+             growing library and is explained below rather than papered
+             over. The other 3 (m_assert_exists, and Round 3's
+             m_std_open/m_std_close pair) are — the latter by every
+             program in pgm/tfl/
   drivers/   run_sdtm.sas, run_adam.sas, run_tfl.sas, run_all.sas —
              QC is deliberately not called from any driver, see below
   sdtm/      21 domains — DM, SE, SV, EX, CM, AE, DS, MH, LB, VS, EG, SC,
@@ -417,11 +420,60 @@ guarantee: a decision that stops matching comes back for a fresh one
 rather than silently continuing to suppress something that changed
 underneath it.
 
+### Shared title/output macro, and a real Klew bug caught before it shipped
+
+`pgm/macros/m_std_titles.sas` (`%m_std_open`/`%m_std_close`) replaces the
+`ods rtf file="..." style=journal; title "...";` / `ods rtf close; title;`
+block every one of the 27 `pgm/tfl/` programs used to repeat individually —
+the shared-macro gap the Round 1 audit named first. `klew.toml` gained a
+matching `[[outputs.macros]]` entry so Klew still reads a deliverable name
+out of `%m_std_open(dest=...)`, the same way it already did for a direct
+`ods rtf file=`.
+
+The first version of this retrofit shipped a real bug, caught by reading
+the generated code before running anything: `dest=output/tables/t_x.rtf`
+(unquoted, at the macro call site) tokenizes as several separate tokens —
+`output`, `/`, `tables`, ... — and Klew's output-macro scan reads only the
+*first* token after `dest=`. Every retrofitted program's deliverable name
+came back as literally `OUTPUT`, and `RUN006` on the missing deaths listing
+started reporting the wrong program. Fixed by quoting the value at the call
+site (`dest="output/tables/t_x.rtf"`, one token) and *removing* the quotes
+inside the macro body (`ods rtf file=&dest`, not `file="&dest"`) — the
+value already carries them. Reverted and rebuilt from a clean base rather
+than patched over the broken version, the same discipline as everywhere
+else uncommitted work in this repository turned out to need a second look.
+
+Titles containing a comma or parentheses (most of them —
+"Progression-Free Survival by BICR, Primary Definition (ITT Population)")
+needed `title1=%str(...)` at the call site for the same reason: an
+unprotected comma inside a macro call is an argument separator, not
+punctuation.
+
+One side effect worth naming rather than treating as noise: `DUP001`
+dropped from 9 clone-pairs to 8. The boilerplate ODS-open block that used
+to make one TFL program look like a near-duplicate of another is now
+genuinely shared code, not two copies of the same four lines — the
+retrofit fixed a real, if minor, duplication finding as a byproduct of
+fixing the realism gap, not something planted separately.
+
+A second harness gap surfaced during this work, the same shape as the
+`--logs` gap Ext-Phase 4 found: `crates/klew-cli/tests/tuv001_baseline.rs`
+built its `AuditOptions` with `reviews: Default::default()`, so it never
+loaded `klew-review.json` at all — silently skipping the review-adjusted
+counts and the stale-entry diagnostic for the two commits since Round 3.1
+added that file. Fixed the same way as before: the harness now calls
+`ReviewRecord::load(&root)` directly, mirroring `pipeline::run`'s own
+no-`--review`-flag path, and the diagnostics test now expects the stale
+review notice as one of the 53 `UnknownConstruct` diagnostics — it is one,
+confirmed by running it rather than assumed.
+
 ## Current baseline
 
-94 programs read, 55 datasets in libraries, 90 in WORK. 39 things to fix (7
-Critical, 9 High, 12 Medium, 9 Low, 2 Info) plus 6 things Klew could not
-follow (1 High, 2 Medium, 3 Info) plus 53 notes (52 `UnknownConstruct` — 16
-the `LIFETEST`/`PHREG`/`SGPLOT` gap, 30 the `PROC COPY` gap, 6 Ext-Phase 4's
-own — and 1 `UnterminatedString`, `RISK005`'s unclosed quote). All 42 rules
-fire; every one is explained above.
+95 programs read, 55 datasets in libraries, 90 in WORK. 39 findings (7
+Critical, 9 High, 12 Medium, 9 Low, 2 Info) — 37 to fix once
+`klew-review.json`'s 2 closed findings are set aside, 1 more in review —
+plus 6 things Klew could not follow (1 High, 2 Medium, 3 Info) plus 54
+notes (53 `UnknownConstruct` — 16 the `LIFETEST`/`PHREG`/`SGPLOT` gap, 30
+the `PROC COPY` gap, 6 Ext-Phase 4's own, 1 the deliberately stale review
+entry — and 1 `UnterminatedString`, `RISK005`'s unclosed quote). All 42
+rules fire; every one is explained above.

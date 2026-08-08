@@ -7,7 +7,7 @@
 //! more QC, adhoc and archive clutter, a handful of curated real-world
 //! mistakes) happened to add up to.
 //!
-//! At 94 programs / 90 WORK datasets it is still too large to hand-trace
+//! At 95 programs / 90 WORK datasets it is still too large to hand-trace
 //! into an exact `golden.rs` graph the way `simple_study`/`clean_study` are,
 //! so this file does two jobs instead: the coverage tests below (adopted
 //! from the deleted `coverage.rs`, which audited `xyz001_study` the same
@@ -41,13 +41,23 @@ fn audit() -> klew_model::AuditResult {
     let root = fixture();
     let (files, other, _) = klew_cli::discover::discover_all(&root);
     let mut config = klew_cli::config::Config::load_from_project(&root)
-        .expect("tuv001_study has no klew.toml, so this is the documented default config");
+        .expect("tuv001_study's klew.toml parses");
 
     // Mirrors `pipeline::run`: several rules (RUN001 among them) are only
-    // correct once they know which folder is which, and the raw default
-    // config's layout is unresolved until this runs.
+    // correct once they know which folder is which. klew.toml now declares
+    // the layout outright, so this is a no-op in practice — kept so the
+    // harness still does the right thing if the study ever goes back to
+    // auto-detection.
     let sas_paths: Vec<String> = files.iter().map(|f| f.path.clone()).collect();
     config.layout = klew_cli::layout::resolve(&config.layout, &sas_paths, &other);
+
+    // Mirrors `pipeline::run`'s no-`--review`-flag, no-previous-report case:
+    // read klew-review.json straight off the project root. Omitting this
+    // was the same silent-divergence shape as the earlier missing `--logs`
+    // — the harness quietly never saw the stale-review diagnostic or the
+    // closed/in-review findings that Round 3.1 added.
+    let reviews = klew_cli::review::ReviewRecord::load(&root)
+        .expect("tuv001_study's klew-review.json parses");
 
     klew_cli::audit::run(
         &root,
@@ -56,7 +66,7 @@ fn audit() -> klew_model::AuditResult {
         &klew_cli::audit::AuditOptions {
             include_snippets: false,
             now: 0,
-            reviews: Default::default(),
+            reviews,
             // LOG001/LOG003 only run where Klew is given a log directory —
             // omitting this silently drops two of the 42 rules from the
             // coverage test below, which is exactly the gap that made this
@@ -180,11 +190,16 @@ fn unknown_construct_diagnostics_are_documented() {
         "&srcds",
         "code generated at run time",
     ];
+    // klew-review.json's deliberately stale entry (Round 3.1) surfaces as its
+    // own UnknownConstruct-kind diagnostic, not a distinct kind — surprising
+    // on first read, confirmed by running it rather than assumed.
+    let stale_review = "no longer matches anything";
 
     for d in &unknown_construct {
         let is_documented = known_gaps
             .iter()
             .chain(planted.iter())
+            .chain(std::iter::once(&stale_review))
             .any(|phrase| d.message.contains(phrase));
         assert!(
             is_documented,
@@ -194,7 +209,7 @@ fn unknown_construct_diagnostics_are_documented() {
     }
     assert_eq!(
         unknown_construct.len(),
-        52,
+        53,
         "UnknownConstruct diagnostic count drifted from the README baseline"
     );
 

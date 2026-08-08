@@ -11,6 +11,7 @@
 
 %include "pgm/config/study_setup.sas";
 %include "pgm/config/study_formats.sas";
+%include "pgm/macros/m_std_titles.sas";
 
 %include "pgm/tfl/t_14_2_5_subgroup_pfs.sas";
 
@@ -22,9 +23,7 @@ run;
 proc sort data=work.forest; by hazardratio; run;
 
 ods graphics on / reset width=6.5in height=5in imagefmt=png;
-ods rtf file="output/figures/f_14_2_5_forest_pfs.rtf" style=journal;
-
-title "Figure 14.2.5  Forest Plot of Progression-Free Survival by Subgroup (BICR)";
+%m_std_open(dest="output/figures/f_14_2_5_forest_pfs.rtf", title1=%str(Figure 14.2.5  Forest Plot of Progression-Free Survival by Subgroup (BICR)));
 
 proc sgplot data=work.forest;
 	scatter x=hazardratio y=label / xerrorlower=hrlowercl xerrorupper=hruppercl
@@ -34,6 +33,5 @@ proc sgplot data=work.forest;
 	yaxis label="Subgroup" reverse;
 run;
 
-ods rtf close;
 ods graphics off;
-title;
+%m_std_close;

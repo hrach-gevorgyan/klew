@@ -5,14 +5,13 @@
 
 %include "pgm/config/study_setup.sas";
 %include "pgm/config/study_formats.sas";
+%include "pgm/macros/m_std_titles.sas";
 
 proc sort data=adam.adcm out=work.cm;
 	by trt01p usubjid astdt;
 run;
 
-ods rtf file="output/listings/l_16_2_4_1_conmeds.rtf" style=journal;
-
-title "Listing 16.2.4.1  Concomitant Medications (Safety Population)";
+%m_std_open(dest="output/listings/l_16_2_4_1_conmeds.rtf", title1=%str(Listing 16.2.4.1  Concomitant Medications (Safety Population)));
 
 proc report data=work.cm nowd;
 	column trt01p usubjid cmtrt cmdecod astdt aendt;
@@ -24,5 +23,4 @@ proc report data=work.cm nowd;
 	define aendt       / display "End Date" format=date9.;
 run;
 
-ods rtf close;
-title;
+%m_std_close;

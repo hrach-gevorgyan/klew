@@ -25,6 +25,18 @@ qc     = ["pgm/qc"]
 output = ["output/tables", "output/listings", "output/figures"]
 logs   = ["output/logs"]
 
+# --------------------------------------------------------------- outputs ---
+#
+# Round 3's shared macro (pgm/macros/m_std_titles.sas) opens every TFL
+# deliverable's ODS destination instead of each of the 27 programs doing it
+# inline. Without this, Klew sees `dest=` as an ordinary macro argument, not
+# a deliverable name, and every table, listing and figure in the study
+# reports as an output nothing here builds.
+[[outputs.macros]]
+name       = "m_std_open"
+file_param = "dest"
+kind       = "rtf"
+
 # --------------------------------------------------------------- roles -----
 #
 # `qc_by_control_table.sas` is QC by convention (folder + filename), not by

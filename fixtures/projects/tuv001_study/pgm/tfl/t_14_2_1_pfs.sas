@@ -7,6 +7,7 @@
 
 %include "pgm/config/study_setup.sas";
 %include "pgm/config/study_formats.sas";
+%include "pgm/macros/m_std_titles.sas";
 
 data work.pfs;
 	merge adam.adtte (where=(paramcd = "PFS"))
@@ -14,9 +15,7 @@ data work.pfs;
 	by usubjid;
 run;
 
-ods rtf file="output/tables/t_14_2_1_pfs.rtf" style=journal;
-
-title "Table 14.2.1  Progression-Free Survival by BICR, Primary Definition (ITT Population)";
+%m_std_open(dest="output/tables/t_14_2_1_pfs.rtf", title1=%str(Table 14.2.1  Progression-Free Survival by BICR, Primary Definition (ITT Population)));
 
 proc lifetest data=work.pfs notable;
 	time aval * cnsr(1);
@@ -47,5 +46,4 @@ proc report data=work.logrank nowd;
 	define probchisq / display "p-value" format=pvalue6.4;
 run;
 
-ods rtf close;
-title;
+%m_std_close;

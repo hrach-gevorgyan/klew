@@ -8,6 +8,7 @@
 
 %include "pgm/config/study_setup.sas";
 %include "pgm/config/study_formats.sas";
+%include "pgm/macros/m_std_titles.sas";
 
 proc sql;
 	create table work.flags as
@@ -34,14 +35,11 @@ data work.summary;
 	drop i;
 run;
 
-ods rtf file="output/tables/t_14_3_1_ae_overall.rtf" style=journal;
-
-title "Table 14.3.1  Overall Summary of Adverse Events (Safety Population)";
+%m_std_open(dest="output/tables/t_14_3_1_ae_overall.rtf", title1=%str(Table 14.3.1  Overall Summary of Adverse Events (Safety Population)));
 
 proc means data=work.summary sum maxdec=0;
 	class trt01p;
 	var anytea anyrelae anysae anygr3 anydisc anyfatal;
 run;
 
-ods rtf close;
-title;
+%m_std_close;

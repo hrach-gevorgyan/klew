@@ -10,14 +10,13 @@
 
 %include "pgm/config/study_setup.sas";
 %include "pgm/config/study_formats.sas";
+%include "pgm/macros/m_std_titles.sas";
 
 data work.os;
 	set adam.adtte (where=(paramcd = "OS"));
 run;
 
-ods rtf file="output/tables/t_14_2_2_os.rtf" style=journal;
-
-title "Table 14.2.2  Overall Survival (ITT Population)";
+%m_std_open(dest="output/tables/t_14_2_2_os.rtf", title1=%str(Table 14.2.2  Overall Survival (ITT Population)));
 
 proc lifetest data=work.os notable;
 	time aval * cnsr(1);
@@ -39,5 +38,4 @@ proc report data=work.hr nowd;
 	define hruppercl    / display "95% CI Upper" format=8.3;
 run;
 
-ods rtf close;
-title;
+%m_std_close;

@@ -6,6 +6,7 @@
 
 %include "pgm/config/study_setup.sas";
 %include "pgm/config/study_formats.sas";
+%include "pgm/macros/m_std_titles.sas";
 
 %include "pgm/tfl/t_14_2_6_bestchg.sas";
 
@@ -17,9 +18,7 @@ data work.waterfall;
 run;
 
 ods graphics on / reset width=8in height=4.5in imagefmt=png;
-ods rtf file="output/figures/f_14_2_6_waterfall.rtf" style=journal;
-
-title "Figure 14.2.6  Waterfall Plot of Best Percent Change in Target Lesion Sum of Diameters (BICR)";
+%m_std_open(dest="output/figures/f_14_2_6_waterfall.rtf", title1=%str(Figure 14.2.6  Waterfall Plot of Best Percent Change in Target Lesion Sum of Diameters (BICR)));
 
 proc sgplot data=work.waterfall;
 	vbar subj_order / response=bestpchg group=trt01p groupdisplay=cluster;
@@ -29,6 +28,5 @@ proc sgplot data=work.waterfall;
 	keylegend / title="Treatment";
 run;
 
-ods rtf close;
 ods graphics off;
-title;
+%m_std_close;

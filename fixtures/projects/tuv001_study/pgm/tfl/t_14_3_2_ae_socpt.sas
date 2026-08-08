@@ -9,6 +9,7 @@
 
 %include "pgm/config/study_setup.sas";
 %include "pgm/config/study_formats.sas";
+%include "pgm/macros/m_std_titles.sas";
 
 proc sql;
 	create table work.subj_pt as
@@ -21,9 +22,7 @@ proc freq data=work.subj_pt noprint;
 	tables trt01p * aesoc * aedecod / out=work.pt_n outpct;
 run;
 
-ods rtf file="output/tables/t_14_3_2_ae_socpt.rtf" style=journal;
-
-title "Table 14.3.2  Treatment-Emergent Adverse Events by SOC and Preferred Term (Safety Population)";
+%m_std_open(dest="output/tables/t_14_3_2_ae_socpt.rtf", title1=%str(Table 14.3.2  Treatment-Emergent Adverse Events by SOC and Preferred Term (Safety Population)));
 
 proc report data=work.pt_n nowd;
 	column aesoc aedecod trt01p count pct_row;
@@ -34,5 +33,4 @@ proc report data=work.pt_n nowd;
 	define pct_row  / display "%" format=8.1;
 run;
 
-ods rtf close;
-title;
+%m_std_close;

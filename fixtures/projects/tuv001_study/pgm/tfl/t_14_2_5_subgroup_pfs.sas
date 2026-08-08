@@ -8,6 +8,7 @@
 
 %include "pgm/config/study_setup.sas";
 %include "pgm/config/study_formats.sas";
+%include "pgm/macros/m_std_titles.sas";
 
 data work.pfs;
 	merge adam.adtte (where=(paramcd = "PFS"))
@@ -41,9 +42,7 @@ data work.all_subgroups;
 	set work.hr_agegrp work.hr_sex work.hr_egfrstat;
 run;
 
-ods rtf file="output/tables/t_14_2_5_subgroup_pfs.rtf" style=journal;
-
-title "Table 14.2.5  Progression-Free Survival by Subgroup (BICR, ITT Population)";
+%m_std_open(dest="output/tables/t_14_2_5_subgroup_pfs.rtf", title1=%str(Table 14.2.5  Progression-Free Survival by Subgroup (BICR, ITT Population)));
 
 proc report data=work.all_subgroups nowd;
 	column subgroup level hazardratio hrlowercl hruppercl;
@@ -54,5 +53,4 @@ proc report data=work.all_subgroups nowd;
 	define hruppercl    / display "95% CI Upper" format=8.3;
 run;
 
-ods rtf close;
-title;
+%m_std_close;

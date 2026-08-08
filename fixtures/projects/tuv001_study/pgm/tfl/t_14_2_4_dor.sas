@@ -8,14 +8,13 @@
 
 %include "pgm/config/study_setup.sas";
 %include "pgm/config/study_formats.sas";
+%include "pgm/macros/m_std_titles.sas";
 
 data work.dor;
 	set adam.adtte (where=(paramcd = "DOR"));
 run;
 
-ods rtf file="output/tables/t_14_2_4_dor.rtf" style=journal;
-
-title "Table 14.2.4  Duration of Response (BICR, Confirmed Responders)";
+%m_std_open(dest="output/tables/t_14_2_4_dor.rtf", title1=%str(Table 14.2.4  Duration of Response (BICR, Confirmed Responders)));
 
 proc lifetest data=work.dor notable;
 	time aval * cnsr(1);
@@ -32,5 +31,4 @@ proc report data=work.medians nowd;
 	define upperlimit  / display "95% CI Upper" format=8.1;
 run;
 
-ods rtf close;
-title;
+%m_std_close;

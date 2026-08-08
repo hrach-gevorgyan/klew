@@ -7,6 +7,7 @@
 
 %include "pgm/config/study_setup.sas";
 %include "pgm/config/study_formats.sas";
+%include "pgm/macros/m_std_titles.sas";
 
 proc sql;
 	create table work.maxgrade as
@@ -20,9 +21,7 @@ proc freq data=work.maxgrade noprint;
 	tables trt01p * aedecod * maxgr / out=work.grade_n outpct;
 run;
 
-ods rtf file="output/tables/t_14_3_3_ae_grade.rtf" style=journal;
-
-title "Table 14.3.3  Treatment-Emergent Adverse Events by Maximum CTCAE Grade (Safety Population)";
+%m_std_open(dest="output/tables/t_14_3_3_ae_grade.rtf", title1=%str(Table 14.3.3  Treatment-Emergent Adverse Events by Maximum CTCAE Grade (Safety Population)));
 
 proc report data=work.grade_n nowd;
 	column aedecod trt01p maxgr count pct_row;
@@ -33,5 +32,4 @@ proc report data=work.grade_n nowd;
 	define pct_row  / display "%" format=8.1;
 run;
 
-ods rtf close;
-title;
+%m_std_close;

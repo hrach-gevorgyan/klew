@@ -12,6 +12,7 @@
 
 %include "pgm/config/study_setup.sas";
 %include "pgm/config/study_formats.sas";
+%include "pgm/macros/m_std_titles.sas";
 
 proc sql;
 	create table work.sumdiam as
@@ -51,14 +52,11 @@ data work.report;
 	if inb and insl and saffl = "Y";
 run;
 
-ods rtf file="output/tables/t_14_2_6_bestchg.rtf" style=journal;
-
-title "Table 14.2.6  Best Percent Change in Target Lesion Sum of Diameters from Baseline (BICR)";
+%m_std_open(dest="output/tables/t_14_2_6_bestchg.rtf", title1=%str(Table 14.2.6  Best Percent Change in Target Lesion Sum of Diameters from Baseline (BICR)));
 
 proc means data=work.report n mean std median min max maxdec=1;
 	class trt01p;
 	var bestpchg;
 run;
 
-ods rtf close;
-title;
+%m_std_close;

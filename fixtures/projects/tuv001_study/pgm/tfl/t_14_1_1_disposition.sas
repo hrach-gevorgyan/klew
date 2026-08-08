@@ -5,15 +5,14 @@
 
 %include "pgm/config/study_setup.sas";
 %include "pgm/config/study_formats.sas";
+%include "pgm/macros/m_std_titles.sas";
 
 proc freq data=adam.adsl noprint;
 	tables trt01p * eosstt / out=work.eosstt_n;
 	tables trt01p * dcsreas / out=work.dcsreas_n;
 run;
 
-ods rtf file="output/tables/t_14_1_1_disposition.rtf" style=journal;
-
-title "Table 14.1.1  Subject Disposition (ITT Population)";
+%m_std_open(dest="output/tables/t_14_1_1_disposition.rtf", title1=%str(Table 14.1.1  Subject Disposition (ITT Population)));
 
 proc report data=work.eosstt_n nowd;
 	column trt01p eosstt count;
@@ -29,5 +28,4 @@ proc report data=work.dcsreas_n nowd;
 	define count   / display "n";
 run;
 
-ods rtf close;
-title;
+%m_std_close;
