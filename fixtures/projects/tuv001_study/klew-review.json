@@ -1,0 +1,53 @@
+{
+  "_comment": [
+    "Where each finding stands with the person reviewing it. Written by the",
+    "report's Save review button, not by hand.",
+    "",
+    "Nothing here is hidden: a closed finding still appears in the report,",
+    "with the reason, who closed it and when.",
+    "",
+    "This is the only cross-run state Klew keeps, and it is a decision",
+    "somebody recorded rather than a memory of a previous run. The key is",
+    "rule, file and title: if the rule's wording changes, or a count in the",
+    "title changes, the key stops matching and the finding comes back for a",
+    "fresh decision - the intended behaviour, not a bug.",
+    "",
+    "Two things here are for the fixture and not what a saved file usually",
+    "looks like: this comment, which the report does not write, and the",
+    "last entry, whose key says '10 other places' where the live finding on",
+    "SDTM.DM now says '13' - left deliberately stale (Ext-Phase 2's own",
+    "count, before Ext-Phase 3's site recheck and Round 2's lab-reissue",
+    "patch each became one more reader of it) so a run over this study",
+    "exercises the report of a decision that no longer matches anything."
+  ],
+  "reviews": [
+    {
+      "key": "TRACE002|pgm/adhoc/2025_06_02_interim_dsmb_ae_patch.sas|This study runs code from outside it: \"\\\\corpshare\\biostat\\macros\\std_header.sas\"",
+      "status": "closed",
+      "reason": "Corporate standard header macro, version-controlled and validated by the standards group outside this study. Frozen for the duration of TUV-001. Copying it into the study would create a second copy to keep in step with the first.",
+      "who": "Biostatistics Lead",
+      "date": "2025-06-10"
+    },
+    {
+      "key": "QC010|pgm/qc/adam/qc_adcm.sas|pgm/qc/adam/qc_adcm.sas is 52% the same code as pgm/adam/adcm.sas",
+      "status": "in_review",
+      "reason": "Asked the QC programmer to rebuild the on-treatment flag from the ADaM spec rather than from the production program. Reopening at the next data cut.",
+      "who": "Biostatistics Lead",
+      "date": "2025-08-01"
+    },
+    {
+      "key": "RISK001|pgm/adam/adae.sas|10 other places depend on the dataset ADAM.ADAE",
+      "status": "closed",
+      "reason": "ADAE feeds every safety table, which is what ADAE is for. It also has independent QC (qc_adae.sas) and its own double-programmed summary table, so the fan-in is the design and the mitigation already exists.",
+      "who": "Biostatistics Lead",
+      "date": "2025-07-15"
+    },
+    {
+      "key": "RISK001|pgm/adam/adsl.sas|10 other places depend on the dataset SDTM.DM",
+      "status": "closed",
+      "reason": "SDTM.DM is the demographic backbone every domain merges in for ARM or RFSTDTC - fan-in is expected for the one domain everything else keys off.",
+      "who": "Biostatistics Lead",
+      "date": "2025-04-02"
+    }
+  ]
+}

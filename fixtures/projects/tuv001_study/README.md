@@ -54,6 +54,8 @@ a fixture that reads as a checklist.
 
 ```
 DESIGN.md         study identity, endpoints, domain/dataset/TFL list, build order
+klew.toml         declared layout + QC roles — see "Round 3" below
+klew-review.json  reviewed findings, incl. one deliberately stale entry
 docs/
   protocol/  sap/  ib/  dmp/  crf/  dsmb/  specs/    11 real PDFs, 2 real
              .xlsx mapping specs (see "Round 2" below)
@@ -380,6 +382,40 @@ mistake in these two files — left as ordinary, realistic code rather than
 restructured to dodge it, consistent with how the SAFE002/DUP001
 libref-identity limitation above was handled: investigated, confirmed,
 documented, not routed around.
+
+## Round 3 — testing the product itself, not just the study
+
+A full self-audit (prompted by asking: how realistic is this, really, and
+what does it still not test?) turned up two different kinds of gap.
+Rounds 1–2 mostly closed study-realism gaps. This round targets the other
+kind: places where TUV-001 was realistic but still never exercised a real
+Klew *feature*.
+
+### `klew.toml` and `klew-review.json`
+
+Neither existed before this round. Both did for the deleted
+`xyz001_study`, and removing it took Klew's only fixture-level test of
+declared layout, QC-role configuration, and the reviewed-finding workflow
+with it — nothing since then had exercised any of the three.
+
+`klew.toml` switches TUV to `mode = "declared"` (every current program
+folder enumerated — confirmed same 94 programs, same code-identity hash
+as auto-detection, so nothing fell outside the declared list) and adds
+`[roles]` so `qc_by_control_table.sas` is recognised as QC by convention
+rather than by running `PROC COMPARE` itself.
+
+`klew-review.json` closes two findings and puts one in review, each with
+a reason a real biostatistics lead would actually write — and, matching
+`xyz001_study`'s own precedent exactly, keeps one entry **deliberately
+stale**: it references `RISK001` on `SDTM.DM` at "10 other places," which
+was true after Ext-Phase 2 and has not been true since Ext-Phase 3's site
+recheck and Round 2's lab-reissue patch each became one more reader of
+it. A run over this study now reports that stale entry as its own
+diagnostic — "the reviewed finding ... no longer matches anything" —
+exercising the one behavior a review file's whole design exists to
+guarantee: a decision that stops matching comes back for a fresh one
+rather than silently continuing to suppress something that changed
+underneath it.
 
 ## Current baseline
 

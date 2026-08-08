@@ -1,0 +1,36 @@
+# Klew configuration for TUV-001.
+#
+# Checked in with the study, so a run in validation and a run in production
+# read the same settings and a report can be reproduced from the repository
+# alone. Written down now rather than left to detection - detection was
+# right every time it was checked across Ext-Phases 1-5 and Round 2, but a
+# study at this size is exactly the point where a team writes the structure
+# down instead of re-confirming a guess on every run.
+
+[layout]
+mode     = "declared"
+setup    = ["pgm/config"]
+macros   = ["pgm/macros"]
+programs = [
+	"pgm/sdtm",
+	"pgm/adam",
+	"pgm/tfl",
+	"pgm/drivers",
+	"pgm/adhoc",
+	"pgm/archive",
+	"pgm/transfer",
+	"submission/m5/datasets/tuv001/analysis/adam/programs",
+]
+qc     = ["pgm/qc"]
+output = ["output/tables", "output/listings", "output/figures"]
+logs   = ["output/logs"]
+
+# --------------------------------------------------------------- roles -----
+#
+# `qc_by_control_table.sas` is QC by convention (folder + filename), not by
+# running PROC COMPARE itself - it delegates to whichever domain the control
+# row names. PROC COMPARE elsewhere needs no configuration; it means the same
+# thing everywhere and Klew detects it on its own.
+[roles]
+qc_libraries = ["qc"]
+qc_patterns  = ["pgm/qc/", "qc_"]

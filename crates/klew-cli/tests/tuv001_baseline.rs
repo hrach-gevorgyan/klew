@@ -14,6 +14,15 @@
 //! way) and a count-drift tripwire. A count changing here is not
 //! necessarily wrong — it means go re-read the report and update both this
 //! test and the README together.
+//!
+//! `klew.toml` (declared layout, roles) and `klew-review.json` (reviewed
+//! findings, including one deliberately stale entry) now sit beside the
+//! study — closing the gap flagged when `xyz001_study` was removed, since
+//! neither config surface was exercised by any fixture until Round 3.
+//! `report.findings.len()` and the severity counts below are unaffected:
+//! closed/in-review findings stay in the list, marked, per
+//! `crates/klew-cli/src/review.rs`'s own design — only the CLI's printed
+//! "N things to fix" count (which this test does not read) excludes them.
 
 use std::{
     collections::{BTreeMap, BTreeSet},
