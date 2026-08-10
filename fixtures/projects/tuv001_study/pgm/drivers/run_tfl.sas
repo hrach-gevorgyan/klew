@@ -35,3 +35,4 @@
 %include "pgm/tfl/l_16_2_4_1_conmeds.sas";
 %include "pgm/tfl/l_16_2_7_1_sae.sas";
 %include "pgm/tfl/l_16_2_7_2_deaths.sas";
+%include "pgm/tfl/l_16_2_9_narrative_data.sas";

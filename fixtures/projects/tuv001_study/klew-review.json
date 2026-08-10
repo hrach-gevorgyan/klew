@@ -36,11 +36,11 @@
       "date": "2025-08-01"
     },
     {
-      "key": "RISK001|pgm/adam/adae.sas|10 other places depend on the dataset ADAM.ADAE",
+      "key": "RISK001|pgm/adam/adae.sas|11 other places depend on the dataset ADAM.ADAE",
       "status": "closed",
       "reason": "ADAE feeds every safety table, which is what ADAE is for. It also has independent QC (qc_adae.sas) and its own double-programmed summary table, so the fan-in is the design and the mitigation already exists.",
       "who": "Biostatistics Lead",
-      "date": "2025-07-15"
+      "date": "2025-09-10"
     },
     {
       "key": "RISK001|pgm/adam/adsl.sas|10 other places depend on the dataset SDTM.DM",

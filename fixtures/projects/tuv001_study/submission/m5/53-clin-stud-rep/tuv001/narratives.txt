@@ -20,7 +20,10 @@ at last contact (15-FEB-2025) and started subsequent anticancer therapy
 
 This subject's data is traced in full through the cSDRG and ADRG worked
 examples and is the same subject illustrated on the completed CRF
-(docs/crf/tuv001_filled_crf_subject_0001.pdf).
+(docs/crf/tuv001_filled_crf_subject_0001.pdf). The structured facts this
+paragraph is written from - AE dates and outcome, dose reduction,
+disposition - are pulled by pgm/tfl/l_16_2_9_narrative_data.sas; the
+prose itself is written by a person from that listing, not generated.
 
 --------------------------------------------------------------------------------
 

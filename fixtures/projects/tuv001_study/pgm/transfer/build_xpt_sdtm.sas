@@ -1,7 +1,7 @@
 /*****************************************************************************/
 /* build_xpt_sdtm.sas - Converts every permanent SDTM dataset to SAS         */
 /* Transport (XPORT v5) format, one member per file, per the submission     */
-/* convention - not one file holding all 21 domains.                       */
+/* convention - not one file holding all 23 domains.                       */
 /*****************************************************************************/
 
 %include "pgm/config/study_setup.sas";
@@ -15,6 +15,7 @@
 %mend make_sdtm_xpt;
 
 %make_sdtm_xpt(domain=dm);
+%make_sdtm_xpt(domain=suppdm);
 %make_sdtm_xpt(domain=se);
 %make_sdtm_xpt(domain=sv);
 %make_sdtm_xpt(domain=ex);
@@ -35,3 +36,4 @@
 %make_sdtm_xpt(domain=tv);
 %make_sdtm_xpt(domain=ts);
 %make_sdtm_xpt(domain=suppae);
+%make_sdtm_xpt(domain=relrec);

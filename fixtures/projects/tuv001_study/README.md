@@ -57,8 +57,9 @@ DESIGN.md         study identity, endpoints, domain/dataset/TFL list, build orde
 klew.toml         declared layout + QC roles — see "Round 3" below
 klew-review.json  reviewed findings, incl. one deliberately stale entry
 docs/
-  protocol/  sap/  ib/  dmp/  crf/  dsmb/  specs/    11 real PDFs, 2 real
-             .xlsx mapping specs (see "Round 2" below)
+  protocol/  sap/  ib/  dmp/  crf/  dsmb/  specs/  randomization/
+             12 real PDFs, 2 real .xlsx mapping specs (see "Round 2" and
+             "Round 3.5" below)
 pgm/
   config/    study_setup.sas, study_formats.sas
   macros/    7 files, 8 macro definitions — a small library, not one macro
@@ -70,12 +71,16 @@ pgm/
              program in pgm/tfl/
   drivers/   run_sdtm.sas, run_adam.sas, run_tfl.sas, run_all.sas —
              QC is deliberately not called from any driver, see below
-  sdtm/      21 domains — DM, SE, SV, EX, CM, AE, DS, MH, LB, VS, EG, SC,
-             TU, TR, RS, TA, TE, TI, TV, TS, SUPPAE
+  sdtm/      23 domains — DM, SE, SV, EX, CM, AE, DS, MH, LB, VS, EG, SC,
+             TU, TR, RS, TA, TE, TI, TV, TS, SUPPAE, SUPPDM, RELREC — the
+             last two (Round 3.5) close the domain out: TU/TR's shared
+             TULINID formalized as a relationship record, not just a
+             variable name the two happen to agree on
   adam/      9 datasets — ADSL, ADAE, ADVS, ADLB, ADEG, ADCM, ADEX, ADTTE, ADRS
-  tfl/       28 programs — ~26 ICH E3-numbered tables, listings and figures,
-             plus one (Round 3.4) blocked on a macro that was never
-             committed, not yet wired into run_tfl.sas because of it
+  tfl/       29 programs — ~26 ICH E3-numbered tables, listings and figures,
+             one (Round 3.4) blocked on a macro that was never committed,
+             and one (Round 3.5) a structured-facts pull for safety
+             narratives — not narrative prose itself, see below
   qc/        11 independent-programming QC programs (qc/{sdtm,adam,tfl}/
              plus one generic dispatcher directly in qc/), not double-run
              of the same code — except one, on purpose, see below
@@ -206,9 +211,10 @@ this list, and that gap is real Klew behavior worth its own entry — see
 
 ### `RISK001` on `ADAM.ADAE` and `SDTM.DM`
 
-10 other places now depend on `ADAM.ADAE` — the safety TFL tables that
-already read it, plus the Ext-Phase 2 QC programs (`qc_adae.sas`,
-`qc_t_14_3_1_ae_overall.sas`). A second `RISK001` fires on `SDTM.DM` — 14
+11 other places now depend on `ADAM.ADAE` — the safety TFL tables that
+already read it, the Ext-Phase 2 QC programs (`qc_adae.sas`,
+`qc_t_14_3_1_ae_overall.sas`), and (Round 3.5) `l_16_2_9_narrative_data.sas`.
+A second `RISK001` fires on `SDTM.DM` — 14
 other places, once `pgm/adhoc/2025_03_04_site31_dm_recheck.sas`, the
 lab-reissue patch, and (Round 3.4) `2025_07_15_corp_standard_eval.sas`
 each became one more reader of it. Both are genuine, not an artifact of
@@ -578,15 +584,65 @@ real maintenance task, re-keyed to the new location rather than left
 stale, since only the *other* entry in that file is deliberately left
 that way.
 
+### Round 3.5 — RELREC, SUPPDM, and two documents
+
+The last realism gaps the audit named. Two were domain-model gaps that
+only showed up once the Relationship class was looked at directly, not
+just "does every class have at least one domain": the study had SUPPAE
+and nothing else, and TU/TR's shared `TULINID` was a link nothing in the
+data actually formalized — two lesion-tracking programs agreeing on a
+variable name is not the same as a relationship record. `sdtm/relrec.sas`
+builds it: one row per tumor lesion, `RDOMAIN` = TU and TR, linked by
+`IDVAR`/`IDVARVAL`/`RELID`. `sdtm/suppdm.sas` adds the one DM qualifier
+(`RACEOTH`, the free-text race field CDISC keeps as a supplemental
+variable rather than a DM column) the study had always collected on the
+demography CRF page but never modeled. Both wired into
+`pgm/drivers/run_sdtm.sas`, both copied to `.xpt` by
+`pgm/transfer/build_xpt_sdtm.sas` alongside the other 21 domains (21 → 23
+`%make_sdtm_xpt` calls, the log and header comment updated to match), and
+both given a dataset-level `ItemGroupDef` in the submission `define.xml`,
+the same minimal entry SUPPAE already had.
+
+The other two were documentation gaps the "12 real PDFs" line had been
+carrying since Ext-Phase 5 without anyone checking whether a randomized,
+DSMB-monitored trial can actually be audited without them:
+`docs/randomization/tuv001_randomization_plan_v1.0.pdf` (block size,
+IWRS integration, blinding and the unblinding SOP DESIGN.md's 2:1
+stratified design has described since Phase 1 but never had its own
+source document) and `docs/specs/tuv001_controlled_terminology_v1.0.pdf`
+(the CDISC CT, MedDRA, CTCAE v5.0, WHODrug and ISO 8601 version pins
+every SDTM/ADaM program in this study assumes but, until now, never
+recorded anywhere a reviewer could check them against).
+
+`pgm/tfl/l_16_2_9_narrative_data.sas` closes the last one: a structured
+listing — `USUBJID`, AE term, dates, outcome, disposition, pulled from
+`adam.adae` and `adam.adsl` — feeding the one worked safety narrative in
+`submission/.../narratives.txt`. Deliberately **not** a narrative-prose
+generator; the point being demonstrated is traceability from the prose a
+person writes back to the data it was written from, not that Klew's
+fixture should pretend to write case narratives itself. `narratives.txt`
+now says so directly, naming the listing as its structured-fact source.
+Wired into `run_tfl.sas`, so — unlike `t_14_2_7_sens.sas` next to it in
+Round 3.4 — it does *not* add to `DEAD004`'s 27 unreached programs.
+
+Adding `l_16_2_9_narrative_data.sas` as an 11th reader of `adam.adae`
+moved `RISK001`'s fan-in finding on that dataset from "10 other places"
+to "11" — the same shape as Round 3.4's `TRACE002` re-key, and caught the
+same way, by checking the CLI's own "N finding(s) closed" line after the
+re-run rather than assuming the count held. `klew-review.json`'s closed
+entry for that finding was re-keyed to match; the *other* closed
+`RISK001` entry, on `SDTM.DM`, stays deliberately stale, per Round 3.1.
+
 ## Current baseline
 
-99 programs read, 56 datasets in libraries, 91 in WORK. 46 findings total
+102 programs read, 58 datasets in libraries, 95 in WORK. 46 findings total
 (7 Critical, 10 High, 15 Medium, 9 Low, 5 Info — Problems and Limitations
 together, unaffected by review status) — 38 Problems left to fix once
 `klew-review.json`'s 2 closed findings are set aside, 1 more in review —
-plus 6 things Klew could not follow (1 High, 2 Medium, 3 Info) plus 54
-notes (53 `UnknownConstruct` — 16 the `LIFETEST`/`PHREG`/`SGPLOT` gap, 30
-the `PROC COPY` gap, 6 Ext-Phase 4's own, 1 the deliberately stale review
-entry — and 1 `UnterminatedString`, `RISK005`'s unclosed quote). All 42
-rules fire, each with at least one verified near-miss beside it; every
-finding is explained above.
+plus 6 things Klew could not follow (1 High, 2 Medium, 3 Info) plus 56
+notes (55 `UnknownConstruct` — 16 the `LIFETEST`/`PHREG`/`SGPLOT` gap, 32
+the `PROC COPY` gap (23 SDTM domains + 9 ADaM datasets copied to `.xpt`,
+Round 3.5's RELREC/SUPPDM the newest two readers of it), 6 Ext-Phase 4's
+own, 1 the deliberately stale review entry — and 1 `UnterminatedString`,
+`RISK005`'s unclosed quote). All 42 rules fire, each with at least one
+verified near-miss beside it; every finding is explained above.

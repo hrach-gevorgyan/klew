@@ -9,6 +9,7 @@
 
 %include "pgm/sdtm/dm.sas";
 %m_assert_exists(data=sdtm.dm, minobs=1);
+%include "pgm/sdtm/suppdm.sas";
 
 %include "pgm/sdtm/se.sas";
 %include "pgm/sdtm/ex.sas";
@@ -31,3 +32,4 @@
 %include "pgm/sdtm/ts.sas";
 %include "pgm/sdtm/tu.sas";
 %include "pgm/sdtm/tv.sas";
+%include "pgm/sdtm/relrec.sas";

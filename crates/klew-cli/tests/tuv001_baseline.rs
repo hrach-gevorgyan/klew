@@ -7,7 +7,7 @@
 //! more QC, adhoc and archive clutter, a handful of curated real-world
 //! mistakes) happened to add up to.
 //!
-//! At 99 programs / 91 WORK datasets it is still too large to hand-trace
+//! At 102 programs / 95 WORK datasets it is still too large to hand-trace
 //! into an exact `golden.rs` graph the way `simple_study`/`clean_study` are,
 //! so this file does two jobs instead: the coverage tests below (adopted
 //! from the deleted `coverage.rs`, which audited `xyz001_study` the same
@@ -166,13 +166,15 @@ fn baseline_finding_counts_have_not_drifted() {
 #[test]
 fn unknown_construct_diagnostics_are_documented() {
     // README.md "Documented quirks": 16 of these are the LIFETEST/PHREG/
-    // SGPLOT KNOWN_PROCS gap, 30 are PROC COPY (pgm/transfer/'s XPT
-    // builders — a second, independently-discovered KNOWN_PROCS gap, not
-    // the same one restated). The other 6 are Ext-Phase 4's own planted
-    // cases (SAFE020's implicit _LAST_, MAINT001's m_table_shell.sas
-    // reading unresolved macro parameters, and TRACE001/TRACE005's
-    // qc_by_control_table.sas) — expected, not a new gap, because those
-    // rules are documented as built on exactly these diagnostics.
+    // SGPLOT KNOWN_PROCS gap, 32 are PROC COPY (pgm/transfer/'s XPT
+    // builders, one per domain/dataset copied — 23 SDTM + 9 ADaM since
+    // Round 3.5 added RELREC and SUPPDM — a second, independently-discovered
+    // KNOWN_PROCS gap, not the same one restated). The other 6 are
+    // Ext-Phase 4's own planted cases (SAFE020's implicit _LAST_, MAINT001's
+    // m_table_shell.sas reading unresolved macro parameters, and
+    // TRACE001/TRACE005's qc_by_control_table.sas) — expected, not a new
+    // gap, because those rules are documented as built on exactly these
+    // diagnostics.
     let report = audit();
 
     let unknown_construct: Vec<&klew_model::ParseDiagnostic> = report
@@ -209,7 +211,7 @@ fn unknown_construct_diagnostics_are_documented() {
     }
     assert_eq!(
         unknown_construct.len(),
-        53,
+        55,
         "UnknownConstruct diagnostic count drifted from the README baseline"
     );
 

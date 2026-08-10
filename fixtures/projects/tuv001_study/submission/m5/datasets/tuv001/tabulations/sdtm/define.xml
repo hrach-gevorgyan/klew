@@ -81,6 +81,8 @@
       <ItemGroupDef OID="IG.TV" Name="TV" Domain="TV" Repeating="Yes" Purpose="Tabulation" def:Structure="One record per planned visit" def:Class="TRIAL DESIGN" def:ArchiveLocationID="LF.TV"/>
       <ItemGroupDef OID="IG.TS" Name="TS" Domain="TS" Repeating="Yes" Purpose="Tabulation" def:Structure="One record per trial summary parameter" def:Class="TRIAL DESIGN" def:ArchiveLocationID="LF.TS"/>
       <ItemGroupDef OID="IG.SUPPAE" Name="SUPPAE" Domain="SUPPAE" Repeating="Yes" Purpose="Tabulation" def:Structure="One record per qualifier variable per parent record" def:Class="RELATIONSHIP" def:ArchiveLocationID="LF.SUPPAE"/>
+      <ItemGroupDef OID="IG.SUPPDM" Name="SUPPDM" Domain="SUPPDM" Repeating="Yes" Purpose="Tabulation" def:Structure="One record per qualifier variable per parent record" def:Class="RELATIONSHIP" def:ArchiveLocationID="LF.SUPPDM"/>
+      <ItemGroupDef OID="IG.RELREC" Name="RELREC" Repeating="Yes" Purpose="Tabulation" def:Structure="One record per related-record relationship" def:Class="RELATIONSHIP" def:ArchiveLocationID="LF.RELREC"/>
 
       <!-- ===================== variable-level, DM/AE/RS only =========== -->
 

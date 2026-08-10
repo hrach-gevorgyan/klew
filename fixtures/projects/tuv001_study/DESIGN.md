@@ -35,9 +35,9 @@ written from scratch per `FIXTURES.md`. Neutral naming throughout: compound
 
 Screening (Day -28 to -1) → Baseline/C1D1 → Day 1 of each 21-day cycle (safety labs, vitals, AE review) → tumor imaging (CT chest/abdomen/pelvis ± brain MRI) every 6 weeks through month 12, then every 9 weeks → End of Treatment → Safety follow-up (30 days post last dose) → Survival follow-up (every 12 weeks until death or study end).
 
-## 4. SDTM domains (21 files)
+## 4. SDTM domains (23 files)
 
-Grounded in the real CDISC pilot's domain list, adapted for oncology (TU/TR/RS replace the pilot's Alzheimer's-specific QS domains):
+Grounded in the real CDISC pilot's domain list, adapted for oncology (TU/TR/RS replace the pilot's Alzheimer's-specific QS domains). RELREC and SUPPDM added in Round 3 (`fixtures/projects/tuv001_study/README.md` "Round 3.5") — the original 21 covered every domain class but Relationship only through SUPPAE, and TU/TR's shared `TULINID` was a link nothing formalized:
 
 | Class | Domains |
 |---|---|
@@ -46,7 +46,7 @@ Grounded in the real CDISC pilot's domain list, adapted for oncology (TU/TR/RS r
 | Events | AE, DS, MH |
 | Findings | LB, VS, EG, SC, TU, TR, RS |
 | Trial design | TA, TE, TI, TV, TS |
-| Relationship | SUPPAE |
+| Relationship | SUPPAE, SUPPDM, RELREC |
 
 `SC` (Subject Characteristics) carries baseline biomarker/smoking status — relevant to NSCLC and gives the fixture a genuine baseline-characterization domain beyond vitals/labs.
 
@@ -86,7 +86,7 @@ tuv001_study/
 │   ├── adhoc/            dated one-off requests
 │   └── archive/          superseded programs
 ├── docs/
-│   ├── protocol/  sap/  crf/  ib/  dmp/
+│   ├── protocol/  sap/  crf/  ib/  dmp/  dsmb/  specs/  randomization/
 ├── data/
 │   ├── raw/  sdtm/  adam/  qc/
 ├── output/

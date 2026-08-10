@@ -1,0 +1,11 @@
+NOTE: Copyright (c) 2016-2023 SAS Institute Inc.  Cary, NC, USA.
+NOTE: SAS (r) Proprietary Software 9.4 (TS1M8)
+1  %include "pgm/tfl/l_16_2_9_narrative_data.sas";
+NOTE: %INCLUDE (level 1) file pgm/tfl/l_16_2_9_narrative_data.sas is file pgm/tfl/l_16_2_9_narrative_data.sas.
+NOTE: The data set WORK.NARR_SUBJECTS has 62 observations and 1 variables.
+NOTE: The data set WORK.NARR_AE has 140 observations and 7 variables.
+NOTE: The data set WORK.NARR_EX has 62 observations and 9 variables.
+NOTE: Writing RTF Body file: output/listings/l_16_2_9_narrative_data.rtf
+NOTE: PROCEDURE REPORT used (Total process time):
+      real time           0.06 seconds
+      cpu time            0.05 seconds
