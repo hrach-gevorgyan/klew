@@ -166,6 +166,19 @@ consistent with how every other quirk found while building this fixture
 (the `LIFETEST`/`PHREG`/`SGPLOT` gap above, `QC020`'s `ID`/`VAR` behavior)
 was handled.
 
+**Round 4 postscript.** Fixing `pgm/adam/adsl.sas`'s character-date bug
+(see "Round 4" below) touched only the working copy, deliberately — the
+submission-package copy is a frozen snapshot of what was actually
+submitted, and a real eCTD sequence does not get quietly rewritten after
+the fact when someone finds a bug in production weeks later. The two
+copies now differ in more than the superficial way SAFE002 already
+named: `submission/.../programs/adsl.sas` still computes `TRTSDT`/
+`TRTEDT` the old, silently-character way. That is not an oversight left
+over from this round — it is exactly the risk SAFE002 exists to name,
+now demonstrated rather than theoretical: two programs building the same
+dataset can drift apart in *behavior*, not just in text, and nothing
+here would tell a reviewer which one is right without reading both.
+
 ### `RUN001` on the three submission-package reference programs
 
 The same three copies from the SAFE002/DUP001 case above have no `.log` in
@@ -780,13 +793,24 @@ program-computed variables needed a label of their own.
 Two things moved as a direct, traceable consequence of the above, not as
 drift:
 
-- **`DUP001` grew from 8 to 10 duplicated blocks.** Three are
-  `adtte.sas`'s own `PFS`/`PFS-INV`/`PFSCENS` derivations — genuinely
-  near-identical progression/censoring logic, and a realistic pattern:
-  a time-to-event parameter added after the others tends to get copied
-  from its nearest sibling rather than refactored into a shared macro.
-  The rest are `LABEL` blocks that legitimately repeat the same
-  `STUDYID`/`DOMAIN`/`USUBJID` text across files.
+- **`DUP001` grew from 8 to 10 duplicated blocks — entirely from
+  `PFS-INV`, not from the `LABEL` statements.** Verified by re-running
+  the audit against the pre-Round-4 commit and diffing the two instance
+  lists directly, not assumed: 7 of the original 8 clone-pairs are the
+  same pairing before and after this round (six at the identical line,
+  one — `adsl.sas`'s clone against its frozen submission-package copy —
+  at a shifted line, since editing one side of that pair narrowed the
+  matching span rather than moving it). Only `adtte.sas` changed — its
+  pre-Round-4 span already covered the file almost end to end
+  (`PFS`/`PFSCENS`/`OS`/`DOR` were already near-identical
+  progression/censoring blocks, one of the original 8), and adding
+  `PFS-INV` as a fifth, structurally-identical block split that one span
+  into three reported instances: 8 pairs plus 2 = 10. A realistic
+  pattern in its own right — a time-to-event parameter added after the
+  others tends to get copied from its nearest sibling rather than
+  refactored into a shared macro. The `LABEL` statements never entered
+  into it: an earlier draft of this section claimed they did, without
+  checking against the pre/post finding data; corrected here.
 - **`QC010` moved from High to Medium.** `pgm/qc/adam/qc_adcm.sas`'s
   similarity to `pgm/adam/adcm.sas` dropped from 52% to 46% once `LABEL`
   statements changed the token count on the production side, crossing
