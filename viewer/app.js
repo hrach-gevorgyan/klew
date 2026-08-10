@@ -499,14 +499,37 @@
         el(
           "div",
           { class: "band-items" },
-          band.programs.map(function (id) {
-            return byId[id] ? entityLink(byId[id]) : null;
+          disambiguatedPrograms(band.programs).map(function (item) {
+            return item.entity ? entityLink(item.entity, item.text) : null;
           })
         )
       );
       var note = BAND_NOTES[band.title];
       if (note) card.appendChild(el("div", { class: "band-note", text: note }));
       host.appendChild(card);
+    });
+  }
+
+  /* Two programs can share a filename — a submission-package copy sits
+   * beside the working original under the same basename (see README,
+   * SAFE002/DUP001) — and `label()`/`progName()` both show the basename
+   * only. Shown side by side in the same step with no path, they read as
+   * the same program listed twice, not two different files that happen to
+   * share a name. Only pay for the full path where a collision is real. */
+  function disambiguatedPrograms(ids) {
+    var entities = ids.map(function (id) {
+      return byId[id];
+    });
+    var seen = {};
+    entities.forEach(function (e) {
+      if (!e) return;
+      var base = progName(e);
+      seen[base] = (seen[base] || 0) + 1;
+    });
+    return entities.map(function (e) {
+      if (!e) return { entity: null, text: null };
+      var base = progName(e);
+      return { entity: e, text: seen[base] > 1 ? String(e.raw_name || e.name) : base };
     });
   }
 
