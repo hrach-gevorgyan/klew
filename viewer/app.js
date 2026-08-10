@@ -634,12 +634,19 @@
       });
 
     entitiesOf("Macro").forEach(function (macro) {
-      var callers = callersOf(macro);
-      if (!callers.length) return;
+      // One edge per call site, not per caller — a driver that calls this
+      // macro five times must not out-rank a dataset five distinct programs
+      // actually read, so "programs affected" counts distinct callers.
+      var callerPrograms = {};
+      callersOf(macro).forEach(function (e) {
+        callerPrograms[e.from] = true;
+      });
+      var programCount = Object.keys(callerPrograms).length;
+      if (!programCount) return;
       rows.push({
         entity: macro,
         kind: "shared code",
-        programs: callers.length,
+        programs: programCount,
         outputs: null,
       });
     });
@@ -960,30 +967,35 @@
    */
   function rankOf(f) {
     var name = checkName(f.rule);
+    // These match the rule *display names* set by each rule's name(), which
+    // read the study-facing catalogue text, not the stable rule id — a rule
+    // rename (commit 7f37371, "Names a statistical programmer reads without
+    // translating") silently desynced this list from every name it renamed,
+    // so every finding it used to catch fell through to band 4. Checked
+    // against `crates/klew-findings/src/rules/*.rs` name() text directly.
     var wrongNumber = [
-      "Runs that did not do what the code says",
-      "Comparisons that allow differences",
-      "Comparisons whose result nothing reads",
-      "Datasets written by more than one program",
-      "Data read before the program that builds it runs",
-      "Steps that use whatever ran before them",
-      "Datasets rebuilt from themselves",
-      "Files joined without saying what to match on",
-      "Checking programs that look copied from the program they check",
-      "Value lists defined in two places",
-      "Two files that need each other",
-      "Programs run in an order the data contradicts",
-      "Files Klew could not read to the end",
+      "ERROR, WARNING or bad NOTE in the log",
+      "PROC COMPARE narrowed by CRITERION, METHOD, ID or KEEP/DROP",
+      "Same dataset created by two programs",
+      "Step uses the last dataset created instead of naming one",
+      "Dataset read at the top and rebuilt lower down in the same program",
+      "DATA and SET name the same dataset",
+      "MERGE without BY, or SQL join with no condition",
+      "QC program is a copy of the production program",
+      "Same format name defined twice with different values",
+      "Two programs that %include each other",
+      "Program ran before the dataset it reads was created",
+      "Unclosed quote or comment, so the rest of the file was not read",
     ];
     var missing = [
-      "Results that were produced and are not there",
-      "Files that exist and hold nothing",
-      "Programs with no run log",
-      "Comparisons with nothing kept to show for them",
-      "Programs nothing runs",
-      "Value lists used but never defined",
-      "Runs with the log switched off",
-      "Logs belonging to no program",
+      "Output named in the code is not in the output folder",
+      "Output file is 0 KB",
+      "No .log for this program",
+      "PROC COMPARE with no .lst saved",
+      "Program nothing calls and nothing runs",
+      "Format used but never defined in this study",
+      "Log suppressed or redirected away",
+      ".log with no matching program",
     ];
     if (wrongNumber.indexOf(name) > -1) return 1;
     if (missing.indexOf(name) > -1) return 2;
@@ -1571,6 +1583,19 @@
       })
     );
 
+    // Same numbers RISK002/DOC003 actually compare against (config.thresholds
+    // carries only the overrides a study's klew.toml sets; the fallbacks are
+    // each rule's own default). Highlighting by a program's rank among its
+    // study-mates instead of these meant two equally-flagged programs in
+    // different studies could show up hot/not-hot at random, and a program
+    // below every real rule's threshold could still light up red next to a
+    // bigger outlier.
+    var thresholds = (DATA.config || {}).thresholds || {};
+    var riskComplexity = thresholds["RISK002.complexity_threshold"] || 20;
+    var riskRatio = thresholds["RISK002.comment_ratio_threshold"] || 0.05;
+    var docMinLoc = thresholds["DOC003.min_loc"] || 50;
+    var docRatio = thresholds["DOC003.comment_ratio_threshold"] || 0.05;
+
     var host = section(
       "Every program, measured",
       "Most branching first. A long program with deep nesting and almost no comments is the combination worth opening."
@@ -1580,8 +1605,11 @@
     var body = el("tbody");
     programs.forEach(function (p) {
       var m = p.metrics;
-      var comments = m.loc ? Math.round((m.comment_lines / m.loc) * 100) : 0;
+      var ratio = m.loc ? m.comment_lines / m.loc : 0;
+      var comments = Math.round(ratio * 100);
       var share = busiest ? m.cyclomatic_complexity / busiest : 0;
+      var hot = m.cyclomatic_complexity >= riskComplexity && ratio < riskRatio;
+      var thin = m.loc >= docMinLoc && ratio < docRatio;
 
       body.appendChild(
         el("tr", {}, [
@@ -1591,12 +1619,12 @@
           el("td", { class: "num tight branch-cell" }, [
             el("span", { class: "branch-n", text: String(m.cyclomatic_complexity) }),
             el("span", {
-              class: "branch-bar" + (comments < 5 && share > 0.25 ? " hot" : ""),
+              class: "branch-bar" + (hot ? " hot" : ""),
               style: "width:" + Math.round(share * 100) + "%",
             }),
           ]),
           el("td", {
-            class: "num tight" + (comments < 5 ? " thin" : ""),
+            class: "num tight" + (thin ? " thin" : ""),
             text: comments + "%",
           }),
           el("td", { class: "num tight", text: String(m.max_nesting_depth) }),
@@ -1693,9 +1721,17 @@
       return;
     }
 
+    // The file existed and Klew could not open it — not the same as a clean
+    // run, which is the whole reason the backend tracks it separately
+    // (`LogSummary.unreadable`, crates/klew-model/src/result.rs). Folding it
+    // into "clean" would report "nothing worth reading" about a log nobody
+    // has actually read.
+    var unreadable = logs.filter(function (l) {
+      return l.unreadable;
+    });
     var dirty = logs
       .filter(function (l) {
-        return (l.entries || []).length > 0;
+        return !l.unreadable && (l.entries || []).length > 0;
       })
       .map(function (l) {
         return { log: l, tally: sasTally(l) };
@@ -1707,13 +1743,16 @@
           b.tally.note - a.tally.note
         );
       });
+    var clean = logs.length - dirty.length - unreadable.length;
 
     var host = section(
       "Run logs",
       plural(logs.length, "log") +
         " read, " +
-        (logs.length - dirty.length) +
-        " of them clean. The rest are below with their lines, worst first."
+        clean +
+        " of them clean" +
+        (unreadable.length ? ", " + plural(unreadable.length, "log") + " Klew could not open" : "") +
+        ". The rest are below with their lines, worst first."
     );
 
     host.appendChild(
@@ -1733,11 +1772,12 @@
           label: "with a WARNING",
           tone: "warnish",
         },
-        { n: logs.length - dirty.length, label: "with nothing to read" },
+        { n: unreadable.length, label: "Klew could not open", tone: "badish" },
+        { n: clean, label: "with nothing to read" },
       ])
     );
 
-    if (!dirty.length) {
+    if (!dirty.length && !unreadable.length) {
       host.appendChild(
         el("p", { class: "state ok-strong", text: "Nothing worth reading in any of them." })
       );
@@ -1745,10 +1785,41 @@
       return;
     }
 
+    unreadable.forEach(function (log) {
+      host.appendChild(unreadableLogRow(log));
+    });
     dirty.forEach(function (item) {
       host.appendChild(logFlow(item.log, item.tally));
     });
     root.appendChild(host);
+  }
+
+  /* A log Klew could not open at all — no entries to show, so it gets its
+   * own small row instead of an empty `logFlow` that would look identical
+   * to a genuinely clean log. */
+  function unreadableLogRow(log) {
+    var program = programByPath(log.program);
+    var host = el("div", { class: "flow flow-log" });
+    host.appendChild(
+      el("div", { class: "flow-from" }, [
+        program
+          ? entityLink(program)
+          : el("span", { class: "muted", text: "no program of this name" }),
+      ])
+    );
+    host.appendChild(
+      el("div", { class: "flow-hub" }, [
+        el("span", { class: "flow-in" }),
+        el("span", { class: "mono", text: log.path }),
+        el("span", { class: "flow-out" }),
+      ])
+    );
+    host.appendChild(
+      el("div", { class: "flow-to" }, [
+        el("span", { class: "fact badish", text: "Klew could not open this file" }),
+      ])
+    );
+    return host;
   }
 
   function logFlow(log, tally) {
@@ -2534,7 +2605,8 @@
 
     var host = section(
       "Duplicated code",
-      plural(clones.length, "block") + " appearing in more than one place, largest first."
+      plural(clones.length, "block") +
+        " copied byte-for-byte into more than one place, largest first. DUP001 on the worklist also catches copies with renamed variables — this list is the exact matches only."
     );
 
     var body = el("tbody");
@@ -3087,15 +3159,20 @@
       })
       .forEach(function (a) {
         var program = programByPath(a.program);
+        // A deliverable is named for the table it holds, not the program
+        // that built it (crates/klew-cli/src/artifacts.rs: matching_program
+        // doc) — a missing stem match there is normal, not evidence of
+        // anything. Only logs and listings are expected to carry the
+        // program's name, so only they get told nothing builds them.
+        var unmatched =
+          a.kind === "output"
+            ? el("span", { class: "muted", text: "—" })
+            : el("span", { class: "muted", text: "nothing here builds it" });
         body.appendChild(
           el("tr", { class: a.bytes ? "" : "flagged" }, [
             el("td", { class: "mono", text: a.path }),
             el("td", { class: "num tight" + (a.bytes ? "" : " badish"), text: fileSize(a.bytes) }),
-            el("td", {}, [
-              program
-                ? entityLink(program)
-                : el("span", { class: "muted", text: "nothing here builds it" }),
-            ]),
+            el("td", {}, [program ? entityLink(program) : unmatched]),
           ])
         );
       });
@@ -4032,6 +4109,7 @@
     ".tile",
     ".broken",
     ".linklist > *",
+    ".mix-row",
   ].join(", ");
 
   function matches(node, query) {
