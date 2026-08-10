@@ -45,7 +45,7 @@ run;
 
 proc sort data=work.adlb0; by usubjid paramcd adt; run;
 
-data work.baseline;
+data work.lb_base;
 	set work.adlb0;
 	by usubjid paramcd adt;
 	where adt <= trtsdt;
@@ -56,7 +56,7 @@ data work.baseline;
 run;
 
 data adam.adlb;
-	merge work.adlb0 work.baseline;
+	merge work.adlb0 work.lb_base;
 	by usubjid paramcd;
 
 	if not missing(aval) and not missing(base) then chg = aval - base;

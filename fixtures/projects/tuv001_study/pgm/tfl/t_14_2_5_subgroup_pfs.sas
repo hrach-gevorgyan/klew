@@ -10,7 +10,7 @@
 %include "pgm/config/study_formats.sas";
 %include "pgm/macros/m_std_titles.sas";
 
-data work.pfs;
+data work.pfs_sub;
 	merge adam.adtte (where=(paramcd = "PFS"))
 	      adam.adsl (keep=usubjid age sex egfrstat);
 	by usubjid;
@@ -20,7 +20,7 @@ data work.pfs;
 run;
 
 %macro subgroup(var=, label=);
-	proc phreg data=work.pfs noprint;
+	proc phreg data=work.pfs_sub noprint;
 		by &var;
 		model aval * cnsr(1) = trt01p;
 		hazardratio trt01p;

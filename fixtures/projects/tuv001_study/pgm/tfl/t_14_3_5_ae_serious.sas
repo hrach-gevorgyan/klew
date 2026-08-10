@@ -8,19 +8,19 @@
 %include "pgm/macros/m_std_titles.sas";
 
 proc sql;
-	create table work.subj_pt as
+	create table work.subj_pt_ser as
 	select distinct usubjid, trt01p, aesoc, aedecod
 	from adam.adae
 	where trtemfl = "Y" and aeser = "Y";
 quit;
 
-proc freq data=work.subj_pt noprint;
-	tables trt01p * aesoc * aedecod / out=work.pt_n outpct;
+proc freq data=work.subj_pt_ser noprint;
+	tables trt01p * aesoc * aedecod / out=work.pt_n_ser outpct;
 run;
 
 %m_std_open(dest="output/tables/t_14_3_5_ae_serious.rtf", title1=%str(Table 14.3.5  Serious Adverse Events by SOC and Preferred Term (Safety Population)));
 
-proc report data=work.pt_n nowd;
+proc report data=work.pt_n_ser nowd;
 	column aesoc aedecod trt01p count pct_row;
 	define aesoc   / group "System Organ Class" order=data;
 	define aedecod / group "Preferred Term" order=data;

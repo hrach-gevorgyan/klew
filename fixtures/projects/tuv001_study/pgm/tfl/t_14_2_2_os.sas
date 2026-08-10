@@ -12,25 +12,25 @@
 %include "pgm/config/study_formats.sas";
 %include "pgm/macros/m_std_titles.sas";
 
-data work.os;
+data work.os_itt;
 	set adam.adtte (where=(paramcd = "OS"));
 run;
 
 %m_std_open(dest="output/tables/t_14_2_2_os.rtf", title1=%str(Table 14.2.2  Overall Survival (ITT Population)));
 
-proc lifetest data=work.os notable;
+proc lifetest data=work.os_itt notable;
 	time aval * cnsr(1);
 	strata trt01p;
-	ods output HomTests=work.logrank;
+	ods output HomTests=work.logrank_os;
 run;
 
-proc phreg data=work.os;
+proc phreg data=work.os_itt;
 	model aval * cnsr(1) = trt01p;
 	hazardratio trt01p;
-	ods output HazardRatios=work.hr;
+	ods output HazardRatios=work.hr_os;
 run;
 
-proc report data=work.hr nowd;
+proc report data=work.hr_os nowd;
 	column description hazardratio hrlowercl hruppercl;
 	define description / display "Comparison";
 	define hazardratio / display "Hazard Ratio" format=8.3;

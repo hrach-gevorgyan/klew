@@ -827,9 +827,85 @@ assumed: all 42 rules still fire, 0 checks skipped, and the
 identical to the pre-Round-4 baseline — confirming nothing in this round
 introduced a new unresolvable reference, only fixed existing ones.
 
+## Round 5 — a real bug in Klew, found by reading its own report
+
+Every prior round asked whether this study's *findings* were right. This
+round asked whether the *report* was — read cover to cover, a-z, the way a
+study lead actually would, not just spot-checked. It found a genuine defect
+in Klew itself, not in the study: `program_run_order()` and
+`lineage_forward()` (`crates/klew-graph/src/lib.rs`) deduplicate WORK
+datasets by name alone, the same way every other dataset is deduplicated —
+correct for `SDTM.DM`, wrong for `WORK.EXSUM`, which is scratch space local
+to whichever program built it. Two programs that each build their own,
+unrelated `work.exsum` looked, to the graph, like one program handing data
+to the other. On this study that phantom hand-off cascaded: the two
+programs it started with pulled in everything downstream of either of them,
+and **"What runs, and when" reported 55 of 102 programs — over half the
+study — as "order could not be worked out."** The Traceability tab's "if
+this changes, what has to run again" had the same root cause: asking what
+depends on `ADAM.ADSL` answered, among 55 programs, `pgm/adam/adsl.sas`
+itself.
+
+**The fix, in `klew-graph`:** a WORK name only means the same thing to two
+programs that could actually share a session — reachable from the same
+driver, by `%include`, transitively. A new `reachable_from_drivers()`
+answers that (`None` when the study has no driver at all, the same honesty
+`DEAD004` already insists on rather than calling every program unreached).
+`program_run_order()` now skips a WORK-targeted edge from a program that
+isn't reachable; a permanent dataset gets no such exception, since
+`SDTM.DM` really is the same dataset everywhere, reachable or not. Two new
+tests lock in both halves: an archived predecessor sharing a WORK name with
+the program that replaced it must not manufacture a cycle, and two programs
+a driver actually runs sharing a genuine WORK hand-off still must.
+
+**What the fix uncovered, once the false cycle stopped hiding it:** ten
+*real* coincidences — independently-written programs each choosing an
+obvious, generic scratch name (`work.baseline`, `work.pfs`, `work.pt_n`) for
+an unrelated computation, all `%include`d into one session by
+`run_all.sas`. Harmless today, and exactly the kind of accident a reordered
+`%include` turns into a silently wrong number tomorrow — the risk
+`program_run_order()` exists to name. Fixed in the fixture, not papered
+over: `pgm/adam/adex.sas`'s `work.exsum` (the original collision, present
+since the very first commit of this study, `git show aa4e951`), then
+`work.baseline` across `adeg.sas`/`adlb.sas`/`advs.sas`, `work.rs_bicr`
+between `adrs.sas` and `sdtm/rs.sas`, and `work.pfs`/`work.os`/`work.dor`/
+`work.logrank`/`work.hr`/`work.deaths`/`work.subj_pt`/`work.pt_n` across
+nine `pgm/tfl/` programs — each given its own name rather than the one
+every neighbor also reached for. Verified after every rename: same 46
+findings, same severities, `DUP001` unchanged at 10 (none of these blocks
+were the duplication it already knew about). "Order could not be worked
+out" went from 55 to 0; "Then, produce the tables, listings and figures"
+— empty before, since every one of the 30 `Output`-role programs was
+caught in the phantom cycle — now shows all 30.
+
+**Two more real defects, same underlying pattern**, found by checking
+whether an Inventory-style summary agreed with the rule it was
+summarizing, rather than assuming it did:
+
+- The Formats table (`viewFormats`, `viewer/app.js`) warned "whichever
+  loads last is the one a table uses" for *every* format defined more than
+  once — including four format catalogs defined identically in two files
+  on purpose (Round 3's `FMT001` near-miss). `FMT001` itself already hashes
+  each definition's content and stays quiet on those four; the table just
+  never asked it. Fixed to read `FMT001`'s own verdict per format instead
+  of recomputing a cruder one from a bare count.
+- The Programs table's "no log" column marked 12 programs alike — the 3
+  `RUN001` actually flags (the submission-copy reference programs) and 9
+  more (setup files, macro libraries) `RUN001`'s own detail text already
+  says are expected to have none. Fixed to read which programs `RUN001`
+  named and say "no log expected" for the rest, instead of one undifferentiated
+  warning.
+
+Both share the exact shape of a bug this project has fixed before, in the
+QC-coverage card's `unfairness()` (see "Round 3" above): a summary view
+recomputing its own judgment instead of reading the one the responsible
+rule already reached, so the two can silently disagree. Neither
+`viewFormats` nor `viewPrograms` gained new logic to decide anything — both
+now just ask the finding.
+
 ## Current baseline
 
-102 programs read, 58 datasets in libraries, 101 in WORK. 46 findings total
+102 programs read, 58 datasets in libraries, 124 in WORK. 46 findings total
 (7 Critical, 9 High, 16 Medium, 9 Low, 5 Info — Problems and Limitations
 together, unaffected by review status) — 38 Problems left to fix once
 `klew-review.json`'s 2 closed findings are set aside, 1 more in review —

@@ -9,7 +9,7 @@
 %include "pgm/config/study_formats.sas";
 %include "pgm/macros/m_std_titles.sas";
 
-data work.pfs;
+data work.pfs_itt;
 	merge adam.adtte (where=(paramcd = "PFS"))
 	      adam.adsl (keep=usubjid saffl);
 	by usubjid;
@@ -17,19 +17,19 @@ run;
 
 %m_std_open(dest="output/tables/t_14_2_1_pfs.rtf", title1=%str(Table 14.2.1  Progression-Free Survival by BICR, Primary Definition (ITT Population)));
 
-proc lifetest data=work.pfs notable;
+proc lifetest data=work.pfs_itt notable;
 	time aval * cnsr(1);
 	strata trt01p;
-	ods output HomTests=work.logrank;
+	ods output HomTests=work.logrank_pfs;
 run;
 
-proc phreg data=work.pfs;
+proc phreg data=work.pfs_itt;
 	model aval * cnsr(1) = trt01p;
 	hazardratio trt01p;
-	ods output HazardRatios=work.hr ParameterEstimates=work.hrest;
+	ods output HazardRatios=work.hr_pfs ParameterEstimates=work.hrest_pfs;
 run;
 
-proc report data=work.hr nowd;
+proc report data=work.hr_pfs nowd;
 	column description hazardratio hrlowercl hruppercl;
 	define description / display "Comparison";
 	define hazardratio / display "Hazard Ratio" format=8.3;
@@ -37,7 +37,7 @@ proc report data=work.hr nowd;
 	define hruppercl    / display "95% CI Upper" format=8.3;
 run;
 
-proc report data=work.logrank nowd;
+proc report data=work.logrank_pfs nowd;
 	where test = "Log-Rank";
 	column test chisq df probchisq;
 	define test      / display "Test";

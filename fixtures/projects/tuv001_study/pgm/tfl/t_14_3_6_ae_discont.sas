@@ -8,19 +8,19 @@
 %include "pgm/macros/m_std_titles.sas";
 
 proc sql;
-	create table work.subj_pt as
+	create table work.subj_pt_dc as
 	select distinct usubjid, trt01p, aesoc, aedecod
 	from adam.adae
 	where trtemfl = "Y" and aeacn = "DRUG WITHDRAWN";
 quit;
 
-proc freq data=work.subj_pt noprint;
-	tables trt01p * aesoc * aedecod / out=work.pt_n outpct;
+proc freq data=work.subj_pt_dc noprint;
+	tables trt01p * aesoc * aedecod / out=work.pt_n_dc outpct;
 run;
 
 %m_std_open(dest="output/tables/t_14_3_6_ae_discont.rtf", title1=%str(Table 14.3.6  Adverse Events Leading to Study Drug Discontinuation (Safety Population)));
 
-proc report data=work.pt_n nowd;
+proc report data=work.pt_n_dc nowd;
 	column aesoc aedecod trt01p count pct_row;
 	define aesoc   / group "System Organ Class" order=data;
 	define aedecod / group "Preferred Term" order=data;

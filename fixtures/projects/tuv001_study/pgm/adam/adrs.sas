@@ -10,15 +10,15 @@
 %include "pgm/config/study_setup.sas";
 %include "pgm/config/study_formats.sas";
 
-data work.rs_bicr;
+data work.adrs_bicr;
 	set sdtm.rs (where=(rseval = "INDEPENDENT ASSESSOR"));
 	adt = input(rsdtc, is8601da.);
 run;
 
-proc sort data=work.rs_bicr; by usubjid adt; run;
+proc sort data=work.adrs_bicr; by usubjid adt; run;
 
 data work.confirmed;
-	set work.rs_bicr;
+	set work.adrs_bicr;
 	by usubjid adt;
 
 	length bor $2;

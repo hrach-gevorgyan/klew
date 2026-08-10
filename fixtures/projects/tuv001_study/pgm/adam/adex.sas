@@ -10,8 +10,14 @@
 %include "pgm/config/study_setup.sas";
 %include "pgm/config/study_formats.sas";
 
+/* Its own WORK name, not "work.exsum" - adsl.sas already uses that one for */
+/* its own, unrelated EX summary, and both are %included in run_adam.sas's */
+/* single session. Reusing the name would not error - the second write     */
+/* just wins - but it is exactly the kind of accident a reordered %include */
+/* turns into a silently wrong number, and there is no reason to court it  */
+/* when the two summaries do not need to share anything. */
 proc sql;
-	create table work.exsum as
+	create table work.exdosesum as
 	select usubjid,
 	       sum(exdose) as cumdosea,
 	       count(distinct exstdtc) as ndays
@@ -20,7 +26,7 @@ proc sql;
 quit;
 
 data adam.adex;
-	merge work.exsum (in=inex)
+	merge work.exdosesum (in=inex)
 	      adam.adsl (in=insl keep=usubjid trt01p trt01a saffl trtsdt trtedt);
 	by usubjid;
 	if inex and insl and saffl = "Y";

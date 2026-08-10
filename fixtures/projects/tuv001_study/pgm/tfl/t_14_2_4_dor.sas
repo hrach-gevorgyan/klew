@@ -10,13 +10,13 @@
 %include "pgm/config/study_formats.sas";
 %include "pgm/macros/m_std_titles.sas";
 
-data work.dor;
+data work.dor_bicr;
 	set adam.adtte (where=(paramcd = "DOR"));
 run;
 
 %m_std_open(dest="output/tables/t_14_2_4_dor.rtf", title1=%str(Table 14.2.4  Duration of Response (BICR, Confirmed Responders)));
 
-proc lifetest data=work.dor notable;
+proc lifetest data=work.dor_bicr notable;
 	time aval * cnsr(1);
 	strata trt01p;
 	ods output Quartiles=work.medians;
