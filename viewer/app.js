@@ -58,6 +58,34 @@
     if (typeof f.source === "string") sourceById[f.id] = f.source;
   });
 
+  /* A filename is not a unique key: a submission-package copy can carry the
+   * same basename as the working original it was frozen from (README,
+   * SAFE002/DUP001 — pgm/adam/adsl.sas and
+   * submission/.../adam/programs/adsl.sas both exist, on purpose). Any view
+   * that shows two files by their short name — a chip list, a table row, a
+   * duplicated-code span — read as one file duplicated rather than two real
+   * files, with nothing to tell them apart. Checked once, over every file in
+   * the study, so no view has to remember to ask. */
+  var AMBIGUOUS_FILE_NAME = {};
+  (function () {
+    var seen = {};
+    Object.keys(fileById).forEach(function (id) {
+      var base = String(fileById[id]).replace(/^.*\//, "");
+      seen[base] = (seen[base] || 0) + 1;
+    });
+    Object.keys(seen).forEach(function (base) {
+      if (seen[base] > 1) AMBIGUOUS_FILE_NAME[base] = true;
+    });
+  })();
+
+  /* The short name for a path, in full only where two files would otherwise
+   * show the same short name. */
+  function shortName(path) {
+    var full = String(path);
+    var base = full.replace(/^.*\//, "");
+    return AMBIGUOUS_FILE_NAME[base] ? full : base;
+  }
+
   var edgesFrom = {};
   var edgesTo = {};
   (DATA.edges || []).forEach(function (e) {
@@ -186,7 +214,7 @@
   function label(entity) {
     if (!entity) return "?";
     if (entity.kind === "Program") {
-      return String(entity.raw_name || entity.name).replace(/^.*\//, "");
+      return progName(entity);
     }
     return entity.name;
   }
@@ -499,37 +527,14 @@
         el(
           "div",
           { class: "band-items" },
-          disambiguatedPrograms(band.programs).map(function (item) {
-            return item.entity ? entityLink(item.entity, item.text) : null;
+          band.programs.map(function (id) {
+            return byId[id] ? entityLink(byId[id]) : null;
           })
         )
       );
       var note = BAND_NOTES[band.title];
       if (note) card.appendChild(el("div", { class: "band-note", text: note }));
       host.appendChild(card);
-    });
-  }
-
-  /* Two programs can share a filename — a submission-package copy sits
-   * beside the working original under the same basename (see README,
-   * SAFE002/DUP001) — and `label()`/`progName()` both show the basename
-   * only. Shown side by side in the same step with no path, they read as
-   * the same program listed twice, not two different files that happen to
-   * share a name. Only pay for the full path where a collision is real. */
-  function disambiguatedPrograms(ids) {
-    var entities = ids.map(function (id) {
-      return byId[id];
-    });
-    var seen = {};
-    entities.forEach(function (e) {
-      if (!e) return;
-      var base = progName(e);
-      seen[base] = (seen[base] || 0) + 1;
-    });
-    return entities.map(function (e) {
-      if (!e) return { entity: null, text: null };
-      var base = progName(e);
-      return { entity: e, text: seen[base] > 1 ? String(e.raw_name || e.name) : base };
     });
   }
 
@@ -1556,7 +1561,7 @@
   }
 
   function progName(entity) {
-    return entity ? String(entity.raw_name || entity.name).replace(/^.*\//, "") : "?";
+    return entity ? shortName(String(entity.raw_name || entity.name)) : "?";
   }
 
 
@@ -1833,7 +1838,7 @@
     host.appendChild(
       el("div", { class: "flow-hub" }, [
         el("span", { class: "flow-in" }),
-        el("span", { class: "mono", text: log.path }),
+        el("span", { class: "mono", text: log.path, title: log.path }),
         el("span", { class: "flow-out" }),
       ])
     );
@@ -1859,7 +1864,7 @@
     host.appendChild(
       el("div", { class: "flow-hub" }, [
         el("span", { class: "flow-in" }),
-        el("span", { class: "mono", text: log.path }),
+        el("span", { class: "mono", text: log.path, title: log.path }),
         el("span", { class: "flow-out" }),
       ])
     );
@@ -1948,7 +1953,15 @@
    * dead end — "and what about this one?" always has somewhere to go. */
   function entityLink(entity, text) {
     if (!entity) return el("span", { text: text || "?" });
-    var node = el("button", { type: "button", class: "elink", text: text || label(entity) });
+    // The full name, for when the visible text is clipped by a fixed-width
+    // column and has nowhere else to show what it was cut from.
+    var full = entity.kind === "Program" ? String(entity.raw_name || entity.name) : entity.name;
+    var node = el("button", {
+      type: "button",
+      class: "elink",
+      text: text || label(entity),
+      title: full,
+    });
     node.addEventListener("click", function () {
       openDetail(entity.id);
     });
@@ -2381,7 +2394,7 @@
 
   function shortWhere(span) {
     var path = fileById[span.file] || "?";
-    return path.replace(/^.*\//, "") + ":" + span.line_start;
+    return shortName(path) + ":" + span.line_start;
   }
 
   function viewFormats(root) {
@@ -2678,7 +2691,7 @@
    * on a full-pipeline study fixture went on opening the program's summary
    * page. Whoever adds a third of these should make it open the code as well. */
   function whereRange(span) {
-    var path = (fileById[span.file] || "?").replace(/^.*\//, "");
+    var path = shortName(fileById[span.file] || "?");
     var text = path + ":" + span.line_start + "-" + span.line_end;
 
     if (sourceById[span.file] !== undefined) {

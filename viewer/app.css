@@ -1245,6 +1245,22 @@ p {
   gap: 0 12px;
 }
 
+/* A program name longer than the grid's fixed first column had nowhere to
+   go: no overflow rule here meant it painted straight past its own column
+   and into the hub's, and the hub's opaque background (painted later in
+   document order) covered the tail with no ellipsis to show it was cut. */
+.flow-from {
+  max-width: 100%;
+  overflow: hidden;
+}
+
+.flow-from > * {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  max-width: 100%;
+}
+
 /* The thing both sides are about. Filled, so the eye lands on it and reads
    outwards — the direction the question is asked in. */
 .flow-hub {
@@ -1258,6 +1274,18 @@ p {
   font-weight: 590;
   white-space: nowrap;
   max-width: 100%;
+  overflow: hidden;
+}
+
+/* A log filename or dataset name longer than the hub's fixed grid column
+   used to run straight past its own background and print on top of
+   whatever sits in the next column (a log's "1 warning" fact, a QC row's
+   verdict) instead of stopping at the pill's edge. */
+.flow-hub > .mono,
+.flow-hub > .elink {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  min-width: 0;
 }
 
 /* Two small triangles, both pointing into the box. Drawn in CSS rather than
