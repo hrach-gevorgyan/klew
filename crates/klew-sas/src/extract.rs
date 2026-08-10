@@ -1502,6 +1502,21 @@ impl<'a> Extractor<'a> {
             .map(|i| self.statement_text(i + 1, end))
             .unwrap_or_default();
         let path = rest.trim().trim_end_matches(';').trim().to_string();
+
+        // `libname x clear;` and `libname x list;` name the libref but assign
+        // it nowhere — CLEAR deassigns it, LIST only prints what it already
+        // points at. Recording either as an assignment invents a library
+        // pointed at the path "clear", and a macro that opens and closes a
+        // transport libref once per domain (every %include-per-domain
+        // pattern in this codebase's own transfer/ programs does exactly
+        // that) counted every close as a second, phantom assignment —
+        // "assigned 64 times" for a libref genuinely assigned 32. Same shape
+        // as `ods rtf close;` not being a second deliverable, just one
+        // statement later than that fix reached.
+        if path.eq_ignore_ascii_case("clear") || path.eq_ignore_ascii_case("list") {
+            return;
+        }
+
         let resolved = self.symbols.resolve_text(&path, block.span);
 
         self.facts.push(Fact::AssignsLibref {

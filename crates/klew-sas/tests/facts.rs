@@ -491,6 +491,52 @@ fn a_destination_with_no_file_is_not_a_deliverable() {
     assert!(outputs_of("ods listing;\nods html;\n").is_empty());
 }
 
+fn librefs_assigned(source: &str) -> Vec<String> {
+    let lexed = lex(FileId(0), source.as_bytes());
+    let sources = [klew_sas::SourceFile {
+        file: FileId(0),
+        path: "p.sas",
+        lexed: &lexed,
+    }];
+    klew_sas::parse_project(&sources)
+        .pop()
+        .expect("one file")
+        .facts
+        .iter()
+        .filter_map(|fact| match fact {
+            klew_sas::Fact::AssignsLibref { libref, .. } => Some(libref.clone()),
+            _ => None,
+        })
+        .collect()
+}
+
+#[test]
+fn a_libname_with_a_path_is_an_assignment() {
+    let found = librefs_assigned("libname xpt xport \"out/dm.xpt\";\n");
+    assert_eq!(found, vec!["XPT".to_string()]);
+}
+
+#[test]
+fn libname_clear_is_not_a_second_assignment() {
+    // `libname xpt clear;` names the libref but assigns it nowhere - it
+    // deassigns whatever `libname xpt xport "...";` pointed at. A macro
+    // called once per domain that opens and closes the same transport
+    // libref each time (every pgm/transfer/build_xpt_*.sas in this
+    // project's own fixtures does exactly that) would otherwise show the
+    // libref "assigned" twice per call: once for real, once for closing it.
+    let found = librefs_assigned(
+        "libname xpt xport \"out/dm.xpt\";\nproc copy in=sdtm out=xpt; run;\nlibname xpt clear;\n",
+    );
+    assert_eq!(found, vec!["XPT".to_string()], "only the real assignment");
+}
+
+#[test]
+fn libname_list_is_not_an_assignment_either() {
+    // `libname libref list;` prints what a libref already points at. Same
+    // shape as clear: it names the libref and assigns it nothing.
+    assert!(librefs_assigned("libname sdtm list;\n").is_empty());
+}
+
 #[test]
 fn a_partly_resolved_output_keeps_the_part_that_did_resolve() {
     // `&file` binds at the call site while `&outpath` is set in a file Klew
