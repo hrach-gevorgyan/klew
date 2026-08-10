@@ -15,10 +15,11 @@
     "Two things here are for the fixture and not what a saved file usually",
     "looks like: this comment, which the report does not write, and the",
     "last entry, whose key says '10 other places' where the live finding on",
-    "SDTM.DM now says '13' - left deliberately stale (Ext-Phase 2's own",
-    "count, before Ext-Phase 3's site recheck and Round 2's lab-reissue",
-    "patch each became one more reader of it) so a run over this study",
-    "exercises the report of a decision that no longer matches anything."
+    "SDTM.DM now says '14' - left deliberately stale (Ext-Phase 2's own",
+    "count, before Ext-Phase 3's site recheck, Round 2's lab-reissue patch,",
+    "and Round 3.4's corp-standard evaluation each became one more reader",
+    "of it) so a run over this study exercises the report of a decision",
+    "that no longer matches anything."
   ],
   "reviews": [
     {
@@ -29,7 +30,7 @@
       "date": "2025-07-15"
     },
     {
-      "key": "QC010|pgm/qc/adam/qc_adcm.sas|pgm/qc/adam/qc_adcm.sas is 52% the same code as pgm/adam/adcm.sas",
+      "key": "QC010|pgm/qc/adam/qc_adcm.sas|pgm/qc/adam/qc_adcm.sas is 46% the same code as pgm/adam/adcm.sas",
       "status": "in_review",
       "reason": "Asked the QC programmer to rebuild the on-treatment flag from the ADaM spec rather than from the production program. Reopening at the next data cut.",
       "who": "Biostatistics Lead",

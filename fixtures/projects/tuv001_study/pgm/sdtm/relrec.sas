@@ -18,7 +18,7 @@ data sdtm.relrec;
 	set work.lesions;
 	by usubjid tulinid;
 
-	length studyid $10 rdomain $2 usubjid $20 idvar $8 idvarval $10 relid $10;
+	length studyid $10 rdomain $2 usubjid $20 idvar $8 idvarval $10 relid $40;
 	studyid = "&studyid";
 	idvar   = "TULINID";
 	idvarval = tulinid;
@@ -28,4 +28,11 @@ data sdtm.relrec;
 	output;
 	rdomain = "TR";
 	output;
+
+	label studyid  = "Study Identifier"
+	      rdomain  = "Related Domain Abbreviation"
+	      usubjid  = "Unique Subject Identifier"
+	      idvar    = "Identifying Variable"
+	      idvarval = "Identifying Variable Value"
+	      relid    = "Relationship Identifier";
 run;

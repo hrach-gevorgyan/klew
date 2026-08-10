@@ -17,7 +17,7 @@ proc sql;
 	select a.*, d.rfstdtc
 	from raw.ae as a
 	inner join sdtm.dm as d
-	on a.subjid = d.siteid;
+	on a.subjid = d.subjid;
 quit;
 
 proc sort data=work.ae0; by subjid; run;

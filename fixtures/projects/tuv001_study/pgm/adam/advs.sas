@@ -38,4 +38,15 @@ data adam.advs;
 
 	if not missing(aval) and not missing(base) then chg = aval - base;
 	abflfl = ifc(adt = trtsdt, "Y", "");
+
+	label usubjid = "Unique Subject Identifier"
+	      trt01p  = "Planned Treatment for Period 01"
+	      trt01a  = "Actual Treatment for Period 01"
+	      paramcd = "Parameter Code"
+	      param   = "Parameter"
+	      aval    = "Analysis Value"
+	      adt     = "Analysis Date"
+	      base    = "Baseline Value"
+	      chg     = "Change from Baseline"
+	      abflfl  = "Baseline Record Flag";
 run;

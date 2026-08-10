@@ -296,7 +296,7 @@ already defined in the other. Nobody planned the cycle; that is exactly how
 | `TRACE001` | `qc_by_control_table.sas` | `data &outds; set &srcds;` — both names come from `call symputx`, nothing literal survives to anchor them |
 | `TRACE005` | `qc_by_control_table.sas` | `call execute(...)` building a `PROC FREQ` per site |
 | `RISK003` | `m_shared_lookup.sas` / `m_shared_derive.sas` | `%include` each other |
-| `QC010` | `pgm/qc/adam/qc_adcm.sas` | 52% the same tokens as `pgm/adam/adcm.sas` — started as a copy, the one real case of the thing `docs/RULES-CATALOG.md` describes as common and worth catching |
+| `QC010` | `pgm/qc/adam/qc_adcm.sas` | 46% the same tokens as `pgm/adam/adcm.sas` (Round 4: was 52%, before `LABEL` statements shifted the ratio — see "Round 4") — started as a copy, the one real case of the thing `docs/RULES-CATALOG.md` describes as common and worth catching |
 | `RISK006` | `pgm/drivers/run_adam.sas` | `adtte.sas` moved ahead of `adrs.sas` for the interim timeline; `adtte.sas`'s DOR parameter reads `ADAM.ADRS` |
 | `RUN002` | 7 of the 8 `PROC COMPARE` QC programs (Round 3's `qc_ta.sas` among them) | only `qc_dm.sas` kept a `.lst` (`output/tables/qc_dm.lst`) |
 | `RUN003` | `output/logs/adtte_interim_v0.log` | a log for a program older than the archived `v1_adtte_preamend1.sas` — orphaned by the same rename |
@@ -633,10 +633,180 @@ re-run rather than assuming the count held. `klew-review.json`'s closed
 entry for that finding was re-keyed to match; the *other* closed
 `RISK001` entry, on `SDTM.DM`, stays deliberately stale, per Round 3.1.
 
+## Round 4 — checked against CDISC and FDA, not just against Klew
+
+Every prior round asked whether Klew found what it should on this study.
+This round asked the opposite question: is the study itself *right*, by
+the standards Klew doesn't check — CDISC SDTM/ADaM conformance, FDA
+Technical Conformance Guide expectations, and plain clinical-programming
+logic? Three independent reviews (SDTM domains, ADaM datasets, submission
+package), each explicitly told to ignore anything already on the
+documented-quirks list, found real, non-overlapping defects. None of them
+are things Klew's own rules look for — Klew analyzes code structure, not
+whether `AETOXGR` is the right SAS type — which is exactly why they had
+survived three earlier rounds of Klew-driven polishing.
+
+### SDTM: two silent-corruption bugs, and structural gaps in six domains
+
+**`RSEVAL`/`TREVAL` truncated to 12 characters.** `rs.sas` and `tr.sas`
+each stack two `DATA` steps — one assigning `"INVESTIGATOR"` (12 chars),
+one assigning `"INDEPENDENT ASSESSOR"` (21 chars) — with no `LENGTH`
+statement. SAS fixes a variable's length from the *first* input dataset
+it sees, so every BICR record silently truncated to `"INDEPENDENT "`
+once the two were stacked. Every downstream `where rseval =
+"INDEPENDENT ASSESSOR"` — the primary PFS-by-BICR endpoint, ORR, DOR, the
+waterfall plot — would have matched zero rows. A real QC programmer
+finds this on the first cross-tab; nothing about it looks like a coding
+mistake until someone runs a `PROC FREQ` on the evaluator variable. Fixed
+by giving both intermediate steps an explicit `LENGTH rseval $30;` /
+`LENGTH treval $30;` before the assignment.
+
+**`AETOXGR` built numeric; `define.xml` (correctly) declares it
+character.** CDISC requires all `--TOXGR` variables to be Character;
+`ae.sas` built it from `ctcaegr`, which is numeric, with no conversion.
+Fixed with `put(ctcaegr, 1.)` and an explicit `LENGTH`.
+
+**`DM.SUBJID` was renamed to `SITEID`.** `dm.sas` did
+`rename subjid = siteid;` — dropping the SDTMIG-required `SUBJID`
+entirely and putting subject numbers into what should be a site code.
+`ae.sas`/`ex.sas` then joined back to `DM` on `siteid` as if it were
+`subjid` — it "worked" only because the mislabeled value happened to be
+right. `pgm/adhoc/2025_03_04_site31_dm_recheck.sas` already expected a
+*real* `SITEID` from `RAW.DEMOG` (`where=(siteid = "SITE31")`) — the
+correct source was sitting right there and `dm.sas` just never read it.
+Fixed by pulling `SITEID` straight from `RAW.DEMOG` and leaving `SUBJID`
+alone; `ae.sas`/`ex.sas`/`qc_ae.sas`'s joins switched back to `subjid`;
+`qc_by_control_table.sas`'s `by siteid` (TRACE005's per-site loop) needed
+an explicit `PROC SORT` first, since it had only ever been correct by
+coincidence of `siteid` holding already-subjid-ordered values.
+
+**`DM` shipped a raw birth date into the submitted dataset.** `BRTHDAT`
+was kept only long enough to derive `AGE`, then carried into `sdtm.dm`
+anyway and copied straight into `dm.xpt` by `build_xpt_sdtm.sas` — a
+column not in `define.xml`, and a real PHI leak into a document meant to
+travel to FDA. SDTM reduces date of birth to `AGE`/`AGEU` by design.
+Fixed by dropping it from `sdtm.dm`'s final `keep=`.
+
+**`DM` was missing `ARMCD`/`ACTARMCD` and `RFENDTC`**, all Required for a
+randomized trial — `TA` had coded arms (`"TUV"`/`"PLACEBO"`) that nothing
+in `DM` ever used. Fixed by deriving `ARMCD`/`ACTARMCD` from `TRTARM`,
+and `RFENDTC` from the disposition date.
+
+**Six domains were missing their own `--SEQ`**: `EX`, `CM`, `SV`, `SC`
+(absent), `SE` (used a bare `seq` instead of `SESEQ`), `TS` (absent).
+Every other domain built one correctly; these six just hadn't. Fixed by
+adding the counter to each, matching the pattern already used elsewhere
+in the study.
+
+**`SUPPAE.IDVARVAL` pointed at the wrong `AESEQ`.** It was set from
+`raw.ae`'s own row position within the hospitalization-only subset, not
+from `AESEQ` as `ae.sas` actually assigns it (a running counter over the
+*full* file). Fixed by numbering the full file identically to `ae.sas`
+before filtering to hospitalization rows, so `IDVARVAL` names the AE
+record it actually qualifies.
+
+**`RELREC.RELID`** was `$10` — shorter than `USUBJID` alone (`TUV-001-
+####-##`, ~15 chars), so every subject collapsed to the same first-10-
+characters value, defeating the one thing `RELID` exists to do. Widened
+to `$40`.
+
+**`EX` was missing `EXENDTC`**, and **`DS` was missing `DSTERM`** (the
+verbatim disposition term — only the standardized `DSDECOD` existed).
+Both added. **`TS`** gained `SEXPOP`/`AGEMIN`/`STOPRULE`/`RANDQT` —
+completeness parameters a Phase III randomized trial's `TS` is expected
+to carry and this one didn't.
+
+### ADaM: a character-date bug that would have corrupted most of the layer
+
+**`ADSL.TRTSDT`/`TRTEDT` were built character, not numeric.** `adsl.sas`
+took `min`/`max` of `EXSTDTC` (a character ISO 8601 string) in `PROC
+SQL` and slapped a numeric `is8601da.` format on the result — every
+downstream numeric comparison against them (`ADVS`/`ADLB`/`ADEG`'s
+`where adt <= trtsdt`, `ADEX`'s `trtedt - trtsdt + 1`) was comparing or
+subtracting against a character value. Fixed by wrapping both in
+`input(exstdtc, is8601da.)`, the same pattern `adtte.sas` already used
+correctly for `PROGDT` two lines away — the bug was a program that
+missed its own neighbor's convention, not an unknown one.
+
+**`ADRS` was never built as BDS** — no `PARAMCD`/`PARAM`/`AVAL`,
+despite `DESIGN.md` committing it to the standard ADaM shape every other
+analysis dataset uses. Restructured to `PARAMCD`="BESTRESP", one row per
+subject (a single best-overall-response summary is still valid BDS — it
+is just not a repeating parameter the way PFS/OS are), with `AVALC`
+carrying the response category and a new `RSPDT` carrying the date it
+was confirmed.
+
+**`ADTTE`'s `DOR` measured duration from randomization, not from
+response.** A responder's duration-of-response clock starts when the
+response was confirmed, not at study entry; the original derivation
+computed `adt - randdt` for every parameter, DOR included. Fixed to read
+`ADRS`'s new `RSPDT` and compute `adt - rspdt`. **`PFS-INV`** — the
+investigator-assessed secondary PFS `DESIGN.md` names alongside BICR —
+was simply absent from `PARAMCD`; added, built identically to the
+primary BICR definition but from `RSEVAL`/`TREVAL`="INVESTIGATOR"
+records (which only became usable once the truncation bug above was
+fixed).
+
+### Submission package: dangling references and undocumented additions
+
+Both `define.xml` files declared a `def:ArchiveLocationID` on every
+`ItemGroupDef` with no `<def:leaf>` anywhere to resolve it — a dangling
+reference that fails Define-XML/Pinnacle 21 validation, on every domain
+including the three fully-detailed ones. Added a `<def:leaf>` per
+dataset, matching the actual `.xpt` filenames already in `submission/`,
+plus a `def:CommentDef` for `RELREC`'s derivation. `csdrg.pdf`/
+`adrg.pdf` never mentioned `RELREC`/`SUPPDM` (both added in Round 3.5)
+or `PFS-INV`/`ADRS`'s BDS structure (both added this round) — regenerated
+from their markdown sources with both gaps closed, through the same
+markdown-to-PDF pipeline Round 3.5's new documents used.
+`narratives.txt` sat in Module 5 as a raw `.txt` file, which real eCTD
+Module 5 content is not; converted to `narratives.pdf`, same pipeline.
+
+### `LABEL` statements: zero of them, anywhere
+
+Every `.sas` program building an SDTM or ADaM dataset had zero `LABEL`
+statements — every submitted variable would carry a blank label, despite
+both `define.xml` files giving each declared `ItemDef` a description
+that had nothing to attach to. Added standard CDISC-conventional labels
+(`≤40` characters) to every variable in all 23 SDTM domains and all 9
+ADaM datasets. Variables that arrive by a straight `MERGE`/`SET` from an
+already-labeled source (e.g. `ADAE` reading most of its columns straight
+off `SDTM.AE`) keep that source's label automatically — SAS carries a
+variable's label across a simple `set`/`merge` — so only genuinely new,
+program-computed variables needed a label of their own.
+
+### Side effects, verified rather than assumed
+
+Two things moved as a direct, traceable consequence of the above, not as
+drift:
+
+- **`DUP001` grew from 8 to 10 duplicated blocks.** Three are
+  `adtte.sas`'s own `PFS`/`PFS-INV`/`PFSCENS` derivations — genuinely
+  near-identical progression/censoring logic, and a realistic pattern:
+  a time-to-event parameter added after the others tends to get copied
+  from its nearest sibling rather than refactored into a shared macro.
+  The rest are `LABEL` blocks that legitimately repeat the same
+  `STUDYID`/`DOMAIN`/`USUBJID` text across files.
+- **`QC010` moved from High to Medium.** `pgm/qc/adam/qc_adcm.sas`'s
+  similarity to `pgm/adam/adcm.sas` dropped from 52% to 46% once `LABEL`
+  statements changed the token count on the production side, crossing
+  the rule's own 50% High/Medium threshold
+  (`crates/klew-findings/src/rules/safeguards.rs`) — not a rule change,
+  a ratio genuinely moving. This also stopped `klew-review.json`'s
+  in-review entry for it from matching (its key names the old 52%);
+  re-keyed to 46%, the same maintenance shape as every prior round's
+  re-keys.
+
+Every claim above was checked against a real `klew audit` re-run, not
+assumed: all 42 rules still fire, 0 checks skipped, and the
+`UnknownConstruct`/`UnterminatedString` diagnostic counts came back
+identical to the pre-Round-4 baseline — confirming nothing in this round
+introduced a new unresolvable reference, only fixed existing ones.
+
 ## Current baseline
 
-102 programs read, 58 datasets in libraries, 95 in WORK. 46 findings total
-(7 Critical, 10 High, 15 Medium, 9 Low, 5 Info — Problems and Limitations
+102 programs read, 58 datasets in libraries, 101 in WORK. 46 findings total
+(7 Critical, 9 High, 16 Medium, 9 Low, 5 Info — Problems and Limitations
 together, unaffected by review status) — 38 Problems left to fix once
 `klew-review.json`'s 2 closed findings are set aside, 1 more in review —
 plus 6 things Klew could not follow (1 High, 2 Medium, 3 Info) plus 56

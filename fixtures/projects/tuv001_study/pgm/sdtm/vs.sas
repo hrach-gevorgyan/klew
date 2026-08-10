@@ -41,4 +41,15 @@ data sdtm.vs;
 
 	vsseq + 1;
 	if first.subjid then vsseq = 1;
+
+	label studyid  = "Study Identifier"
+	      domain   = "Domain Abbreviation"
+	      usubjid  = "Unique Subject Identifier"
+	      vstestcd = "Vital Signs Test Short Name"
+	      vstest   = "Vital Signs Test Name"
+	      vsorres  = "Result or Finding in Original Units"
+	      vsstresn = "Numeric Result/Finding in Standard Units"
+	      vsstresu = "Standard Units"
+	      vsdtc    = "Date/Time of Measurements"
+	      vsseq    = "Sequence Number";
 run;

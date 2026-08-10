@@ -42,4 +42,15 @@ data adam.adeg;
 	by usubjid paramcd;
 
 	if not missing(aval) and not missing(base) then chg = aval - base;
+
+	label usubjid = "Unique Subject Identifier"
+	      trt01p  = "Planned Treatment for Period 01"
+	      trt01a  = "Actual Treatment for Period 01"
+	      paramcd = "Parameter Code"
+	      param   = "Parameter"
+	      aval    = "Analysis Value"
+	      adt     = "Analysis Date"
+	      qtcfcat = "QTcF Category"
+	      base    = "Baseline Value"
+	      chg     = "Change from Baseline";
 run;

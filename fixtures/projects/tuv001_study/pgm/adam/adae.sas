@@ -23,4 +23,13 @@ data adam.adae;
 	/* One row per AE also gets the toxicity grade as a numeric analysis    */
 	/* variable, since AETOXGR on the SDTM side is character per CDISC CT.  */
 	atoxgrn = input(aetoxgr, best8.);
+
+	label usubjid = "Unique Subject Identifier"
+	      trt01p  = "Planned Treatment for Period 01"
+	      trt01a  = "Actual Treatment for Period 01"
+	      trtemfl = "Treatment Emergent Flag"
+	      astdt   = "Analysis Start Date"
+	      aendt   = "Analysis End Date"
+	      aseq    = "Analysis Sequence Number"
+	      atoxgrn = "Analysis Toxicity Grade";
 run;

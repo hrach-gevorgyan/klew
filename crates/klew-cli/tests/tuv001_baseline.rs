@@ -7,7 +7,7 @@
 //! more QC, adhoc and archive clutter, a handful of curated real-world
 //! mistakes) happened to add up to.
 //!
-//! At 102 programs / 95 WORK datasets it is still too large to hand-trace
+//! At 102 programs / 101 WORK datasets it is still too large to hand-trace
 //! into an exact `golden.rs` graph the way `simple_study`/`clean_study` are,
 //! so this file does two jobs instead: the coverage tests below (adopted
 //! from the deleted `coverage.rs`, which audited `xyz001_study` the same
@@ -129,8 +129,13 @@ fn baseline_finding_counts_have_not_drifted() {
     }
 
     // README.md "Current baseline", counting both Problems and Limitations
-    // (report.findings holds both). 40 Problems (7 Critical/9 High/13
+    // (report.findings holds both). 40 Problems (7 Critical/8 High/14
     // Medium/9 Low/2 Info) + 6 Limitations (1 High/2 Medium/3 Info) = 46.
+    // Round 4 moved QC010 (a Problem) from High to Medium within that 40 -
+    // its similarity ratio to pgm/adam/adcm.sas dropped from 52% to 46%
+    // once LABEL statements were added throughout, crossing the rule's own
+    // 50% High/Medium threshold (crates/klew-findings/src/rules/
+    // safeguards.rs). Confirmed by reading the rule, not assumed.
     assert_eq!(
         by_severity.get(&Severity::Critical).copied().unwrap_or(0),
         7,
@@ -138,12 +143,12 @@ fn baseline_finding_counts_have_not_drifted() {
     );
     assert_eq!(
         by_severity.get(&Severity::High).copied().unwrap_or(0),
-        10,
+        9,
         "High count drifted from the README-documented baseline"
     );
     assert_eq!(
         by_severity.get(&Severity::Medium).copied().unwrap_or(0),
-        15,
+        16,
         "Medium count drifted from the README-documented baseline"
     );
     assert_eq!(

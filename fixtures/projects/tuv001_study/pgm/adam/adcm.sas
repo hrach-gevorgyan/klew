@@ -21,4 +21,11 @@ data adam.adcm;
 	/* (16.2.4.1) is about what was taken during the study, not before it.  */
 	if astdt >= trtsdt then onthfl = "Y";
 	else onthfl = "N";
+
+	label usubjid = "Unique Subject Identifier"
+	      trt01p  = "Planned Treatment for Period 01"
+	      trt01a  = "Actual Treatment for Period 01"
+	      astdt   = "Analysis Start Date"
+	      aendt   = "Analysis End Date"
+	      onthfl  = "On Treatment Record Flag";
 run;

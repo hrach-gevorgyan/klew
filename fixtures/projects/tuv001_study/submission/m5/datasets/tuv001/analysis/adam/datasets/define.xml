@@ -2,12 +2,13 @@
 <!-- TUV-001 ADaM define.xml, Define-XML v2.1.
      Fixture document, written from scratch. Fully detailed for ADSL and
      ADTTE as representative datasets - ADTTE in particular, since its
-     four PARAMCD values (PFS/PFSCENS/OS/DOR) are the one piece of this
-     study's metadata that cannot be understood without reading it (see
+     five PARAMCD values (PFS/PFS-INV/PFSCENS/OS/DOR) are the one piece of
+     this study's metadata that cannot be understood without reading it (see
      ADRG Section 4). The remaining seven datasets are declared at
      dataset level only, following the same pattern demonstrated here. -->
 <ODM xmlns="http://www.cdisc.org/ns/odm/v1.3"
      xmlns:def="http://www.cdisc.org/ns/def/v2.1"
+     xmlns:xlink="http://www.w3.org/1999/xlink"
      xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance"
      FileType="Snapshot"
      FileOID="www.sponsor.example/TUV-001/adam/define.xml"
@@ -49,7 +50,19 @@
       <ItemGroupDef OID="IG.ADEG" Name="ADEG" Purpose="Analysis" Repeating="Yes" def:Structure="One record per parameter per visit per subject" def:Class="BDS" def:ArchiveLocationID="LF.ADEG"/>
       <ItemGroupDef OID="IG.ADCM" Name="ADCM" Purpose="Analysis" Repeating="Yes" def:Structure="One record per medication per subject" def:Class="ADAM OTHER" def:ArchiveLocationID="LF.ADCM"/>
       <ItemGroupDef OID="IG.ADEX" Name="ADEX" Purpose="Analysis" Repeating="No" def:Structure="One record per subject" def:Class="ADAM OTHER" def:ArchiveLocationID="LF.ADEX"/>
-      <ItemGroupDef OID="IG.ADRS" Name="ADRS" Purpose="Analysis" Repeating="No" def:Structure="One record per subject" def:Class="ADAM OTHER" def:ArchiveLocationID="LF.ADRS"/>
+      <ItemGroupDef OID="IG.ADRS" Name="ADRS" Purpose="Analysis" Repeating="No" def:Structure="One record per subject" def:Class="BDS" def:ArchiveLocationID="LF.ADRS"/>
+
+      <!-- ===================== file locations ============================ -->
+
+      <def:leaf ID="LF.ADSL" xlink:href="adsl.xpt"><def:title>adsl.xpt</def:title></def:leaf>
+      <def:leaf ID="LF.ADTTE" xlink:href="adtte.xpt"><def:title>adtte.xpt</def:title></def:leaf>
+      <def:leaf ID="LF.ADAE" xlink:href="adae.xpt"><def:title>adae.xpt</def:title></def:leaf>
+      <def:leaf ID="LF.ADVS" xlink:href="advs.xpt"><def:title>advs.xpt</def:title></def:leaf>
+      <def:leaf ID="LF.ADLB" xlink:href="adlb.xpt"><def:title>adlb.xpt</def:title></def:leaf>
+      <def:leaf ID="LF.ADEG" xlink:href="adeg.xpt"><def:title>adeg.xpt</def:title></def:leaf>
+      <def:leaf ID="LF.ADCM" xlink:href="adcm.xpt"><def:title>adcm.xpt</def:title></def:leaf>
+      <def:leaf ID="LF.ADEX" xlink:href="adex.xpt"><def:title>adex.xpt</def:title></def:leaf>
+      <def:leaf ID="LF.ADRS" xlink:href="adrs.xpt"><def:title>adrs.xpt</def:title></def:leaf>
 
       <ItemDef OID="IT.ADSL.USUBJID" Name="USUBJID" DataType="text" Length="20"><Description><TranslatedText xml:lang="en">Unique Subject Identifier</TranslatedText></Description></ItemDef>
       <ItemDef OID="IT.ADSL.TRT01P" Name="TRT01P" DataType="text" Length="20" def:CodeListOID="CL.TRT"><Description><TranslatedText xml:lang="en">Planned Treatment for Period 01</TranslatedText></Description></ItemDef>
@@ -74,7 +87,8 @@
       </CodeList>
 
       <CodeList OID="CL.PARAMCD" Name="Parameter Code" DataType="text">
-        <CodeListItem CodedValue="PFS"><Decode><TranslatedText xml:lang="en">Progression-Free Survival, Primary Definition</TranslatedText></Decode></CodeListItem>
+        <CodeListItem CodedValue="PFS"><Decode><TranslatedText xml:lang="en">Progression-Free Survival, Primary Definition (BICR)</TranslatedText></Decode></CodeListItem>
+        <CodeListItem CodedValue="PFS-INV"><Decode><TranslatedText xml:lang="en">Progression-Free Survival, Investigator</TranslatedText></Decode></CodeListItem>
         <CodeListItem CodedValue="PFSCENS"><Decode><TranslatedText xml:lang="en">Progression-Free Survival, Sensitivity Definition</TranslatedText></Decode></CodeListItem>
         <CodeListItem CodedValue="OS"><Decode><TranslatedText xml:lang="en">Overall Survival</TranslatedText></Decode></CodeListItem>
         <CodeListItem CodedValue="DOR"><Decode><TranslatedText xml:lang="en">Duration of Response</TranslatedText></Decode></CodeListItem>

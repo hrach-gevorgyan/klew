@@ -22,4 +22,14 @@ data sdtm.suppdm;
 	qlabel   = "Race, Other";
 	qval     = raceoth;
 	qorig    = "CRF";
+
+	label studyid  = "Study Identifier"
+	      rdomain  = "Related Domain Abbreviation"
+	      usubjid  = "Unique Subject Identifier"
+	      idvar    = "Identifying Variable"
+	      idvarval = "Identifying Variable Value"
+	      qnam     = "Qualifier Variable Name"
+	      qlabel   = "Qualifier Variable Label"
+	      qval     = "Data Value"
+	      qorig    = "Origin";
 run;

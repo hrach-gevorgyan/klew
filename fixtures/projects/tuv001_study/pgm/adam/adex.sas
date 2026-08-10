@@ -31,4 +31,12 @@ data adam.adex;
 
 	if not missing(cumdosea) and not missing(cumdosep) and cumdosep > 0 then
 		rdi = round(100 * cumdosea / cumdosep, 0.1);
+
+	label usubjid  = "Unique Subject Identifier"
+	      trt01p   = "Planned Treatment for Period 01"
+	      trt01a   = "Actual Treatment for Period 01"
+	      cumdosea = "Cumulative Dose, Actual"
+	      cumdosep = "Cumulative Dose, Planned"
+	      trtdur   = "Duration of Treatment (Days)"
+	      rdi      = "Relative Dose Intensity (%)";
 run;

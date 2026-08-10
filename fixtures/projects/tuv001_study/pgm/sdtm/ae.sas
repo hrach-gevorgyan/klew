@@ -10,7 +10,7 @@ proc sql;
 	select a.*, d.rfstdtc
 	from raw.ae as a
 	inner join sdtm.dm as d
-	on a.subjid = d.siteid;
+	on a.subjid = d.subjid;
 quit;
 
 data sdtm.ae;
@@ -18,7 +18,7 @@ data sdtm.ae;
 	by subjid;
 
 	length studyid $10 domain $2 usubjid $20 aeterm $200 aedecod $100
-	       aesoc $100 aesev $30;
+	       aesoc $100 aesev $30 aetoxgr $1;
 	studyid = "&studyid";
 	domain  = "AE";
 	usubjid = catx("-", studyid, subjid);
@@ -32,7 +32,9 @@ data sdtm.ae;
 	aestdtc = put(aestdat, is8601da.);
 	if not missing(aeendat) then aeendtc = put(aeendat, is8601da.);
 
-	aetoxgr = ctcaegr;
+	/* CDISC requires --TOXGR as Character; CTCAEGR arrives numeric from the  */
+	/* grading vendor extract. */
+	aetoxgr = put(ctcaegr, 1.);
 	select (ctcaegr);
 		when (1) aesev = "MILD";
 		when (2) aesev = "MODERATE";
@@ -71,4 +73,27 @@ data sdtm.ae;
 
 	aeseq + 1;
 	if first.subjid then aeseq = 1;
+
+	/* WORK.AE0's SELECT A.* carries every RAW.AE column along for the ride  */
+	/* (hospitalization fields among them, used by suppae.sas) - keep only   */
+	/* the standard SDTM.AE variable set in the submitted dataset itself.    */
+	keep studyid domain usubjid aeterm aedecod aesoc aestdtc aeendtc aetoxgr
+	     aesev aeser aerel aeacn aeout trtemfl aeseq;
+
+	label studyid  = "Study Identifier"
+	      domain   = "Domain Abbreviation"
+	      usubjid  = "Unique Subject Identifier"
+	      aeterm   = "Reported Term for the Adverse Event"
+	      aedecod  = "Dictionary-Derived Term"
+	      aesoc    = "Primary System Organ Class"
+	      aestdtc  = "Start Date/Time of Adverse Event"
+	      aeendtc  = "End Date/Time of Adverse Event"
+	      aetoxgr  = "Standard Toxicity Grade"
+	      aesev    = "Severity/Intensity"
+	      aeser    = "Serious Event"
+	      aerel    = "Causality"
+	      aeacn    = "Action Taken with Study Treatment"
+	      aeout    = "Outcome of Adverse Event"
+	      trtemfl  = "Treatment Emergent Flag"
+	      aeseq    = "Sequence Number";
 run;

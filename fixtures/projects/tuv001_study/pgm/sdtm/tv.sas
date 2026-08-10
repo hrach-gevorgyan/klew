@@ -21,4 +21,10 @@ data sdtm.tv;
 		visitnum = 900 + surv; visit = catx(" ", "Survival Follow-Up", surv); output;
 	end;
 	drop cyc surv;
+
+	label studyid  = "Study Identifier"
+	      domain   = "Domain Abbreviation"
+	      visitnum = "Visit Number"
+	      visit    = "Visit Name"
+	      armcd    = "Planned Arm Code";
 run;

@@ -2,7 +2,8 @@
 /* adtte.sas - Time-to-Event Analysis Dataset                              */
 /* SDTM.RS (BICR) + SDTM.DS + RAW.SURVIVAL + ADAM.ADRS -> ADAM.ADTTE        */
 /*                                                                          */
-/* Four parameters: PFS (primary), PFSCENS (sensitivity), OS, DOR.         */
+/* Five parameters: PFS (primary, BICR), PFS-INV (secondary), PFSCENS      */
+/* (sensitivity), OS, DOR.                                                 */
 /*                                                                          */
 /* PFSCENS reads RAW.SURVIVAL directly rather than through an SDTM domain. */
 /* "New anticancer therapy" is a survival follow-up question (blank CRF),  */
@@ -34,6 +35,23 @@ proc sql;
 	group by usubjid;
 quit;
 
+/* ---- progression events, investigator (PFS-INV) ----------------------- */
+proc sql;
+	create table work.prog_inv as
+	select usubjid, min(input(rsdtc, is8601da.)) as progdt_inv format=is8601da.
+	from sdtm.rs
+	where rseval = "INVESTIGATOR" and rsstresc = "PD"
+	group by usubjid;
+quit;
+
+proc sql;
+	create table work.lastscan_inv as
+	select usubjid, max(input(rsdtc, is8601da.)) as lastscandt_inv format=is8601da.
+	from sdtm.rs
+	where rseval = "INVESTIGATOR"
+	group by usubjid;
+quit;
+
 /* ---- death, from disposition ------------------------------------------ */
 proc sql;
 	create table work.death as
@@ -61,7 +79,8 @@ quit;
 
 data work.tte0;
 	merge adam.adsl (in=insl keep=usubjid subjid trt01p trt01a saffl randdt)
-	      work.prog work.lastscan work.death work.newtx (rename=(subjid=subjid2))
+	      work.prog work.lastscan work.prog_inv work.lastscan_inv
+	      work.death work.newtx (rename=(subjid=subjid2))
 	      work.lastalive (rename=(subjid=subjid3));
 	by usubjid;
 	if insl and saffl = "Y";
@@ -82,6 +101,26 @@ data work.pfs;
 	end;
 	else do;
 		adt = lastscandt;
+		cnsr = 1;
+	end;
+	aval = adt - randdt;
+run;
+
+/* ---- PFS, investigator-assessed (secondary, per Protocol Section 2) --- */
+data work.pfsinv;
+	set work.tte0;
+	length paramcd $8 param $60 cnsr 8;
+	paramcd = "PFS-INV";
+	param   = "Progression-Free Survival (Investigator)";
+
+	if not missing(progdt_inv) or not missing(dthdt) then do;
+		if not missing(progdt_inv) and not missing(dthdt) then adt = min(progdt_inv, dthdt);
+		else if not missing(progdt_inv) then adt = progdt_inv;
+		else adt = dthdt;
+		cnsr = 0;
+	end;
+	else do;
+		adt = lastscandt_inv;
 		cnsr = 1;
 	end;
 	aval = adt - randdt;
@@ -134,7 +173,7 @@ run;
 /* ---- DOR, among confirmed responders only ------------------------------*/
 data work.dor;
 	merge work.tte0 (in=int)
-	      adam.adrs (in=inr keep=usubjid respfl);
+	      adam.adrs (in=inr keep=usubjid respfl rspdt);
 	by usubjid;
 	if int and inr and respfl = "Y";
 
@@ -152,13 +191,23 @@ data work.dor;
 		adt = lastscandt;
 		cnsr = 1;
 	end;
-	/* Duration is measured from confirmed response, not randomization -   */
-	/* the response date itself is read back from ADRS in a real build;    */
-	/* approximated here from the same progression-scan chain for brevity. */
-	aval = adt - randdt;
+	/* Duration is measured from the confirmed response date (ADAM.ADRS's   */
+	/* RSPDT), not from randomization - a responder's DOR clock starts when */
+	/* the response is confirmed, not when the subject was randomized. */
+	aval = adt - rspdt;
 run;
 
 data adam.adtte;
-	set work.pfs work.pfscens work.os work.dor;
+	set work.pfs work.pfsinv work.pfscens work.os work.dor;
 	keep usubjid trt01p trt01a paramcd param adt aval cnsr randdt;
+
+	label usubjid = "Unique Subject Identifier"
+	      trt01p  = "Planned Treatment for Period 01"
+	      trt01a  = "Actual Treatment for Period 01"
+	      paramcd = "Parameter Code"
+	      param   = "Parameter"
+	      adt     = "Analysis Date"
+	      aval    = "Analysis Value (Days)"
+	      cnsr    = "Censor"
+	      randdt  = "Date of Randomization";
 run;

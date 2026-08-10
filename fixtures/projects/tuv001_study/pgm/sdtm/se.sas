@@ -14,13 +14,22 @@ data sdtm.se;
 	/* Every subject has a Screening element, then Treatment, then          */
 	/* Follow-Up - the same three-element model for every arm since         */
 	/* blinding means the element sequence cannot depend on ARM.            */
-	etcd = "SCRN"; element = "Screening"; seq = 1;
+	etcd = "SCRN"; element = "Screening"; seseq = 1;
 	output;
 
-	etcd = "TRT"; element = "Treatment"; sestdtc = rfstdtc; seq = 2;
+	etcd = "TRT"; element = "Treatment"; sestdtc = rfstdtc; seseq = 2;
 	output;
 
-	etcd = "FU"; element = "Follow-Up"; seq = 3;
+	etcd = "FU"; element = "Follow-Up"; seseq = 3;
 	if not missing(dthdtc) then seendtc = dthdtc;
 	output;
+
+	label studyid  = "Study Identifier"
+	      domain   = "Domain Abbreviation"
+	      usubjid  = "Unique Subject Identifier"
+	      etcd     = "Element Code"
+	      element  = "Description of Element"
+	      sestdtc  = "Start Date/Time of Element"
+	      seendtc  = "End Date/Time of Element"
+	      seseq    = "Sequence Number";
 run;

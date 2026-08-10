@@ -42,4 +42,20 @@ data sdtm.lb;
 
 	lbseq + 1;
 	if first.subjid then lbseq = 1;
+
+	label studyid  = "Study Identifier"
+	      domain   = "Domain Abbreviation"
+	      usubjid  = "Unique Subject Identifier"
+	      lbtest   = "Lab Test or Examination Name"
+	      lbcat    = "Category for Lab Test"
+	      lborres  = "Result or Finding in Original Units"
+	      lborresu = "Original Units"
+	      lbstresc = "Character Result/Finding in Standard Format"
+	      lbstresn = "Numeric Result/Finding in Standard Units"
+	      lbstresu = "Standard Units"
+	      lbornrlo = "Reference Range Lower Limit-Std Units"
+	      lbornrhi = "Reference Range Upper Limit-Std Units"
+	      lbnrind  = "Reference Range Indicator"
+	      lbdtc    = "Date/Time of Specimen Collection"
+	      lbseq    = "Sequence Number";
 run;

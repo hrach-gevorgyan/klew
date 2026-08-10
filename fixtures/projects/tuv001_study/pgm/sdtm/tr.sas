@@ -11,11 +11,13 @@
 %include "pgm/config/study_setup.sas";
 
 data work.tr_inv;
+	length treval $30;
 	set raw.tumormeas;
 	treval = "INVESTIGATOR";
 run;
 
 data work.tr_bicr;
+	length treval $30;
 	set raw.bicr_tumormeas;
 	treval = "INDEPENDENT ASSESSOR";
 run;
@@ -41,4 +43,17 @@ data sdtm.tr;
 
 	trseq + 1;
 	if first.subjid then trseq = 1;
+
+	label studyid  = "Study Identifier"
+	      domain   = "Domain Abbreviation"
+	      usubjid  = "Unique Subject Identifier"
+	      tulinid  = "Tumor/Lesion Identifier"
+	      trtestcd = "Tumor Result Test Short Name"
+	      trtest   = "Tumor Result Test Name"
+	      trorres  = "Result or Finding in Original Units"
+	      trstresn = "Numeric Result/Finding in Standard Units"
+	      trstresu = "Standard Units"
+	      treval   = "Evaluator"
+	      trdtc    = "Date of Tumor Result Measurement"
+	      trseq    = "Sequence Number";
 run;

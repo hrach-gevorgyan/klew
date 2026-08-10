@@ -60,4 +60,16 @@ data adam.adlb;
 	by usubjid paramcd;
 
 	if not missing(aval) and not missing(base) then chg = aval - base;
+
+	label usubjid = "Unique Subject Identifier"
+	      trt01p  = "Planned Treatment for Period 01"
+	      trt01a  = "Actual Treatment for Period 01"
+	      paramcd = "Parameter Code"
+	      param   = "Parameter"
+	      aval    = "Analysis Value"
+	      adt     = "Analysis Date"
+	      atoxgr  = "Analysis Toxicity Grade"
+	      base    = "Baseline Value"
+	      basegr  = "Baseline Toxicity Grade"
+	      chg     = "Change from Baseline";
 run;

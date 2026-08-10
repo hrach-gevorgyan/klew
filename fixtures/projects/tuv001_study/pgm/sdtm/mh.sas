@@ -22,4 +22,13 @@ data sdtm.mh;
 
 	mhseq + 1;
 	if first.subjid then mhseq = 1;
+
+	label studyid  = "Study Identifier"
+	      domain   = "Domain Abbreviation"
+	      usubjid  = "Unique Subject Identifier"
+	      mhterm   = "Reported Term for the Medical History Event"
+	      mhdecod  = "Dictionary-Derived Term"
+	      mhstdtc  = "Start Date/Time of Medical History Event"
+	      mhongo   = "Ongoing Flag"
+	      mhseq    = "Sequence Number";
 run;

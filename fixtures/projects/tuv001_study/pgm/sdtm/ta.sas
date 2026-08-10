@@ -21,4 +21,12 @@ data sdtm.ta;
 		taetord = 3; etcd = "FU";   element = "Follow-Up";  output;
 	end;
 	drop armcd_i;
+
+	label studyid = "Study Identifier"
+	      domain  = "Domain Abbreviation"
+	      armcd   = "Planned Arm Code"
+	      arm     = "Description of Planned Arm"
+	      taetord = "Order of Element within Arm"
+	      etcd    = "Element Code"
+	      element = "Description of Element";
 run;

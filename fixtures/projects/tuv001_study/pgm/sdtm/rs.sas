@@ -10,11 +10,13 @@
 %include "pgm/config/study_formats.sas";
 
 data work.rs_inv;
+	length rseval $30;
 	set raw.response;
 	rseval = "INVESTIGATOR";
 run;
 
 data work.rs_bicr;
+	length rseval $30;
 	set raw.bicr_response;
 	rseval = "INDEPENDENT ASSESSOR";
 run;
@@ -38,4 +40,15 @@ data sdtm.rs;
 
 	rsseq + 1;
 	if first.subjid then rsseq = 1;
+
+	label studyid  = "Study Identifier"
+	      domain   = "Domain Abbreviation"
+	      usubjid  = "Unique Subject Identifier"
+	      rstestcd = "Response Test Short Name"
+	      rstest   = "Response Test Name"
+	      rsorres  = "Result or Finding in Original Units"
+	      rsstresc = "Character Result/Finding in Standard Format"
+	      rseval   = "Evaluator"
+	      rsdtc    = "Date of Response Assessment"
+	      rsseq    = "Sequence Number";
 run;

@@ -29,4 +29,15 @@ data sdtm.tu;
 
 	tuseq + 1;
 	if first.subjid then tuseq = 1;
+
+	label studyid  = "Study Identifier"
+	      domain   = "Domain Abbreviation"
+	      usubjid  = "Unique Subject Identifier"
+	      tulinid  = "Tumor/Lesion Identifier"
+	      tuloc    = "Location of the Lesion"
+	      tucat    = "Category for Tumor Identification"
+	      tumethod = "Method of Identification"
+	      tueval   = "Evaluator"
+	      tudtc    = "Date of Lesion Identification"
+	      tuseq    = "Sequence Number";
 run;

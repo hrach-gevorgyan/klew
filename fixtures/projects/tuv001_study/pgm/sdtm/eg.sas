@@ -41,4 +41,16 @@ data sdtm.eg;
 
 	egseq + 1;
 	if first.subjid then egseq = 1;
+
+	label studyid  = "Study Identifier"
+	      domain   = "Domain Abbreviation"
+	      usubjid  = "Unique Subject Identifier"
+	      egtestcd = "ECG Test Short Name"
+	      egtest   = "ECG Test Name"
+	      egorres  = "Result or Finding in Original Units"
+	      egstresn = "Numeric Result/Finding in Standard Units"
+	      egstresu = "Standard Units"
+	      egclsig  = "Clinical Significance"
+	      egdtc    = "Date/Time of ECG"
+	      egseq    = "Sequence Number";
 run;

@@ -9,12 +9,16 @@ data sdtm.ds;
 	set raw.disposition;
 	by subjid;
 
-	length studyid $10 domain $2 usubjid $20 dsdecod $60 dscat $40;
+	length studyid $10 domain $2 usubjid $20 dsterm $200 dsdecod $60 dscat $40;
 	studyid = "&studyid";
 	domain  = "DS";
 	usubjid = catx("-", studyid, subjid);
 
 	dsstdtc = put(dsstdat, is8601da.);
+
+	/* DSTERM is the verbatim term as reported; capture it before DSDECOD   */
+	/* below overwrites the raw code with its standardized value. */
+	dsterm = dsdecod;
 
 	select (dsdecod);
 		when ("PD")     do; dsdecod = "PROGRESSIVE DISEASE"; dscat = "DISPOSITION EVENT"; end;
@@ -27,4 +31,13 @@ data sdtm.ds;
 
 	dsseq + 1;
 	if first.subjid then dsseq = 1;
+
+	label studyid  = "Study Identifier"
+	      domain   = "Domain Abbreviation"
+	      usubjid  = "Unique Subject Identifier"
+	      dsterm   = "Reported Term for the Disposition Event"
+	      dsdecod  = "Standardized Disposition Term"
+	      dscat    = "Category for Disposition Event"
+	      dsstdtc  = "Start Date/Time of Disposition Event"
+	      dsseq    = "Sequence Number";
 run;

@@ -4,7 +4,7 @@
 /* fact a medical writer needs to write one: AE dates and outcome, dose     */
 /* changes, tumor assessments, disposition. Real narrative prose is         */
 /* written by a person from this listing, not generated from it - which     */
-/* is why submission/.../narratives.txt is a hand-written worked example    */
+/* is why submission/.../narratives.pdf is a hand-written worked example    */
 /* rather than this program's own output.                                  */
 /*****************************************************************************/
 

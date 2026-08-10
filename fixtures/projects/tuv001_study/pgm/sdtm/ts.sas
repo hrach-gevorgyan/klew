@@ -7,7 +7,7 @@
 
 %include "pgm/config/study_setup.sas";
 
-data sdtm.ts;
+data work.ts0;
 	length studyid $10 domain $2 tsparmcd $8 tsparm $60 tsval $200;
 	studyid = "&studyid";
 	domain  = "TS";
@@ -26,4 +26,23 @@ data sdtm.ts;
 	tsparmcd = "AMENDDT"; tsparm = "Amendment Date"; tsval = "2024-11-01"; output;
 	tsparmcd = "AMENDREA"; tsparm = "Reason for Amendment"; tsval =
 		"Safety-driven eligibility narrowing (intracranial hemorrhage exclusion) and PFS censoring rule update per current regulatory guidance"; output;
+	tsparmcd = "SEXPOP"; tsparm = "Sex of Participants"; tsval = "BOTH"; output;
+	tsparmcd = "AGEMIN"; tsparm = "Planned Minimum Age of Subjects"; tsval = "P18Y"; output;
+	tsparmcd = "STOPRULE"; tsparm = "Study Stopping Rule";
+		tsval = "One planned interim DSMB safety review; no formal efficacy stopping boundary"; output;
+	/* 2:1 randomization (TUV:Placebo) per DESIGN.md - the quotient is the   */
+	/* investigational-arm fraction of the total, 300/450. */
+	tsparmcd = "RANDQT"; tsparm = "Randomization Quotient"; tsval = "0.667"; output;
+run;
+
+data sdtm.ts;
+	set work.ts0;
+	tsseq = _n_;
+
+	label studyid  = "Study Identifier"
+	      domain   = "Domain Abbreviation"
+	      tsparmcd = "Trial Summary Parameter Short Name"
+	      tsparm   = "Trial Summary Parameter"
+	      tsval    = "Parameter Value"
+	      tsseq    = "Sequence Number";
 run;

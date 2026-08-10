@@ -33,8 +33,10 @@ data &outds;
 	set &srcds;
 run;
 
+proc sort data=sdtm.dm out=work.dm_by_site; by siteid; run;
+
 data _null_;
-	set sdtm.dm;
+	set work.dm_by_site;
 	by siteid;
 	if first.siteid then
 		call execute('proc freq data=sdtm.dm; where siteid="' || siteid || '"; tables sex; run;');

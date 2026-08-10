@@ -22,6 +22,7 @@ data work.sc_long;
 		sctestcd = tests{i};
 		sctest   = names{i};
 		scorres  = vals{i};
+		scseq    = i;
 		output;
 	end;
 	drop i;
@@ -36,4 +37,13 @@ data sdtm.sc;
 	usubjid = catx("-", studyid, subjid);
 
 	scdtc = put(dxdat, is8601da.);
+
+	label studyid  = "Study Identifier"
+	      domain   = "Domain Abbreviation"
+	      usubjid  = "Unique Subject Identifier"
+	      sctestcd = "Subject Characteristic Short Name"
+	      sctest   = "Subject Characteristic Test Name"
+	      scorres  = "Result or Finding in Original Units"
+	      scdtc    = "Date/Time of Collection"
+	      scseq    = "Sequence Number";
 run;

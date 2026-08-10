@@ -7,6 +7,7 @@
 
 data sdtm.sv;
 	set raw.visits;
+	by subjid;
 
 	length studyid $10 domain $2 usubjid $20 visit $30;
 	studyid = "&studyid";
@@ -23,4 +24,15 @@ data sdtm.sv;
 		when ("SURV") do; visitnum = 900 + survnum; visit = catx(" ", "Survival Follow-Up", survnum); end;
 		otherwise do; visitnum = cycnum; visit = catx(" ", "Cycle", cycnum, "Day 1"); end;
 	end;
+
+	svseq + 1;
+	if first.subjid then svseq = 1;
+
+	label studyid  = "Study Identifier"
+	      domain   = "Domain Abbreviation"
+	      usubjid  = "Unique Subject Identifier"
+	      visitnum = "Visit Number"
+	      visit    = "Visit Name"
+	      svstdtc  = "Start Date/Time of Visit"
+	      svseq    = "Sequence Number";
 run;

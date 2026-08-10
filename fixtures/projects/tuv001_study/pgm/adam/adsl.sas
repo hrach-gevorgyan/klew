@@ -16,8 +16,8 @@
 proc sql;
 	create table work.exsum as
 	select usubjid,
-	       min(exstdtc) as trtsdt format=is8601da.,
-	       max(exstdtc) as trtedt format=is8601da.,
+	       min(input(exstdtc, is8601da.)) as trtsdt format=is8601da.,
+	       max(input(exstdtc, is8601da.)) as trtedt format=is8601da.,
 	       sum(exdose)  as cumdose
 	from sdtm.ex
 	group by usubjid;
@@ -62,4 +62,31 @@ data adam.adsl;
 	                      saffl ittfl age ageu sex race ethnic country
 	                      egfrstat alkstat smokstat randdt trtsdt trtedt
 	                      cumdose eosstt dcsreas eosdt dthfl dthdt);
+
+	label studyid  = "Study Identifier"
+	      usubjid  = "Unique Subject Identifier"
+	      siteid   = "Study Site Identifier"
+	      subjid   = "Subject Identifier for the Study"
+	      trt01p   = "Planned Treatment for Period 01"
+	      trt01a   = "Actual Treatment for Period 01"
+	      saffl    = "Safety Population Flag"
+	      ittfl    = "Intent-To-Treat Population Flag"
+	      age      = "Age"
+	      ageu     = "Age Units"
+	      sex      = "Sex"
+	      race     = "Race"
+	      ethnic   = "Ethnicity"
+	      country  = "Country"
+	      egfrstat = "EGFR Mutation Status"
+	      alkstat  = "ALK Rearrangement Status"
+	      smokstat = "Smoking Status"
+	      randdt   = "Date of Randomization"
+	      trtsdt   = "Date of First Exposure to Treatment"
+	      trtedt   = "Date of Last Exposure to Treatment"
+	      cumdose  = "Cumulative Dose"
+	      eosstt   = "End of Study Status"
+	      dcsreas  = "Reason for Discontinuation from Study"
+	      eosdt    = "End of Study Date"
+	      dthfl    = "Subject Death Flag"
+	      dthdt    = "Date of Death";
 run;

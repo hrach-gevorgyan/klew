@@ -1,7 +1,7 @@
 <?xml version="1.0" encoding="UTF-8"?>
 <!-- TUV-001 SDTM define.xml, Define-XML v2.1.
      Fixture document, written from scratch. Fully detailed for DM, AE and
-     RS as representative domains; the remaining eighteen domains are
+     RS as representative domains; the remaining twenty domains are
      declared at dataset level (name, structure, purpose, location) with
      their variable-level ItemDefs following the identical pattern shown
      here. A real submission's define.xml runs to several thousand lines
@@ -10,6 +10,7 @@
      demonstrate. -->
 <ODM xmlns="http://www.cdisc.org/ns/odm/v1.3"
      xmlns:def="http://www.cdisc.org/ns/def/v2.1"
+     xmlns:xlink="http://www.w3.org/1999/xlink"
      xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance"
      FileType="Snapshot"
      FileOID="www.sponsor.example/TUV-001/sdtm/define.xml"
@@ -29,7 +30,7 @@
                       def:StandardName="SDTM-IG"
                       def:StandardVersion="3.4">
 
-      <!-- ===================== dataset-level declarations, all 21 ===== -->
+      <!-- ===================== dataset-level declarations, all 23 ===== -->
 
       <ItemGroupDef OID="IG.DM" Name="DM" Domain="DM" Repeating="No" Purpose="Tabulation" def:Structure="One record per subject" def:Class="SPECIAL PURPOSE" def:ArchiveLocationID="LF.DM">
         <Description><TranslatedText xml:lang="en">Demographics</TranslatedText></Description>
@@ -82,7 +83,35 @@
       <ItemGroupDef OID="IG.TS" Name="TS" Domain="TS" Repeating="Yes" Purpose="Tabulation" def:Structure="One record per trial summary parameter" def:Class="TRIAL DESIGN" def:ArchiveLocationID="LF.TS"/>
       <ItemGroupDef OID="IG.SUPPAE" Name="SUPPAE" Domain="SUPPAE" Repeating="Yes" Purpose="Tabulation" def:Structure="One record per qualifier variable per parent record" def:Class="RELATIONSHIP" def:ArchiveLocationID="LF.SUPPAE"/>
       <ItemGroupDef OID="IG.SUPPDM" Name="SUPPDM" Domain="SUPPDM" Repeating="Yes" Purpose="Tabulation" def:Structure="One record per qualifier variable per parent record" def:Class="RELATIONSHIP" def:ArchiveLocationID="LF.SUPPDM"/>
-      <ItemGroupDef OID="IG.RELREC" Name="RELREC" Repeating="Yes" Purpose="Tabulation" def:Structure="One record per related-record relationship" def:Class="RELATIONSHIP" def:ArchiveLocationID="LF.RELREC"/>
+      <ItemGroupDef OID="IG.RELREC" Name="RELREC" Repeating="Yes" Purpose="Tabulation" def:Structure="One record per related-record relationship" def:Class="RELATIONSHIP" def:ArchiveLocationID="LF.RELREC">
+        <def:CommentOID>COM.RELREC</def:CommentOID>
+      </ItemGroupDef>
+
+      <!-- ===================== file locations ============================ -->
+
+      <def:leaf ID="LF.DM" xlink:href="dm.xpt"><def:title>dm.xpt</def:title></def:leaf>
+      <def:leaf ID="LF.AE" xlink:href="ae.xpt"><def:title>ae.xpt</def:title></def:leaf>
+      <def:leaf ID="LF.RS" xlink:href="rs.xpt"><def:title>rs.xpt</def:title></def:leaf>
+      <def:leaf ID="LF.SE" xlink:href="se.xpt"><def:title>se.xpt</def:title></def:leaf>
+      <def:leaf ID="LF.SV" xlink:href="sv.xpt"><def:title>sv.xpt</def:title></def:leaf>
+      <def:leaf ID="LF.EX" xlink:href="ex.xpt"><def:title>ex.xpt</def:title></def:leaf>
+      <def:leaf ID="LF.CM" xlink:href="cm.xpt"><def:title>cm.xpt</def:title></def:leaf>
+      <def:leaf ID="LF.DS" xlink:href="ds.xpt"><def:title>ds.xpt</def:title></def:leaf>
+      <def:leaf ID="LF.MH" xlink:href="mh.xpt"><def:title>mh.xpt</def:title></def:leaf>
+      <def:leaf ID="LF.LB" xlink:href="lb.xpt"><def:title>lb.xpt</def:title></def:leaf>
+      <def:leaf ID="LF.VS" xlink:href="vs.xpt"><def:title>vs.xpt</def:title></def:leaf>
+      <def:leaf ID="LF.EG" xlink:href="eg.xpt"><def:title>eg.xpt</def:title></def:leaf>
+      <def:leaf ID="LF.SC" xlink:href="sc.xpt"><def:title>sc.xpt</def:title></def:leaf>
+      <def:leaf ID="LF.TU" xlink:href="tu.xpt"><def:title>tu.xpt</def:title></def:leaf>
+      <def:leaf ID="LF.TR" xlink:href="tr.xpt"><def:title>tr.xpt</def:title></def:leaf>
+      <def:leaf ID="LF.TA" xlink:href="ta.xpt"><def:title>ta.xpt</def:title></def:leaf>
+      <def:leaf ID="LF.TE" xlink:href="te.xpt"><def:title>te.xpt</def:title></def:leaf>
+      <def:leaf ID="LF.TI" xlink:href="ti.xpt"><def:title>ti.xpt</def:title></def:leaf>
+      <def:leaf ID="LF.TV" xlink:href="tv.xpt"><def:title>tv.xpt</def:title></def:leaf>
+      <def:leaf ID="LF.TS" xlink:href="ts.xpt"><def:title>ts.xpt</def:title></def:leaf>
+      <def:leaf ID="LF.SUPPAE" xlink:href="suppae.xpt"><def:title>suppae.xpt</def:title></def:leaf>
+      <def:leaf ID="LF.SUPPDM" xlink:href="suppdm.xpt"><def:title>suppdm.xpt</def:title></def:leaf>
+      <def:leaf ID="LF.RELREC" xlink:href="relrec.xpt"><def:title>relrec.xpt</def:title></def:leaf>
 
       <!-- ===================== variable-level, DM/AE/RS only =========== -->
 
@@ -146,6 +175,10 @@
 
       <def:CommentDef OID="COM.TRTEMFL">
         <Description><TranslatedText xml:lang="en">Blank when AESTDTC is a partial date that cannot be compared to RFSTDTC with confidence, rather than defaulted to N. See cSDRG Section 4.</TranslatedText></Description>
+      </def:CommentDef>
+
+      <def:CommentDef OID="COM.RELREC">
+        <Description><TranslatedText xml:lang="en">Links each TU (Tumor Identification) record to its longitudinal TR (Tumor Results) measurements via a shared TULINID: one RELREC row per domain per relationship (RDOMAIN=TU, RDOMAIN=TR), related by IDVAR=TULINID and a common RELID. See cSDRG Section 4.</TranslatedText></Description>
       </def:CommentDef>
 
     </MetaDataVersion>

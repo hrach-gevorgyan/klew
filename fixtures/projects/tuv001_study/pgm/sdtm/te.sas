@@ -14,4 +14,10 @@ data sdtm.te;
 	etcd = "SCRN"; element = "Screening"; tedur = "P28D";  output;
 	etcd = "TRT";  element = "Treatment"; tedur = "";      output;
 	etcd = "FU";   element = "Follow-Up"; tedur = "";      output;
+
+	label studyid = "Study Identifier"
+	      domain  = "Domain Abbreviation"
+	      etcd    = "Element Code"
+	      element = "Description of Element"
+	      tedur   = "Planned Duration of Element";
 run;

@@ -17,7 +17,7 @@ proc sql;
 		"&studyid" as studyid length=10,
 		"DM" as domain length=2,
 		catx("-", "&studyid", d.subjid) as usubjid length=20,
-		d.subjid as siteid,
+		d.siteid,
 		intck("year", d.brthdat, r.randdat) -
 			(month(r.randdat) < month(d.brthdat) or
 			 (month(r.randdat) = month(d.brthdat) and day(r.randdat) < day(d.brthdat))) as age,

@@ -32,4 +32,10 @@ data sdtm.ti;
 	ietestcd = "EX06"; ietest = "Uncontrolled intercurrent illness"; output;
 	ietestcd = "EX07"; ietest = "Pregnant or breastfeeding"; output;
 	ietestcd = "EX08"; ietest = "Any history of intracranial hemorrhage, regardless of CNS metastasis treatment status (Amendment 1)"; output;
+
+	label studyid  = "Study Identifier"
+	      domain   = "Domain Abbreviation"
+	      ietestcd = "Inclusion/Exclusion Criterion Short Name"
+	      iecat    = "Inclusion/Exclusion Category"
+	      ietest   = "Inclusion/Exclusion Criterion";
 run;
