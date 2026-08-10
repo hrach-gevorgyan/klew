@@ -453,11 +453,32 @@
   function assignedIn(edges) {
     if (!edges.length) return [el("span", { class: "muted", text: "not assigned here" })];
 
+    // A libname statement inside a macro sits at one line no matter how many
+    // times the macro is called, so a macro called nine times produced nine
+    // edges pointing at that one line. Listed one per edge, the cell was the
+    // same file:line running down the page nine times with nothing to say
+    // it was nine calls of one macro rather than nine different sites.
+    // Grouped by location instead: one link, a count where it repeats.
+    var byLocation = {};
+    var order = [];
+    edges.forEach(function (edge) {
+      var key = edge.at.file + ":" + edge.at.line_start;
+      if (!byLocation[key]) {
+        byLocation[key] = { at: edge.at, count: 0 };
+        order.push(key);
+      }
+      byLocation[key].count += 1;
+    });
+
     // Stacked, one site per line. Side by side, two file:line links and a
     // caveat made this cell wider than the other four together and pushed the
     // table into a horizontal scroll.
-    var out = edges.map(function (edge) {
-      return whereLink(edge.at);
+    var out = order.map(function (key) {
+      var loc = byLocation[key];
+      return el("span", {}, [
+        whereLink(loc.at),
+        loc.count > 1 ? el("span", { class: "muted", text: "  ×" + loc.count }) : null,
+      ]);
     });
     if (edges.length > 1) {
       out.push(
