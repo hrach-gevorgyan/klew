@@ -1942,6 +1942,17 @@ p {
   -webkit-backdrop-filter: saturate(180%) blur(20px);
 }
 
+/* The title column, not the Close button — a flex item's min-width is
+   `auto` by default, meaning it will not shrink below the width of its
+   own unbroken content. A full disambiguating path (README, SAFE002 —
+   this panel is the one place a program name routinely has no spaces to
+   wrap at) stretched the row past the panel's fixed width instead of
+   wrapping, forcing the whole page into horizontal scroll to reach a
+   Close button that had scrolled off screen. */
+.detail-head > div {
+  min-width: 0;
+}
+
 .detail-kind {
   font-size: 11px;
   letter-spacing: 0.08em;
@@ -1953,6 +1964,7 @@ p {
 .detail-head h2 {
   margin: 4px 0 0;
   font-size: 20px;
+  overflow-wrap: break-word;
 }
 
 .detail-close {
@@ -1968,6 +1980,9 @@ p {
 
 .detail-body {
   padding: 4px 28px 70px;
+  /* The "written in the code as ..." note quotes a raw path inline in a
+     sentence — same unbroken-string risk as the h2 above, one level down. */
+  overflow-wrap: break-word;
 }
 
 .detail-finding {
