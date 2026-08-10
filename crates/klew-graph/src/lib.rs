@@ -251,6 +251,44 @@ impl ProjectGraph {
         })
     }
 
+    /// Every program reachable from a driver, by `%include`, transitively.
+    /// `None` when the study has no driver at all — "unreachable" is not a
+    /// question Klew can answer without one, the same honesty DEAD004 already
+    /// insists on rather than calling every program in the study unreached.
+    ///
+    /// One definition, so a caller cannot end up asking "reachable from
+    /// what" two different ways. [`program_run_order`] is the first other
+    /// user: an archived predecessor or a frozen submission copy is never
+    /// reachable, which is exactly the property that matters to it.
+    ///
+    /// [`program_run_order`]: Self::program_run_order
+    fn reachable_from_drivers(&self) -> Option<BTreeSet<EntityId>> {
+        let drivers: Vec<EntityId> = self
+            .entities
+            .iter()
+            .filter(|e| e.kind == EntityKind::Program && is_driver(self, e.id))
+            .map(|e| e.id)
+            .collect();
+
+        if drivers.is_empty() {
+            return None;
+        }
+
+        let mut reachable: BTreeSet<EntityId> = drivers.iter().copied().collect();
+        let mut queue = drivers;
+        while let Some(current) = queue.pop() {
+            for edge in &self.edges {
+                if edge.kind != EdgeKind::Includes || edge.from != current {
+                    continue;
+                }
+                if reachable.insert(edge.to) {
+                    queue.push(edge.to);
+                }
+            }
+        }
+        Some(reachable)
+    }
+
     /// The order to run the programs in, as waves.
     ///
     /// Program A must run before program B when A writes a dataset B reads.
@@ -270,9 +308,29 @@ impl ProjectGraph {
         let mut writers: HashMap<EntityId, Vec<EntityId>> = HashMap::new();
         let mut readers: HashMap<EntityId, Vec<EntityId>> = HashMap::new();
 
+        // A WORK name is only the same dataset to two programs that could
+        // actually be in one session together. `pgm/adam/adex.sas` and an
+        // archived `v1_adex_preamend1.sas` each building their own
+        // `work.exsum` is a coincidence of two scratch tables that will
+        // never coexist, not a hand-off — but Klew's entities are
+        // deduplicated by name alone (`entities.rs`), so without this the
+        // archived copy's write and the live program's read collapse into
+        // one entity and manufacture a cycle between programs that never
+        // run together. A permanent dataset has no such escape: SDTM.DM
+        // really is the same dataset everywhere, reachable or not, so only
+        // WORK gets the filter.
+        let reachable = self.reachable_from_drivers();
+        let is_live = |id: &EntityId| reachable.as_ref().is_none_or(|set| set.contains(id));
+
         // Both kinds are stored program -> dataset in `self.edges`; only the
         // petgraph projection flips `Writes` so cycles are representable.
         for edge in &self.edges {
+            let target_is_work = self
+                .entity(edge.to)
+                .is_some_and(|e| e.kind == EntityKind::Dataset && e.name.starts_with("WORK."));
+            if target_is_work && !is_live(&edge.from) {
+                continue;
+            }
             match edge.kind {
                 EdgeKind::Writes => writers.entry(edge.to).or_default().push(edge.from),
                 EdgeKind::Reads => readers.entry(edge.to).or_default().push(edge.from),

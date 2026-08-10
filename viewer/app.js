@@ -2306,6 +2306,20 @@
       (defined[target.id] = defined[target.id] || []).push(e);
     });
 
+    /* Which multiply-defined formats actually disagree, read from FMT001
+     * rather than asked again here. FMT001 hashes each definition's content
+     * and stays quiet on a format defined twice identically - four format
+     * catalogs in this study are exactly that, kept in step on purpose. This
+     * table used to warn about all of them the same way a real conflict
+     * warrants, which is the alarm FMT001 was written specifically to not
+     * raise. */
+    var disagrees = {};
+    (DATA.findings || []).forEach(function (f) {
+      if (f.rule === "FMT001" && f.evidence && f.evidence.name) {
+        disagrees[f.evidence.name] = true;
+      }
+    });
+
     var host = section(
       "Formats",
       "Defined by PROC FORMAT. A format applied but never defined here is a run that will stop, or a value that silently shows as a code."
@@ -2341,15 +2355,19 @@
           ])
         );
         if (places.length > 1) {
+          var conflict = !!disagrees[format.name];
           body.appendChild(
             el("tr", { class: "flag-note" }, [
               el("td", { colspan: "3" }, [
                 el("span", {
-                  class: "muted",
-                  text:
-                    "Defined in " +
-                    places.length +
-                    " places — whichever loads last is the one a table uses.",
+                  class: conflict ? "warnish" : "muted",
+                  text: conflict
+                    ? "Defined in " +
+                      places.length +
+                      " places, and they disagree — whichever loads last is the one a table uses. See the worklist."
+                    : "Defined in " +
+                      places.length +
+                      " places, identically — which one loads last does not change what a table says.",
                 }),
               ]),
             ])
@@ -2406,6 +2424,22 @@
       if (a.kind === "log" && a.program) logged[a.program] = a.path;
     });
 
+    /* Which "no log" rows are RUN001, read from the finding rather than
+     * decided again here. RUN001 already excludes setup files and shared
+     * code, which produce none by design - this table used to mark every
+     * program with no log the same way, so a setup file sat in the same
+     * "no log" as the three programs RUN001 actually flags, with nothing
+     * to tell a reader which of them is the finding. */
+    var flaggedNoLog = {};
+    (DATA.findings || []).forEach(function (f) {
+      if (f.rule !== "RUN001") return;
+      (f.instances && f.instances.length ? f.instances : [{ label: f.evidence && f.evidence.program }]).forEach(
+        function (i) {
+          if (i.label) flaggedNoLog[i.label] = true;
+        }
+      );
+    });
+
     var host = section(
       "Programs",
       plural(programs.length, "file") + ", with what each one is for and whether it left a log."
@@ -2455,8 +2489,16 @@
             el("td", { text: ROLE_WORDS[p.role] || "—" }),
             el("td", { class: "mono", text: writesText(writes, unresolved) }),
             el("td", {
-              class: logged[p.raw_name] ? "" : "muted",
-              text: logged[p.raw_name] ? "yes" : "no log",
+              class: logged[p.raw_name]
+                ? ""
+                : flaggedNoLog[p.raw_name]
+                  ? "warnish"
+                  : "muted",
+              text: logged[p.raw_name]
+                ? "yes"
+                : flaggedNoLog[p.raw_name]
+                  ? "no log — see the worklist"
+                  : "no log expected",
             }),
           ])
         );

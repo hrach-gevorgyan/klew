@@ -493,6 +493,72 @@ fn a_cycle_does_not_swallow_the_programs_around_it() {
 }
 
 #[test]
+fn a_work_name_shared_with_an_unreached_program_does_not_manufacture_a_cycle() {
+    // The defect this exists for: an archived predecessor and the program
+    // that replaced it each build their own `work.exsum` for an unrelated
+    // computation. Entities dedupe WORK by name alone, so without the
+    // reachability check `live.sas` and `dead.sas` looked like two programs
+    // each waiting on the other's WORK.EXSUM - a phantom cycle between a
+    // program that runs and one no driver ever reaches.
+    let graph = graph_of(&[
+        (
+            "driver.sas",
+            "%include \"live.sas\";\n%include \"other.sas\";\n",
+        ),
+        (
+            "live.sas",
+            "data work.exsum; set raw.demog; run;\ndata adam.adsl; set work.exsum; run;\n",
+        ),
+        ("other.sas", "proc print data=adam.adsl; run;\n"),
+        (
+            "dead.sas",
+            "data work.exsum; set raw.demog; run;\ndata adam.adex; set work.exsum; run;\n",
+        ),
+    ]);
+
+    let order = graph.program_run_order();
+    assert!(
+        order.undetermined.is_empty(),
+        "dead.sas is never reached, so it cannot be sharing a live session \
+         with live.sas: {:?}",
+        order.undetermined
+    );
+
+    let live = graph.find(EntityKind::Program, "LIVE.SAS").unwrap();
+    let dead = graph.find(EntityKind::Program, "DEAD.SAS").unwrap();
+    let listed: Vec<u32> = order.waves.iter().flatten().map(|id| id.0).collect();
+    assert!(listed.contains(&live.id.0), "live.sas gets a wave");
+    assert!(
+        listed.contains(&dead.id.0),
+        "dead.sas still gets a wave - unreached is not unlisted"
+    );
+}
+
+#[test]
+fn a_work_name_shared_between_two_reached_programs_is_still_a_real_cycle() {
+    // The other half of the same fix: excluding WORK for the *unreached*
+    // case must not go on to exclude it everywhere. Two programs a driver
+    // actually runs, sharing a WORK hand-off neither can resolve without
+    // the other, is exactly what `program_run_order` exists to catch.
+    let graph = graph_of(&[
+        ("driver.sas", "%include \"x.sas\";\n%include \"y.sas\";\n"),
+        ("x.sas", "data work.a; set work.b; run;\n"),
+        ("y.sas", "data work.b; set work.a; run;\n"),
+    ]);
+
+    let order = graph.program_run_order();
+    let mut undetermined: Vec<String> = order
+        .undetermined
+        .iter()
+        .filter_map(|id| graph.entity(*id))
+        .map(|e| e.name.clone())
+        .collect();
+    undetermined.sort();
+
+    assert_eq!(undetermined, vec!["X.SAS", "Y.SAS"]);
+}
+
+#[test]
 fn every_program_appears_exactly_once_across_waves_and_undetermined() {
     // The invariant a lead depends on: this is a re-run list, so a program
     // silently missing from it is the worst possible failure.
