@@ -147,7 +147,7 @@ Ext-Phase 4 for an unrelated reason — see that section.
 This was investigated, not waved off. Klew's dataset identity
 (`normalize_dataset`, `crates/klew-sas/src/symbols.rs:397`) keys purely on
 the `LIB.MEMBER` text as written — the physical path resolved from a
-`libname` statement (`AssignsLibref`, `crates/klew-sas/src/extract.rs:1509`)
+`libname` statement (`AssignsLibref`, `crates/klew-sas/src/extract.rs:1522`)
 is captured as a fact but never folds into that identity. An attempted fix
 — overriding `libname adam` in the copies to point at a different physical
 folder — was tried and confirmed **not** to change the finding: same 4
