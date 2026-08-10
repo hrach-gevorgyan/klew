@@ -864,10 +864,26 @@
       return host;
     }
 
-    var list = el("ol", { class: "work" });
+    // Grouped by the finding each occurrence belongs to, not by adjacency.
+    // One rule can hold several distinct findings (RISK001 on ADAM.ADAE and
+    // again on SDTM.DM), and worklist() sorts by location, so two findings'
+    // occurrences can interleave — "same finding as the row before it" is
+    // not a safe test. Order of first appearance, so the list still reads
+    // top to bottom the way it always did.
+    var order = [];
+    var groups = {};
     items.forEach(function (item) {
-      var node = workRow(item);
-      list.appendChild(node);
+      var id = item.finding.id;
+      if (!groups[id]) {
+        groups[id] = [];
+        order.push(id);
+      }
+      groups[id].push(item);
+    });
+
+    var list = el("ol", { class: "work" });
+    order.forEach(function (id) {
+      list.appendChild(findingGroup(groups[id]));
     });
     host.appendChild(list);
     return host;
@@ -1105,7 +1121,53 @@
 
 
 
-  function workRow(item) {
+  /* One finding, shown once, however many places it occurs. `f.detail` and
+   * `f.remedy` are facts about the finding — they used to print again for
+   * every occurrence, so a finding with twenty-seven locations said the
+   * same paragraph twenty-seven times. Only the occurrences underneath
+   * (where, the code, the review state) are facts about the occurrence. */
+  function findingGroup(occurrences) {
+    var f = occurrences[0].finding;
+    var host = el("li", { class: "work-group" });
+
+    host.appendChild(el("div", { class: "work-what", text: f.detail }));
+
+    if (f.remedy) {
+      host.appendChild(
+        el("div", { class: "work-do" }, [
+          el("b", { text: "Do" }),
+          el("span", { text: f.remedy }),
+        ])
+      );
+    }
+
+    var list = el("ol", { class: "work" });
+    occurrences.forEach(function (item) {
+      list.appendChild(occurrenceRow(item));
+    });
+    host.appendChild(list);
+
+    var tech = el("details", { class: "tech" });
+    tech.appendChild(el("summary", { text: "Check: " + checkName(f.rule) }));
+    tech.appendChild(
+      el("div", {
+        class: "tech-body",
+        text: f.rule + " · " + f.category + " · " + f.severity,
+      })
+    );
+    host.appendChild(tech);
+
+    if (
+      occurrences.every(function (item) {
+        return isClosed(keyOf(item));
+      })
+    ) {
+      host.setAttribute("class", host.getAttribute("class") + " is-closed");
+    }
+    return host;
+  }
+
+  function occurrenceRow(item) {
     var f = item.finding;
     var host = el("li", { class: "work-row band-" + item.rank });
 
@@ -1127,31 +1189,10 @@
     var said = evidenceOf(item);
     if (said) host.appendChild(el("pre", { class: "work-code", text: said }));
 
-    host.appendChild(el("div", { class: "work-what", text: f.detail }));
-
     var cost = consequenceOf(item);
     if (cost) host.appendChild(el("div", { class: "work-cost", text: cost }));
 
-    if (f.remedy) {
-      host.appendChild(
-        el("div", { class: "work-do" }, [
-          el("b", { text: "Do" }),
-          el("span", { text: f.remedy }),
-        ])
-      );
-    }
-
     host.appendChild(reviewBadge(item));
-
-    var tech = el("details", { class: "tech" });
-    tech.appendChild(el("summary", { text: "Check: " + checkName(f.rule) }));
-    tech.appendChild(
-      el("div", {
-        class: "tech-body",
-        text: f.rule + " · " + f.category + " · " + f.severity,
-      })
-    );
-    host.appendChild(tech);
 
     if (isClosed(keyOf(item))) {
       host.setAttribute("class", host.getAttribute("class") + " is-closed");

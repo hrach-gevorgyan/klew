@@ -1041,6 +1041,26 @@ p {
   margin: 2px 0 14px;
 }
 
+/* One card per finding, not per occurrence. What it is and what to do about
+   it say it once; the occurrences underneath (the numbered .work-row list,
+   unchanged) are where the where-and-what-code still lives, one per place
+   it was found. */
+.work-group {
+  padding: 22px 0 24px;
+  border-top: 1px solid var(--line-2);
+}
+
+.work-group:first-child {
+  border-top: 0;
+  padding-top: 4px;
+}
+
+/* Fading is per occurrence (.work-row.is-closed, unchanged) so a partly-
+   closed finding still shows which locations are dealt with and which
+   aren't. The group itself carries the class too, in case something later
+   needs to know a whole finding is closed, but nothing dims from it here —
+   that would fade on top of the already-faded rows underneath it. */
+
 /* ------------------------------------------------------------ code health */
 
 /* The number over its own bar. It was a figure in one column and a bar in the
