@@ -5,6 +5,10 @@
 /* the price of that flexibility is that neither can be read out of the     */
 /* source, which is exactly what Klew's lineage picture is for stating      */
 /* plainly rather than guessing at.                                        */
+/*                                                                          */
+/* See pgm/tfl/t_14_2_7_sens.sas for the study's other run-time-generated   */
+/* case (a missing %include, not a dynamic name) - a different failure      */
+/* mode, kept in its own program rather than folded in here.               */
 /*****************************************************************************/
 
 %include "pgm/config/study_setup.sas";
@@ -35,5 +39,3 @@ data _null_;
 	if first.siteid then
 		call execute('proc freq data=sdtm.dm; where siteid="' || siteid || '"; tables sex; run;');
 run;
-
-%include "pgm/macros/m_domain_qc_ae.sas";

@@ -4,26 +4,20 @@ NOTE: SAS (r) Proprietary Software 9.4 (TS1M8)
 2  libname dsmb "&dsmbpath";
 NOTE: Libref DSMB was successfully assigned.
 3
-4  options nonotes;
-5  options missing="NA";
-6
-7  %include "\\corpshare\biostat\macros\std_header.sas";
-NOTE: %INCLUDE (level 1) file \\corpshare\biostat\macros\std_header.sas is
-      file \\corpshare\biostat\macros\std_header.sas.
-8  %corp_audit_trail;
-9
-10  %include "pgm/config/study_setup.sas";
-11
-12  data work.ae_patch;
-13  	set sdtm.ae;
-14  	if usubjid = "TUV-001-0187-01" and aedecod = "NEUTROPENIA" then aetoxgr = "3";
-15  run;
+4  %include "pgm/config/study_setup.sas";
+NOTE: %INCLUDE (level 1) file pgm/config/study_setup.sas is file pgm/config/study_setup.sas.
+5
+6  data work.ae_patch;
+7  	set sdtm.ae;
+8  	if usubjid = "TUV-001-0187-01" and aedecod = "NEUTROPENIA" then aetoxgr = "3";
+9  run;
 NOTE: There were 1800 observations read from the data set SDTM.AE.
-NOTE: The data set WORK.AE_PATCH has 1800 observations and 35 variables.
-16
-17  proc print data=work.ae_patch;
-18  	format siteid $sitegrpf.;
-19  	var usubjid siteid aedecod aetoxgr;
-20  run;
-NOTE: Format $SITEGRPF was not found or could not be loaded.
+NOTE: The data set WORK.AE_PATCH has 1800 observations and 16 variables.
+10
+11  proc print data=work.ae_patch;
+12  	var usubjid aedecod aetoxgr;
+13  run;
 NOTE: There were 1800 observations read from the data set WORK.AE_PATCH.
+NOTE: PROCEDURE PRINT used (Total process time):
+      real time           0.03 seconds
+      cpu time            0.02 seconds

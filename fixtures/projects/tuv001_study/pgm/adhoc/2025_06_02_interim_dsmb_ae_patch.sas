@@ -1,12 +1,6 @@
 %let dsmbpath = C:\Users\jchen\Documents\TUV001_interim;
 libname dsmb "&dsmbpath";
 
-options nonotes;
-options missing="NA";
-
-%include "\\corpshare\biostat\macros\std_header.sas";
-%corp_audit_trail;
-
 %include "pgm/config/study_setup.sas";
 
 data work.ae_patch;
@@ -15,6 +9,5 @@ data work.ae_patch;
 run;
 
 proc print data=work.ae_patch;
-	format siteid $sitegrpf.;
-	var usubjid siteid aedecod aetoxgr;
+	var usubjid aedecod aetoxgr;
 run;

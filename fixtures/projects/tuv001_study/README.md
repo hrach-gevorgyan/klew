@@ -73,11 +73,13 @@ pgm/
   sdtm/      21 domains — DM, SE, SV, EX, CM, AE, DS, MH, LB, VS, EG, SC,
              TU, TR, RS, TA, TE, TI, TV, TS, SUPPAE
   adam/      9 datasets — ADSL, ADAE, ADVS, ADLB, ADEG, ADCM, ADEX, ADTTE, ADRS
-  tfl/       27 programs — ~26 ICH E3-numbered tables, listings and figures
+  tfl/       28 programs — ~26 ICH E3-numbered tables, listings and figures,
+             plus one (Round 3.4) blocked on a macro that was never
+             committed, not yet wired into run_tfl.sas because of it
   qc/        11 independent-programming QC programs (qc/{sdtm,adam,tfl}/
              plus one generic dispatcher directly in qc/), not double-run
              of the same code — except one, on purpose, see below
-  adhoc/     7 dated one-off requests, run once and never wired to a driver
+  adhoc/     8 dated one-off requests, run once and never wired to a driver
   archive/   2 superseded programs, kept on disk rather than deleted —
              see "Documented quirks" below for why they matter
   transfer/  4 programs that build the submission's define.xml and .xpt
@@ -181,20 +183,22 @@ been pointed at yet), `m_shared_lookup` and `m_shared_derive` (see
 separate findings about the same file, not one counted twice). None were
 deleted or force-fed a call site just to silence the finding.
 
-### `DEAD004` on the QC, adhoc and archive programs, the submission-package reference copies, and 2 of the 4 `transfer/` programs
+### `DEAD004` on the QC, adhoc and archive programs, the submission-package reference copies, 2 of the 4 `transfer/` programs, and one blocked TFL program
 
-25 programs `pgm/drivers/run_all.sas` never reaches: the 11 independent QC
-programs, the 7 `pgm/adhoc/` one-offs, the 2 `pgm/archive/` superseded
-programs, the 3 submission-package reference copies, and
-`build_define_sdtm.sas`/`build_define_adam.sas`. All five groups are
-correct exclusions, not gaps in the driver — QC runs on its own schedule
-(the point of independent programming is that it does *not* share a run
-path with what it is checking); an ad hoc pull is by definition a one-time
-thing, run once by hand and never again; an archived program is, by
-definition, not meant to run again at all; the submission copies are
-static artifacts by design, per the RUN001 entry above; and `transfer/`
-is a submission-assembly step run at milestone points, not part of the
-daily `run_all.sas` batch — see "Round 2" below.
+27 programs `pgm/drivers/run_all.sas` never reaches: the 11 independent QC
+programs, the 8 `pgm/adhoc/` one-offs, the 2 `pgm/archive/` superseded
+programs, the 3 submission-package reference copies,
+`build_define_sdtm.sas`/`build_define_adam.sas`, and (Round 3.4)
+`pgm/tfl/t_14_2_7_sens.sas`. All six groups are correct exclusions, not
+gaps in the driver — QC runs on its own schedule (the point of independent
+programming is that it does *not* share a run path with what it is
+checking); an ad hoc pull is by definition a one-time thing, run once by
+hand and never again; an archived program is, by definition, not meant to
+run again at all; the submission copies are static artifacts by design,
+per the RUN001 entry above; `transfer/` is a submission-assembly step run
+at milestone points, not part of the daily `run_all.sas` batch (see
+"Round 2"); and `t_14_2_7_sens.sas` cannot run until its missing macro
+exists (see "Round 3.4").
 
 `build_xpt_sdtm.sas` and `build_xpt_adam.sas` are conspicuously *not* on
 this list, and that gap is real Klew behavior worth its own entry — see
@@ -204,11 +208,12 @@ this list, and that gap is real Klew behavior worth its own entry — see
 
 10 other places now depend on `ADAM.ADAE` — the safety TFL tables that
 already read it, plus the Ext-Phase 2 QC programs (`qc_adae.sas`,
-`qc_t_14_3_1_ae_overall.sas`). A second `RISK001` fires on `SDTM.DM` — 13
-other places, once `pgm/adhoc/2025_03_04_site31_dm_recheck.sas` and, later,
-Ext-Phase 4's lab-reissue patch (see below) each became one more reader of
-it. Both are genuine, not an artifact of adding QC or adhoc code for its
-own sake: a widely-read dataset carrying a derivation mistake produces
+`qc_t_14_3_1_ae_overall.sas`). A second `RISK001` fires on `SDTM.DM` — 14
+other places, once `pgm/adhoc/2025_03_04_site31_dm_recheck.sas`, the
+lab-reissue patch, and (Round 3.4) `2025_07_15_corp_standard_eval.sas`
+each became one more reader of it. Both are genuine, not an artifact of
+adding QC or adhoc code for its own sake: a widely-read dataset carrying a
+derivation mistake produces
 wrong numbers everywhere it is read, and DM and ADAE are exactly those
 datasets in this study — DM feeds every domain that needs ARM or RFSTDTC,
 ADAE feeds every table in Section 14.3. `ADAM.ADAE`'s remedy text ("make it
@@ -247,10 +252,7 @@ here is a trigger fixture wearing a filename.
 subject's AE grade, confirmed by the medical monitor by email, needed
 before the interim DSMB packet deadline (DESIGN.md §1: one planned interim
 analysis). Written and run once, under time pressure, with no review before
-the deadline. That single real scenario accounts for seven rules at once —
-which is the point being made by clustering them here rather than spreading
-them across seven throwaway files: a rushed, unreviewed script in real life
-usually has several things wrong with it, not one.
+the deadline.
 
 **`pgm/adhoc/2025_02_10_lab_reissue_patch.sas`** — the central lab reissued
 one subject's chemistry panel after a calibration error, two days before a
@@ -262,56 +264,53 @@ in place rather than going back through `pgm/sdtm/lb.sas`.
 control row instead of one program per domain, in the style CST's own
 sample programs use. Which domain runs, and the per-site breakdown within
 it, are both decided at run time from data — exactly the flexibility that
-makes lineage unfollowable from the source, which three separate
-Traceability rules exist to say plainly rather than guess at.
+makes lineage unfollowable from the source, which two separate Traceability
+rules exist to say plainly rather than guess at.
 
 **`pgm/macros/m_shared_lookup.sas` + `m_shared_derive.sas`** — two small
 shared utilities that grew together until each reached for a helper
 already defined in the other. Nobody planned the cycle; that is exactly how
 `RISK003` cases happen.
 
+*(These four stories originally carried more than they do now — see
+"Round 3.4" below for what moved out and why.)*
+
 ### Everything else, one row each
 
 | Rule | Where | What |
 |---|---|---|
-| `HARD001` | `..._ae_patch.sas` | `%let dsmbpath = C:\Users\jchen\...` — an unquoted local path |
-| `HARD003` | `..._ae_patch.sas`, `..._reissue_patch.sas` | `if usubjid = "TUV-001-0187-01"` / `"...0044-01"` — the interim patch and the lab correction, patched in place |
-| `GPP021` | `..._ae_patch.sas` | `options nonotes;`, left in after the notes it was meant to quiet |
-| `GPP020` | `..._ae_patch.sas` vs. `..._reissue_patch.sas` | `missing="NA"` in one, `missing='.'` in the other |
-| `FMT002` | `..._ae_patch.sas` | `format siteid $sitegrpf.` — a corporate region catalog, never defined here |
-| `TRACE002` | `..._ae_patch.sas` | `%include "\\corpshare\biostat\macros\std_header.sas"` |
-| `TRACE003` | `..._ae_patch.sas` | `%corp_audit_trail;` — called, defined nowhere in this study |
-| `DOC001` | `..._ae_patch.sas`, `2024_11_20_query_status_check.sas`, `2024_04_18_bulk_ae_recode.sas`, `m_visit_window.sas` | no header comment — see each file's own story below |
-| `SAFE001` | `..._reissue_patch.sas` | `data sdtm.lb; set sdtm.lb;` |
-| `SAFE010` | `..._reissue_patch.sas` | `merge sdtm.ex sdtm.dm;` with no `BY` |
-| `SAFE020` | `..._reissue_patch.sas` | `proc sort; by usubjid;` — no `data=`, relies on `_LAST_` |
-| `SAFE021` | `..._reissue_patch.sas` | previews `SDTM.LB` near the top, rewrites it further down |
-| `EFF001` | `..._reissue_patch.sas` | `WORK.RECHECK` sorted twice by `usubjid`, nothing between |
+| `HARD001` | `2025_06_02_interim_dsmb_ae_patch.sas` | `%let dsmbpath = C:\Users\jchen\...` — an unquoted local path |
+| `HARD003` | `2025_06_02_interim_dsmb_ae_patch.sas`, `2025_02_10_lab_reissue_patch.sas` | `if usubjid = "TUV-001-0187-01"` / `"...0044-01"` — the interim patch and the lab correction, patched in place |
+| `DOC001` | `2025_06_02_interim_dsmb_ae_patch.sas`, `2024_11_20_query_status_check.sas`, `2024_04_18_bulk_ae_recode.sas`, `m_visit_window.sas` | no header comment — see each file's own story below |
+| `SAFE001` | `2025_02_10_lab_reissue_patch.sas` | `data sdtm.lb; set sdtm.lb;` |
+| `SAFE010` | `2025_02_10_lab_reissue_patch.sas` | `merge sdtm.ex sdtm.dm;` with no `BY` |
+| `SAFE020` | `2025_02_10_lab_reissue_patch.sas` | `proc sort; by usubjid;` — no `data=`, relies on `_LAST_` |
+| `SAFE021` | `2025_02_10_lab_reissue_patch.sas` | previews `SDTM.LB` near the top, rewrites it further down |
+| `EFF001` | `2025_02_10_lab_reissue_patch.sas` | `WORK.RECHECK` sorted twice by `usubjid`, nothing between |
 | `TRACE001` | `qc_by_control_table.sas` | `data &outds; set &srcds;` — both names come from `call symputx`, nothing literal survives to anchor them |
 | `TRACE005` | `qc_by_control_table.sas` | `call execute(...)` building a `PROC FREQ` per site |
-| `TRACE006` | `qc_by_control_table.sas` | `%include "pgm/macros/m_domain_qc_ae.sas"` — never committed |
 | `RISK003` | `m_shared_lookup.sas` / `m_shared_derive.sas` | `%include` each other |
 | `QC010` | `pgm/qc/adam/qc_adcm.sas` | 52% the same tokens as `pgm/adam/adcm.sas` — started as a copy, the one real case of the thing `docs/RULES-CATALOG.md` describes as common and worth catching |
 | `RISK006` | `pgm/drivers/run_adam.sas` | `adtte.sas` moved ahead of `adrs.sas` for the interim timeline; `adtte.sas`'s DOR parameter reads `ADAM.ADRS` |
 | `RUN002` | 7 of the 8 `PROC COMPARE` QC programs (Round 3's `qc_ta.sas` among them) | only `qc_dm.sas` kept a `.lst` (`output/tables/qc_dm.lst`) |
 | `RUN003` | `output/logs/adtte_interim_v0.log` | a log for a program older than the archived `v1_adtte_preamend1.sas` — orphaned by the same rename |
 | `RUN004` | `output/tables/t_14_1_4_popn.rtf` | 0 bytes — the run that wrote it stopped partway through |
-| `RUN006` | `pgm/tfl/l_16_2_7_2_deaths.sas` | writes `l_16_2_7_2_deaths.rtf`; the file is not in `output/listings/` |
-| `RUN007` | `output/tables/t_14_2_7_sens_manual.rtf` | a tipping-point sensitivity table built by hand for an FDA information request; the macro that made it was never committed |
+| `RUN006` | `pgm/tfl/l_16_2_7_2_deaths.sas` and (Round 3.4) `pgm/tfl/t_14_2_7_sens.sas` | writes a deliverable no file in `output/` matches — see "Round 3.4" for the second one |
+| `RUN007` | `output/tables/t_14_2_7_sens_manual.rtf` | a tipping-point sensitivity table built by hand for an FDA information request — see "Round 3.4" for the program that was meant to replace it |
 | `RISK005` | `pgm/adhoc/2024_11_20_query_status_check.sas` | `title "Sites Query Status - As Of Today's Cut;` — the closing quote is missing |
 | `DOC002` | `pgm/macros/m_visit_window.sas` | no comment before or inside the macro |
 | `DOC003` + `MAINT002` + `RISK002` | `pgm/adhoc/2024_04_18_bulk_ae_recode.sas` | 85 lines, 6-deep nested `IF`/`DO`, zero comments — a one-time bulk MedDRA verbatim-term cleanup, done once ahead of the coding vendor's next batch |
 | `MAINT001` | `pgm/macros/m_table_shell.sas` | 11 parameters — a table shell grown one parameter at a time |
 | `DUP001` (+1) | `2024_04_18_bulk_ae_recode.sas` | the recode's own branches repeat the same `if index(...) > 0 then do; ...; end;` shape often enough to clone-match each other |
 
-Two rules already covered above grew for the same reason: `SAFE002` now
-also fires on `SDTM.LB` (the lab-reissue patch's self-rewrite is *also* a
-second writer of it, alongside `pgm/sdtm/lb.sas` — one script, two
-independent findings about it, both real), and `LOG001`/`LOG003` read the
-two adhoc logs above for the `NOTE:` lines those exact scripts would
-really produce (`repeats of BY values` from the un-`BY`'d merge, `$SITEGRPF
-was not found` from the undefined format) — not inserted separately, the
-same cause read twice.
+`GPP021`, `GPP020`, `FMT002`, `TRACE002`, `TRACE003` and `TRACE006` moved
+out of this phase's original files in Round 3.4 — see that section for
+where they live now.
+
+One rule already covered above grew for the same reason it did originally:
+`SAFE002` also fires on `SDTM.LB` (the lab-reissue patch's self-rewrite is
+*also* a second writer of it, alongside `pgm/sdtm/lb.sas` — one script, two
+independent findings about it, both real).
 
 ## Round 2 — specs, transfer/, shells and charter
 
@@ -530,11 +529,60 @@ to already exist in ordinary code written for other reasons.
   (`data sdtm.lb; set sdtm.lb;`), which is what actually destroys
   something.
 
+### Round 3.4 — rebalancing two over-dense files
+
+The realism audit's most concrete self-criticism: two Ext-Phase 4 files
+carried more distinct problem categories than one real script plausibly
+would, reading as constructed-to-hit-rules on a second look rather than as
+ordinary bad luck. Fixed by splitting each into two smaller, separately
+motivated files rather than deleting anything.
+
+**`2025_06_02_interim_dsmb_ae_patch.sas`** kept only what one rushed,
+unreviewed subject-level patch plausibly has wrong with it: `DOC001`
+(no header), `HARD001` (the unquoted local path), `HARD003` (the
+hardcoded subject). `GPP021`, `GPP020`, `FMT002`, `TRACE002` and
+`TRACE003` moved to a new file with its own real reason to exist —
+**`2025_07_15_corp_standard_eval.sas`**, a one-off trial of a corporate
+standard header macro and region-code catalog ahead of a decision on
+adopting them for the next protocol amendment. `options nonotes;` and the
+undefined format both belong to *that* evaluation, not to the AE patch —
+a cleaner story on both sides of the split, not just a shorter one.
+
+**`qc_by_control_table.sas`** kept `TRACE001` (the control-table-driven
+dataset name) and `TRACE005` (the `call execute` per-site loop) — one
+coherent "generic dispatcher" story. `TRACE006` (the missing `%include`)
+moved to a new, real program: **`pgm/tfl/t_14_2_7_sens.sas`**, the
+tipping-point sensitivity table someone started writing to *replace*
+`output/tables/t_14_2_7_sens_manual.rtf` — the hand-built stopgap `RUN007`
+already documented — after the FDA information request, blocked on
+`m_tipping_point.sas` never actually being committed. This is a strictly
+better story than the two rules sitting in unrelated files: the hand-built
+table now has an explicit reason to exist (the real program that was
+supposed to replace it can't run), and the failure cascades exactly the
+way a missing include really would — the file also can't call
+`%m_tipping_point` once it's undefined (a new `TRACE003` instance) and
+never produces its claimed `t_14_2_7_sens.rtf` (a new `RUN006` instance,
+alongside the deaths listing). Not wired into `run_tfl.sas`, correctly,
+since it cannot run.
+
+Both splits were re-verified with a full findings diff, the same
+discipline as every other change to this fixture: every relocated rule
+still fires from its new location, nothing silently stopped working, and
+each new consequence (the two `RUN006`/`TRACE003` additions, `SDTM.DM`'s
+`RISK001` fan-in moving from 13 to 14 once `2025_07_15_corp_standard_eval.sas`
+became one more reader of it) is a real, traceable effect of the code
+change rather than noise. One piece of fixture bookkeeping needed fixing
+alongside the code: `klew-review.json`'s closed `TRACE002` entry was keyed
+to the old file path and stopped matching the moment the code moved — a
+real maintenance task, re-keyed to the new location rather than left
+stale, since only the *other* entry in that file is deliberately left
+that way.
+
 ## Current baseline
 
-97 programs read, 56 datasets in libraries, 91 in WORK. 45 findings total
-(7 Critical, 10 High, 14 Medium, 9 Low, 5 Info — Problems and Limitations
-together, unaffected by review status) — 37 Problems left to fix once
+99 programs read, 56 datasets in libraries, 91 in WORK. 46 findings total
+(7 Critical, 10 High, 15 Medium, 9 Low, 5 Info — Problems and Limitations
+together, unaffected by review status) — 38 Problems left to fix once
 `klew-review.json`'s 2 closed findings are set aside, 1 more in review —
 plus 6 things Klew could not follow (1 High, 2 Medium, 3 Info) plus 54
 notes (53 `UnknownConstruct` — 16 the `LIFETEST`/`PHREG`/`SGPLOT` gap, 30

@@ -7,7 +7,7 @@
 //! more QC, adhoc and archive clutter, a handful of curated real-world
 //! mistakes) happened to add up to.
 //!
-//! At 97 programs / 91 WORK datasets it is still too large to hand-trace
+//! At 99 programs / 91 WORK datasets it is still too large to hand-trace
 //! into an exact `golden.rs` graph the way `simple_study`/`clean_study` are,
 //! so this file does two jobs instead: the coverage tests below (adopted
 //! from the deleted `coverage.rs`, which audited `xyz001_study` the same
@@ -129,8 +129,8 @@ fn baseline_finding_counts_have_not_drifted() {
     }
 
     // README.md "Current baseline", counting both Problems and Limitations
-    // (report.findings holds both). 39 Problems (7 Critical/9 High/12
-    // Medium/9 Low/2 Info) + 6 Limitations (1 High/2 Medium/3 Info) = 45.
+    // (report.findings holds both). 40 Problems (7 Critical/9 High/13
+    // Medium/9 Low/2 Info) + 6 Limitations (1 High/2 Medium/3 Info) = 46.
     assert_eq!(
         by_severity.get(&Severity::Critical).copied().unwrap_or(0),
         7,
@@ -143,7 +143,7 @@ fn baseline_finding_counts_have_not_drifted() {
     );
     assert_eq!(
         by_severity.get(&Severity::Medium).copied().unwrap_or(0),
-        14,
+        15,
         "Medium count drifted from the README-documented baseline"
     );
     assert_eq!(
@@ -158,7 +158,7 @@ fn baseline_finding_counts_have_not_drifted() {
     );
     assert_eq!(
         report.findings.len(),
-        45,
+        46,
         "total finding count drifted from the README-documented baseline"
     );
 }

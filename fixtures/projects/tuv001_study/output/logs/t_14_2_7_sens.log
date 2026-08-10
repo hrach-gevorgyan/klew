@@ -1,0 +1,27 @@
+NOTE: Copyright (c) 2016-2023 SAS Institute Inc.  Cary, NC, USA.
+NOTE: SAS (r) Proprietary Software 9.4 (TS1M8)
+1  %include "pgm/config/study_setup.sas";
+NOTE: %INCLUDE (level 1) file pgm/config/study_setup.sas is file pgm/config/study_setup.sas.
+2  %include "pgm/config/study_formats.sas";
+NOTE: %INCLUDE (level 1) file pgm/config/study_formats.sas is file pgm/config/study_formats.sas.
+3  %include "pgm/macros/m_std_titles.sas";
+NOTE: %INCLUDE (level 1) file pgm/macros/m_std_titles.sas is file pgm/macros/m_std_titles.sas.
+4  %include "pgm/macros/m_tipping_point.sas";
+ERROR: Physical file does not exist, pgm/macros/m_tipping_point.sas.
+5
+6  data work.pfs;
+7  	merge adam.adtte (where=(paramcd = "PFS"))
+8  	      adam.adsl (keep=usubjid saffl);
+9  	by usubjid;
+10  	if saffl = "Y";
+11  run;
+NOTE: There were 1800 observations read from the data set ADAM.ADTTE.
+NOTE: There were 450 observations read from the data set ADAM.ADSL.
+NOTE: The data set WORK.PFS has 450 observations and 9 variables.
+12
+13  %m_std_open(dest="output/tables/t_14_2_7_sens.rtf", title1=%str(Table 14.2.7  Tipping-Point Sensitivity Analysis, PFS (ITT Population)));
+14
+15  %m_tipping_point(data=work.pfs, time=aval, censor=cnsr, trt=trt01p);
+ERROR: The macro M_TIPPING_POINT is not defined.
+16
+17  %m_std_close;

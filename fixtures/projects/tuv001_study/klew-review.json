@@ -22,11 +22,11 @@
   ],
   "reviews": [
     {
-      "key": "TRACE002|pgm/adhoc/2025_06_02_interim_dsmb_ae_patch.sas|This study runs code from outside it: \"\\\\corpshare\\biostat\\macros\\std_header.sas\"",
+      "key": "TRACE002|pgm/adhoc/2025_07_15_corp_standard_eval.sas|This study runs code from outside it: \"\\\\corpshare\\biostat\\macros\\std_header.sas\"",
       "status": "closed",
       "reason": "Corporate standard header macro, version-controlled and validated by the standards group outside this study. Frozen for the duration of TUV-001. Copying it into the study would create a second copy to keep in step with the first.",
       "who": "Biostatistics Lead",
-      "date": "2025-06-10"
+      "date": "2025-07-15"
     },
     {
       "key": "QC010|pgm/qc/adam/qc_adcm.sas|pgm/qc/adam/qc_adcm.sas is 52% the same code as pgm/adam/adcm.sas",
