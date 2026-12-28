@@ -153,11 +153,10 @@ Read these before trusting an answer.
 
 - **Never proven on a real study.** The test studies are synthetic. Expected
   results were written by reading the SAS, not by running it.
-- **`WORK` datasets are matched by name across programs.** If two unrelated
-  programs both use `WORK.TEMP`, `klew impact` can list programs that do not
-  really need to re-run.
-- **QC coverage is matched by dataset name.** A QC program that writes
-  `QC.ADTTE_PFS` is not credited with checking `ADAM.ADTTE`.
+- **`klew impact` errs towards too many.** Where Klew cannot rule out that a
+  temporary dataset came from another program, it keeps the link.
+- **QC coverage means "somebody compares it", not "all of it".** A check that
+  covers one parameter, or some of the rows, still counts as a check.
 - **Datasets, not variables.** Klew cannot tell you which columns feed which.
 - **Macros are not expanded.** Dataset names built at run time are reported as
   gaps.

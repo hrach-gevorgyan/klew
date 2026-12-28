@@ -9,9 +9,7 @@
 
 What Phase 8 still needs: a run on a genuine study by somebody permitted to do
 it, one person other than the author using it without help, and the fixtures
-executed in real SAS. Two known gaps in the analysis also come first: `WORK`
-datasets are matched by name across unrelated programs, and QC coverage is
-matched by dataset name only.
+executed in real SAS.
 
 The phases below are the plan as it was written. Where the build went another
 way, `DECISIONS.md` says why.

@@ -113,8 +113,8 @@ pub struct ChainLink {
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
 pub struct QcCoverage {
     pub dataset: EntityId,
-    /// Programs classified `QC` that read this dataset. Empty means nothing
-    /// independently checks it.
+    /// Programs classified `QC` that compare this dataset with a rebuild of
+    /// their own. Empty means Klew found nothing that independently checks it.
     pub qc_programs: Vec<EntityId>,
 }
 

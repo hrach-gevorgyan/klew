@@ -52,6 +52,64 @@ pub struct ProjectGraph {
     diagnostics: Vec<ParseDiagnostic>,
     graph: DiGraph<EntityId, EdgeKind>,
     nodes: HashMap<EntityId, NodeIndex>,
+    /// (program, `WORK` dataset) pairs where the program filled the dataset
+    /// itself before every read of it. See [`own_scratch`].
+    own_scratch: HashSet<(EntityId, EntityId)>,
+}
+
+/// The `WORK` datasets each program provably takes from nobody else.
+///
+/// Datasets are one entity per name, which is right for `SDTM.DM` and wrong for
+/// `WORK.TEMP`: two programs using that name usually share nothing but a
+/// habit. Followed as a hand-off, it put SDTM.AE downstream of ADAM.ADSL.
+///
+/// Only a certain case counts, because the opposite mistake is worse: a link
+/// wrongly dropped leaves a program off a re-run list. So the write has to be in
+/// the same file, in an earlier step, and outside any macro, where text order is
+/// not run order. A pair qualifies only if every one of its reads does.
+fn own_scratch(entities: &[Entity], edges: &[Edge]) -> HashSet<(EntityId, EntityId)> {
+    let is_work = |id: EntityId| {
+        entities
+            .get(id.0 as usize)
+            .is_some_and(|e| e.kind == EntityKind::Dataset && e.name.starts_with("WORK."))
+    };
+    let mut writes: HashMap<(EntityId, EntityId), Vec<&Edge>> = HashMap::new();
+    for edge in edges {
+        if edge.kind == EdgeKind::Writes && is_work(edge.to) {
+            writes.entry((edge.from, edge.to)).or_default().push(edge);
+        }
+    }
+
+    let mut own = HashSet::new();
+    let mut shared = HashSet::new();
+    for read in edges {
+        if read.kind != EdgeKind::Reads || !is_work(read.to) {
+            continue;
+        }
+        let pair = (read.from, read.to);
+        let filled_first = writes
+            .get(&pair)
+            .is_some_and(|all| all.iter().any(|write| runs_before(write, read)));
+        if filled_first {
+            own.insert(pair);
+        } else {
+            shared.insert(pair);
+        }
+    }
+    own.retain(|pair| !shared.contains(pair));
+    own
+}
+
+/// Whether one step certainly finishes before another starts.
+fn runs_before(first: &Edge, second: &Edge) -> bool {
+    let (Some(a), Some(b)) = (&first.context, &second.context) else {
+        return false;
+    };
+    a.via_macro.is_none()
+        && b.via_macro.is_none()
+        && a.step_span.file == b.step_span.file
+        && (a.step_span.line_end, a.step_span.col_end)
+            <= (b.step_span.line_start, b.step_span.col_start)
 }
 
 impl ProjectGraph {
@@ -98,6 +156,7 @@ impl ProjectGraph {
         }
 
         ProjectGraph {
+            own_scratch: own_scratch(&entities, &edges),
             entities,
             edges,
             diagnostics,
@@ -171,11 +230,18 @@ impl ProjectGraph {
         self.trace(id, true)
     }
 
+    /// Whether this program fills this `WORK` dataset itself before reading it,
+    /// so that another program using the same name is a coincidence.
+    pub(crate) fn owns_scratch(&self, program: EntityId, dataset: EntityId) -> bool {
+        self.own_scratch.contains(&(program, dataset))
+    }
+
     /// Walks read and write edges only. Visited nodes are never re-entered, so
     /// a study whose programs feed each other in a loop terminates rather than
     /// hanging the tool.
     fn trace(&self, start: EntityId, forward: bool) -> Vec<EntityId> {
         let mut seen: HashSet<EntityId> = HashSet::from([start]);
+        let mut listed: HashSet<EntityId> = HashSet::from([start]);
         let mut queue = vec![start];
         let mut out = Vec::new();
 
@@ -191,11 +257,29 @@ impl ProjectGraph {
                     _ => None,
                 };
 
-                if let Some(next) = next {
-                    if seen.insert(next) {
-                        out.push(next);
-                        queue.push(next);
+                let Some(next) = next else { continue };
+
+                // A program that filled this scratch dataset itself got nothing
+                // through it from anybody else. Asked about the scratch dataset
+                // directly, every program using the name is the answer.
+                if edge.kind == EdgeKind::Reads && self.owns_scratch(edge.from, edge.to) {
+                    if forward && current != start {
+                        continue;
                     }
+                    if !forward {
+                        // On the way, but its other writers are not.
+                        if listed.insert(next) && !seen.contains(&next) {
+                            out.push(next);
+                        }
+                        continue;
+                    }
+                }
+
+                if seen.insert(next) {
+                    if listed.insert(next) {
+                        out.push(next);
+                    }
+                    queue.push(next);
                 }
             }
         }
@@ -329,6 +413,9 @@ impl ProjectGraph {
                 .entity(edge.to)
                 .is_some_and(|e| e.kind == EntityKind::Dataset && e.name.starts_with("WORK."));
             if target_is_work && !is_live(&edge.from) {
+                continue;
+            }
+            if edge.kind == EdgeKind::Reads && self.owns_scratch(edge.from, edge.to) {
                 continue;
             }
             match edge.kind {

@@ -479,6 +479,7 @@ pub struct ChainLink {
     pub depth: u32,                  // steps back; several links may share one
 }
 
+// programs that compare this dataset with a rebuild of their own (D058)
 pub struct QcCoverage { pub dataset: EntityId, pub qc_programs: Vec<EntityId> }
 
 pub struct Impact {

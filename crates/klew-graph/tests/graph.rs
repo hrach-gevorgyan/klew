@@ -1416,3 +1416,196 @@ fn a_broken_chain_says_which_step_broke_and_where() {
         "and says what stopped Klew, in the terms of the code"
     );
 }
+
+// ------------------------------ WORK is private to the program that filled it
+
+/// Every program downstream of a dataset, by name.
+fn programs_after(graph: &ProjectGraph, dataset: &str) -> Vec<String> {
+    let start = graph.find(EntityKind::Dataset, dataset).expect(dataset);
+    graph
+        .lineage_forward(start.id)
+        .iter()
+        .filter_map(|id| graph.entity(*id))
+        .filter(|e| e.kind == EntityKind::Program)
+        .map(|e| e.name.clone())
+        .collect()
+}
+
+/// Two programs that share nothing but the scratch name `WORK.AE0`, which each
+/// fills before reading. The shape found in `tuv001_study`, where a change to
+/// ADAM.ADSL was said to need SDTM.AE rebuilt.
+const SHARED_SCRATCH_NAME: &[(&str, &str)] = &[
+    (
+        "ae.sas",
+        "data work.ae0; set raw.ae; run;\ndata sdtm.ae; set work.ae0; run;\n",
+    ),
+    (
+        "qc.sas",
+        "data work.ae0; set adam.adsl; run;\ndata qc.ae; set work.ae0; run;\n",
+    ),
+];
+
+#[test]
+fn a_shared_scratch_name_does_not_join_two_programs() {
+    let graph = graph_of(SHARED_SCRATCH_NAME);
+    assert_eq!(
+        programs_after(&graph, "ADAM.ADSL"),
+        vec!["QC.SAS"],
+        "ae.sas never touches ADSL"
+    );
+
+    let sdtm_ae = graph.find(EntityKind::Dataset, "SDTM.AE").expect("SDTM.AE");
+    let sources: Vec<String> = graph
+        .lineage_backward(sdtm_ae.id)
+        .iter()
+        .filter_map(|id| graph.entity(*id))
+        .map(|e| e.name.clone())
+        .collect();
+    assert!(
+        !sources.contains(&"ADAM.ADSL".to_string()),
+        "and it is not where SDTM.AE came from: {sources:?}"
+    );
+    assert!(
+        sources.contains(&"RAW.AE".to_string()),
+        "the real source is still found through the scratch step: {sources:?}"
+    );
+}
+
+#[test]
+fn a_shared_scratch_name_does_not_order_two_programs() {
+    // Read as a hand-off each program would wait for the other, and both would
+    // be reported as having no order.
+    let order = graph_of(SHARED_SCRATCH_NAME).program_run_order();
+    assert!(order.undetermined.is_empty(), "{:?}", order.undetermined);
+}
+
+#[test]
+fn a_real_scratch_hand_off_is_still_followed() {
+    // The near miss, and the one that matters: b.sas never creates WORK.KEEP,
+    // so it can only have come from another program in the session. Dropping
+    // this link would leave a program off a re-run list.
+    let graph = graph_of(&[
+        ("a.sas", "data work.keep; set adam.adsl; run;\n"),
+        ("b.sas", "data adam.adae; set work.keep; run;\n"),
+    ]);
+    assert_eq!(programs_after(&graph, "ADAM.ADSL"), vec!["A.SAS", "B.SAS"]);
+}
+
+#[test]
+fn a_program_that_reads_the_scratch_before_replacing_it_still_depends_on_it() {
+    // The first step reads what another program left; only afterwards does this
+    // one write its own. `data work.x; set work.x;` is the same case in one
+    // step.
+    let graph = graph_of(&[
+        ("a.sas", "data work.keep; set adam.adsl; run;\n"),
+        (
+            "b.sas",
+            "data adam.adae; set work.keep; run;\ndata work.keep; set raw.x; run;\ndata adam.x; set work.keep; run;\n",
+        ),
+        ("c.sas", "data work.keep; set work.keep; run;\n"),
+    ]);
+    assert_eq!(
+        programs_after(&graph, "ADAM.ADSL"),
+        vec!["A.SAS", "B.SAS", "C.SAS"]
+    );
+}
+
+// ----------------------------------------- QC coverage follows the comparison
+
+/// The QC programs credited with checking `dataset`.
+fn checkers_of(files: &[(&str, &str)], dataset: &str) -> Vec<String> {
+    let graph = graph_of(files);
+    let roles = klew_graph::classify(
+        &graph,
+        &klew_graph::RoleConfig {
+            qc_patterns: vec!["QC_".to_string()],
+            ..Default::default()
+        },
+        &Default::default(),
+    );
+    klew_graph::qc_coverage(&graph, &roles, &Default::default())
+        .iter()
+        .find(|c| graph.entity(c.dataset).is_some_and(|e| e.name == dataset))
+        .unwrap_or_else(|| panic!("no coverage row for {dataset}"))
+        .qc_programs
+        .iter()
+        .filter_map(|id| graph.entity(*id))
+        .map(|e| e.name.clone())
+        .collect()
+}
+
+const ADSL: (&str, &str) = ("adsl.sas", "data adam.adsl; set sdtm.dm; run;\n");
+const ADTTE: (&str, &str) = ("adtte.sas", "data adam.adtte; set adam.adsl; run;\n");
+
+#[test]
+fn a_check_is_found_by_what_it_compares_not_by_what_it_is_called() {
+    // QC.ADTTE_PFS is not called ADTTE. The comparison says what it checks,
+    // through the two sorts every PROC COMPARE needs.
+    let qc = (
+        "qc_adtte.sas",
+        "data qc.adtte_pfs; merge adam.adsl sdtm.rs; by usubjid; run;\n\
+         proc sort data=adam.adtte out=work.prod; by usubjid; run;\n\
+         proc sort data=qc.adtte_pfs out=work.qc; by usubjid; run;\n\
+         proc compare base=work.prod compare=work.qc; run;\n",
+    );
+    assert_eq!(
+        checkers_of(&[ADSL, ADTTE, qc], "ADAM.ADTTE"),
+        ["QC_ADTTE.SAS"]
+    );
+    assert!(
+        checkers_of(&[ADSL, ADTTE, qc], "ADAM.ADSL").is_empty(),
+        "ADSL was only an input to the rebuild"
+    );
+}
+
+#[test]
+fn a_rebuild_kept_in_work_counts() {
+    let qc = (
+        "qc_adsl.sas",
+        "data work.mine; set sdtm.dm; age = 1; run;\n\
+         proc compare base=adam.adsl compare=work.mine; run;\n",
+    );
+    assert_eq!(checkers_of(&[ADSL, qc], "ADAM.ADSL"), ["QC_ADSL.SAS"]);
+}
+
+#[test]
+fn comparing_a_dataset_with_itself_is_not_a_check() {
+    // A false pass here is the worst thing this view can print. Both sides are
+    // production ADSL, however many steps apart.
+    let qc = (
+        "qc_adsl.sas",
+        "data work.mine; set adam.adsl; run;\n\
+         proc sort data=adam.adsl out=work.prod; by usubjid; run;\n\
+         proc compare base=work.prod compare=work.mine; run;\n",
+    );
+    assert!(checkers_of(&[ADSL, qc], "ADAM.ADSL").is_empty());
+}
+
+#[test]
+fn comparing_two_datasets_nobody_rebuilt_is_not_a_check() {
+    // A sorted copy is not a rebuild. Nothing here was programmed twice.
+    let qc = (
+        "qc_adsl.sas",
+        "proc sort data=sdtm.dm out=work.dm; by usubjid; run;\n\
+         proc compare base=adam.adsl compare=work.dm; run;\n",
+    );
+    assert!(checkers_of(&[ADSL, qc], "ADAM.ADSL").is_empty());
+}
+
+#[test]
+fn a_side_built_from_several_datasets_credits_none_of_them() {
+    // Which one was being checked cannot be read from the code, and guessing
+    // would credit a check nobody wrote.
+    let qc = (
+        "qc_mix.sas",
+        "data work.prod; merge adam.adsl adam.adtte; by usubjid; run;\n\
+         data qc.mix; set sdtm.dm; run;\n\
+         proc compare base=work.prod compare=qc.mix; run;\n",
+    );
+    for dataset in ["ADAM.ADSL", "ADAM.ADTTE"] {
+        assert!(
+            checkers_of(&[ADSL, ADTTE, qc], dataset).is_empty(),
+            "{dataset}"
+        );
+    }
+}

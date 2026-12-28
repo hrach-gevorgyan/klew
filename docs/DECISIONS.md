@@ -2202,6 +2202,37 @@ back and CI will reject it: re-run
 
 ---
 
+## D058 — scratch datasets are private, and a check is known by what it compares
+
+**Status:** accepted
+**Date:** 2026-12-28
+
+**Context:** Two answers people open the report for were wrong on
+`tuv001_study`. `klew impact ADAM.ADSL` listed `sdtm/ae.sas`, which never
+touches ADSL: it and a QC program both call a scratch dataset `WORK.AE0`, and
+datasets are one entity per name. Across that study 456 such links were false. And
+`ADAM.ADTTE` was reported as checked by nobody, because its QC program writes
+`QC.ADTTE_PFS` and coverage looked for the same member name.
+
+**Decision:** A program that provably fills a `WORK` dataset before every read of
+it takes nothing from another program through that name. "Provably" means the
+same file, an earlier step, and outside any macro. Anything less certain stays
+linked, because a program missing from a re-run list is worse than one too many.
+Lineage, impact, chains and run order all use this one answer.
+
+A QC program checks a dataset when one side of its `PROC COMPARE` traces back,
+through its own scratch steps, to exactly that production dataset, and the other
+side to something it rebuilt. A sorted copy is not a rebuild, and a side built
+from several datasets credits none of them. The same-member-name rule stays, for
+comparisons done where Klew cannot see them.
+
+**Consequences:** Verified against a separate calculation over permanent datasets
+only: no real dependency was lost on any fixture study, and the remaining extra
+links are scratch datasets a program reads and never creates. Coverage still says
+"somebody compares this", not "every row and parameter is compared".
+
+---
+
 ## Template for new entries
 
 ```

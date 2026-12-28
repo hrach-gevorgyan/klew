@@ -64,6 +64,9 @@ fn milestone_chain(graph: &ProjectGraph, from: EntityId) -> Vec<klew_model::Chai
                     .edges()
                     .iter()
                     .filter(|e| e.kind == EdgeKind::Reads && e.from == writer)
+                    // Scratch it filled itself leads nowhere new: everything
+                    // the program read is already here.
+                    .filter(|e| !graph.owns_scratch(writer, e.to))
                     .map(|e| e.to)
                 {
                     next.insert((source, writer));
@@ -415,10 +418,15 @@ pub fn deliverables(
 
 /// Which produced datasets have independent checking.
 ///
-/// A QC program covers `LIB.MEMBER` when it writes a dataset with the same
-/// member name in a different library — `QC.ADSL` against `ADAM.ADSL`. That is
-/// what double programming produces, and it is the evidence a reviewer looks
-/// for.
+/// Two kinds of evidence count. The comparison itself: one side of a
+/// `PROC COMPARE` traces back to exactly one production dataset, and the other
+/// to something this program rebuilt. Or the rebuild alone: a dataset with the
+/// same member name in a different library — `QC.ADSL` against `ADAM.ADSL` —
+/// which is what double programming leaves behind when the comparison is done
+/// somewhere Klew cannot see.
+///
+/// Names alone missed `QC.ADTTE_PFS`, which is compared with `ADAM.ADTTE` and
+/// not called after it.
 ///
 /// Not "the QC program reads it". A QC program reads the SDTM domains it needs
 /// to re-derive from, and counting those marked `SDTM.DM` and `SDTM.EX` as
@@ -507,6 +515,13 @@ pub fn qc_coverage(
         }
     }
 
+    let mut compared: BTreeMap<EntityId, BTreeSet<EntityId>> = BTreeMap::new();
+    for program in &qc_programs {
+        for dataset in checked_by(graph, *program, &produced) {
+            compared.entry(dataset).or_default().insert(*program);
+        }
+    }
+
     produced
         .into_iter()
         .map(|dataset| {
@@ -514,17 +529,112 @@ pub fn qc_coverage(
                 .entity(dataset)
                 .map(|d| d.name.clone())
                 .unwrap_or_default();
-            let checked: Vec<EntityId> = qc_writes
-                .get(&member(&name))
-                .map(|programs| programs.iter().copied().collect())
-                .unwrap_or_default();
+            let mut checked: BTreeSet<EntityId> =
+                qc_writes.get(&member(&name)).cloned().unwrap_or_default();
+            checked.extend(compared.get(&dataset).into_iter().flatten());
 
             QcCoverage {
                 dataset,
-                qc_programs: checked,
+                qc_programs: checked.into_iter().collect(),
             }
         })
         .collect()
+}
+
+/// The production datasets this program's own comparisons check.
+fn checked_by(
+    graph: &ProjectGraph,
+    program: EntityId,
+    produced: &BTreeSet<EntityId>,
+) -> BTreeSet<EntityId> {
+    let mut comparisons: BTreeMap<(u32, u32, u32), BTreeSet<EntityId>> = BTreeMap::new();
+    for edge in graph.edges() {
+        if edge.kind != EdgeKind::Reads || edge.from != program {
+            continue;
+        }
+        if let Some(step) = edge.context.as_ref().filter(|c| is_proc(c, "COMPARE")) {
+            let at = step.step_span;
+            comparisons
+                .entry((at.file.0, at.line_start, at.col_start))
+                .or_default()
+                .insert(edge.to);
+        }
+    }
+
+    let mut out = BTreeSet::new();
+    for sides in comparisons.values() {
+        let sides: Vec<Side> = sides
+            .iter()
+            .map(|dataset| trace_side(graph, program, *dataset))
+            .collect();
+        let [a, b] = sides.as_slice() else { continue };
+
+        for (production, rebuild) in [(a, b), (b, a)] {
+            // Exactly one source, or which dataset was being checked cannot be
+            // read from the code. And the rebuild must not contain it, or the
+            // dataset is being compared with itself.
+            let mut sources = production.sources.iter();
+            let (Some(dataset), None) = (sources.next(), sources.next()) else {
+                continue;
+            };
+            if produced.contains(dataset) && rebuild.rebuilt && !rebuild.sources.contains(dataset) {
+                out.insert(*dataset);
+            }
+        }
+    }
+    out
+}
+
+/// One side of a comparison, followed back through this program's own scratch.
+struct Side {
+    /// The permanent datasets it came from.
+    sources: BTreeSet<EntityId>,
+    /// Whether this program did more to it than sort it.
+    rebuilt: bool,
+}
+
+fn trace_side(graph: &ProjectGraph, program: EntityId, dataset: EntityId) -> Side {
+    let mut side = Side {
+        sources: BTreeSet::new(),
+        rebuilt: false,
+    };
+    let mut seen: BTreeSet<EntityId> = BTreeSet::from([dataset]);
+    let mut queue = vec![dataset];
+
+    while let Some(current) = queue.pop() {
+        let steps: Vec<&klew_model::StepContext> = graph
+            .edges()
+            .iter()
+            .filter(|e| e.kind == EdgeKind::Writes && e.from == program && e.to == current)
+            .filter_map(|e| e.context.as_ref())
+            .collect();
+        let built = steps.iter().any(|step| !is_proc(step, "SORT"));
+        side.rebuilt |= built;
+
+        if graph.entity(current).is_some_and(is_permanent) {
+            // Its own rebuild is where the trail ends: what it was made from is
+            // the independent half, not the thing being checked.
+            side.sources.insert(current);
+            continue;
+        }
+        for edge in graph.edges() {
+            if edge.kind != EdgeKind::Reads || edge.from != program {
+                continue;
+            }
+            let same_step = edge
+                .context
+                .as_ref()
+                .is_some_and(|c| steps.iter().any(|step| step.step_span == c.step_span));
+            if same_step && seen.insert(edge.to) {
+                queue.push(edge.to);
+            }
+        }
+    }
+    side
+}
+
+fn is_proc(step: &klew_model::StepContext, name: &str) -> bool {
+    matches!(&step.step_kind, klew_model::StepKind::Proc(proc) if proc.eq_ignore_ascii_case(name))
 }
 
 /// What breaks if each permanent dataset or deliverable changes.
