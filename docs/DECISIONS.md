@@ -1600,7 +1600,7 @@ wrong.* Two things in the model failed it outright.
 
 **Every check was an identifier.** `checks` held
 `{rule, family, category, severity, instances, ran}` — 46 rows of `DEAD001 ·
-Maintainability · Low · 11 · true`. This is the P21-style coverage list, the
+Maintainability · Low · 11 · true`. This is the coverage list, the
 thing a study lead most wants from the tool, and not one row said what had been
 checked.
 
@@ -1944,7 +1944,7 @@ the code — not a cache of what the tool said last time.
 **Context:** two objections to D044, both right.
 
 - **The review file should not exist for the user.** A statistical programmer
-  opens a report, works through it and hands it on. P21 gives them one file;
+  opens a report, works through it and hands it on. They are used to one file;
   D044 gave them a report *and* a JSON to keep beside the study, remember to
   send, and not lose. Writing a blank one at audit time would have been worse
   than useless: a browser saves into Downloads, so the copy the next run reads
@@ -2045,14 +2045,14 @@ desktop app should actually do next raised a different question first: what
 should own review at all, independent of whether an app exists?
 
 The answer that came out of that conversation is the one clinical teams
-already use for P21: a shared Excel workbook on a network drive, one editor
+already use for issue tracking: a shared Excel workbook on a network drive, one editor
 at a time, Excel's own file lock doing the coordination. Multiple people,
 multiple days, one file — the requirement every version of the desktop app
 tried and failed to serve — is a problem Excel already solves, and has for
 longer than Klew has existed.
 
 Splitting review out of the report changes what the report is *for*. It
-stops being an editable surface and becomes what P21's own report already
+stops being an editable surface and becomes what a validation report already
 is: something you read. Every reason the report needed saving-in-place —
 opaque origins, loopback servers, tokens — was a consequence of the report
 also being where you worked. Once it isn't, none of that is needed.
@@ -2063,7 +2063,7 @@ with five sheets, all derived from the same `AuditResult` the other two are,
 so none of the three can disagree about a number:
 
 - **Summary** — study identity, file and rule counts, resolution coverage,
-  findings by disposition. The P21-style front page.
+  findings by disposition. The front page.
 - **Issues** — one row per finding, or one row per occurrence for a finding
   that aggregates several (D048's per-occurrence model, unchanged). A Status
   column carries a data-validation dropdown — Open, In review, Closed — and

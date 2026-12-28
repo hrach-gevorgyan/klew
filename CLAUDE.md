@@ -3,7 +3,7 @@
 Local-first static analysis for clinical programming codebases (SAS).
 A *clew* is Ariadne's thread — traces you out of the labyrinth, origin of the word "clue."
 
-**Positioning:** Pinnacle 21 checks your data. Klew checks your code.
+**Positioning:** Your data gets validated. Who validates the code? Do not define Klew by naming another product.
 
 **This repo is public.** It is source-available: free to use, not to sell, with the author's name kept (`LICENSE`). Never call it open source. Never commit client code, real study data, real paths, or company names. Fixtures are written from scratch, never sanitized from real files.
 

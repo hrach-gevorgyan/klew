@@ -764,7 +764,7 @@ fixed).
 
 Both `define.xml` files declared a `def:ArchiveLocationID` on every
 `ItemGroupDef` with no `<def:leaf>` anywhere to resolve it — a dangling
-reference that fails Define-XML/Pinnacle 21 validation, on every domain
+reference that fails Define-XML validation, on every domain
 including the three fully-detailed ones. Added a `<def:leaf>` per
 dataset, matching the actual `.xpt` filenames already in `submission/`,
 plus a `def:CommentDef` for `RELREC`'s derivation. `csdrg.pdf`/

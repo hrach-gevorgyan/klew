@@ -1,7 +1,7 @@
 //! The Excel workbook — the surface a reviewer actually edits.
 //!
 //! `audit.html` is read-only, deliberately: nothing here writes back into it.
-//! Review happens the way a P21 issue tracker works today — a shared file on
+//! Review happens the way an issue tracker works today — a shared file on
 //! a network drive, one editor at a time, Excel's own file lock doing the
 //! coordination Klew doesn't need to build. `audit.xlsx` is that file: one row
 //! per finding, a Status column with a dropdown, and `klew-cli::review` reads

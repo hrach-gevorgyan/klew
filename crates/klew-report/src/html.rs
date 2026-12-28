@@ -81,7 +81,7 @@ window.KLEW_REVIEW = JSON.parse(document.getElementById("klew-review").textConte
 /// The review record the report carries, and rewrites when it is saved.
 ///
 /// The reviewer never sees a JSON file. They open the report, close findings,
-/// press Save, and get a report — one artifact, the way a P21 report is one
+/// press Save, and get a report — one artifact, the way a validation report is one
 /// artifact. This block is where those decisions live inside it, and it is what
 /// the next run reads to carry them forward.
 ///

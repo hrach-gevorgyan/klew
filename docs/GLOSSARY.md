@@ -84,8 +84,6 @@ Shared vocabulary. Code, documentation, CLI output, and reports must all use the
 
 **define.xml** — machine-readable metadata describing datasets and derivations for submission.
 
-**P21 / Pinnacle 21** — the industry-standard tool validating data deliverables against CDISC rules. Klew's complement, not competitor.
-
 **USUBJID** — Unique Subject Identifier. The near-universal join key; a merge on `USUBJID` is a recognizable pattern.
 
 **Double programming** — two programmers independently implement the same output and compare, as a QC method.

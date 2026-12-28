@@ -2,7 +2,7 @@
 
 | You want to | Go to |
 |---|---|
-| Get started | [README](README.md#try-it-in-two-minutes) |
+| Get started | [README](README.md#try-it) |
 | Understand a finding | [Rules catalog](docs/RULES-CATALOG.md) |
 | Change folders, thresholds or rules | [klew.toml.example](klew.toml.example) |
 | Say Klew got something wrong | [New issue](https://github.com/hrach-gevorgyan/klew/issues/new/choose) |
