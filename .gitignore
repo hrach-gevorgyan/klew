@@ -16,4 +16,7 @@ audit.json
 audit.html
 audit_*.html
 audit_*.json
+audit.xlsx
+audit_*.xlsx
+/klew-report/
 klew-reports/

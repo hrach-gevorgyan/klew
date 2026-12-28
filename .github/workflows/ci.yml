@@ -1,0 +1,54 @@
+# The checks CONTRIBUTING.md asks for, on every push and pull request.
+name: ci
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+
+permissions:
+  contents: read
+
+jobs:
+  check:
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [ubuntu-latest, windows-latest]
+    runs-on: ${{ matrix.os }}
+    defaults:
+      run:
+        shell: bash
+    steps:
+      - uses: actions/checkout@v7
+      - uses: dtolnay/rust-toolchain@stable
+        with:
+          components: clippy, rustfmt
+
+      - run: cargo fmt --check
+      - run: cargo clippy --workspace --all-targets --locked -- -D warnings
+      - run: cargo test --workspace --locked
+
+      # CONSTRAINTS.md C1. Every target, so a crate that only one platform
+      # pulls in is still caught.
+      - name: No networking crate in the dependency tree
+        run: |
+          cargo tree --workspace --target all --locked > tree.txt
+          if grep -E "reqwest|hyper|ureq|tokio" tree.txt; then exit 1; fi
+
+      # Nothing in the Rust suite runs the report's JavaScript.
+      - name: Every report screen renders
+        run: |
+          for study in fixtures/projects/*/; do
+            out="reports/$(basename "$study")"
+            cargo run -q --locked -p klew-cli -- audit "$study" --output-dir "$out" > /dev/null
+            node viewer/smoke.mjs "$out/audit.json"
+          done
+
+  # The oldest compiler Cargo.toml promises.
+  msrv:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+      - uses: dtolnay/rust-toolchain@1.89
+      - run: cargo build --workspace --locked

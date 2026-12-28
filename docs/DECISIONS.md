@@ -2176,6 +2176,32 @@ being useful to read.
 
 ---
 
+## D057 — current dependencies, Rust 1.89, and one crate held back
+
+**Status:** accepted
+**Date:** 2026-12-28
+
+**Context:** `cargo audit` reported 21 advisories against `zip`, `calamine` and
+`serde_json`. `calamine` parses the review workbook, so its panics on malformed
+input were a direct breach of C4. Fixing `zip` needed a new major version, which
+only newer `calamine` and `rust_xlsxwriter` accept.
+
+Updating everything then put `tokio` in `Cargo.lock`. It arrived through the
+newest `js-sys`, only for WebAssembly targets Klew does not ship, and it was
+invisible to the usual `cargo tree` check, which looks at one platform.
+
+**Decision:** Take the current version of every dependency and raise the minimum
+Rust version from 1.83 to 1.89, which those versions declare. Hold `js-sys` at
+0.3.105, which does not depend on `tokio`. Check the
+networking ban with `cargo tree --target all`, in CI.
+
+**Consequences:** No open advisories. Contributors need a newer compiler; people
+running the binary are unaffected. A plain `cargo update` will bring `tokio`
+back and CI will reject it: re-run
+`cargo update -p js-sys --precise 0.3.105`, or a newer version that is clean.
+
+---
+
 ## Template for new entries
 
 ```

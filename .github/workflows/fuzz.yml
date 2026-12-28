@@ -29,7 +29,7 @@ jobs:
       matrix:
         target: [fuzz_lexer, fuzz_parser]
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v7
 
       - uses: dtolnay/rust-toolchain@nightly
 
@@ -38,7 +38,7 @@ jobs:
       # Keyed per run so a save always happens at the end; restore-keys pulls
       # the most recent previous corpus to seed from, so this is cumulative
       # rather than starting cold every night.
-      - uses: actions/cache@v4
+      - uses: actions/cache@v6
         with:
           path: fuzz/corpus/${{ matrix.target }}
           key: fuzz-corpus-${{ matrix.target }}-${{ github.run_id }}
@@ -55,7 +55,7 @@ jobs:
       # input. The fix is committing the failing input under
       # fixtures/parser/regressions/ (fuzz_parser.rs's own doc comment) and
       # fixing the parser - not adjusting this workflow.
-      - uses: actions/upload-artifact@v4
+      - uses: actions/upload-artifact@v7
         if: failure()
         with:
           name: fuzz-crash-${{ matrix.target }}
