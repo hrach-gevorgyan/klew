@@ -457,7 +457,7 @@ function auditSource() {
       problems.push(`${name} is defined ${count} times — the last one silently wins`);
       continue;
     }
-    const uses = source.match(new RegExp(`\\b${name.replace(/\$/g, "\\$")}\\b`, "g")) ?? [];
+    const uses = source.match(new RegExp(`\\b${name.replace(/[\\^$.*+?()[\]{}|]/g, "\\$&")}\\b`, "g")) ?? [];
     if (uses.length <= count) problems.push(`${name} is defined and never called`);
   }
   return problems;
