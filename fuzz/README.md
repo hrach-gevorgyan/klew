@@ -10,7 +10,8 @@ sanitizer, and neither belongs in the main build.
 ## Running
 
 ```
-cargo +nightly fuzz run fuzz_lexer -- -max_total_time=600
+cargo +nightly fuzz run fuzz_lexer  -- -max_total_time=600
+cargo +nightly fuzz run fuzz_parser -- -max_total_time=600
 ```
 
 **On Windows** the build succeeds but the binary fails to start with
@@ -26,15 +27,15 @@ skips ASan entirely, which costs little here: `klew-lexer` contains no `unsafe`,
 so the assertions in the target are the real oracle and libFuzzer's coverage
 guidance is the part that matters.
 
-## Starting from the committed seeds
+## The committed seeds
 
 `fuzz/corpus/` is gitignored — it is machine-generated and large. A distilled
-set of seeds is committed as `fuzz/seeds/fuzz_lexer.txt` instead. Materialize it
-before a run so the fuzzer starts where the last one finished:
+set is committed as `fuzz/seeds/fuzz_lexer.txt`, and
+`crates/klew-lexer/tests/seeds.rs` replays every one of them on stable Rust as
+part of `cargo test`.
 
-```
-cargo run -p klew-lexer --example materialize_seeds -- fuzz/corpus/fuzz_lexer
-```
+`.github/workflows/fuzz.yml` runs both targets nightly on Linux and carries the
+corpus forward from run to run.
 
 ## What the target asserts
 

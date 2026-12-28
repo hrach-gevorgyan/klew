@@ -90,7 +90,7 @@ is a bug in the rule. A gap is a bug too, and harder to see.
 ## Test layers
 
 ### 1. Unit tests — pure functions
-`[SAFE]` — metrics math, normalization, resolution logic, cost formulas.
+`[SAFE]` — metrics math, normalization, resolution logic.
 
 Hand-compute expected values. If cyclomatic complexity of a fixture is 7, assert 7, and write the count out in a comment so a reviewer can verify.
 
@@ -131,7 +131,7 @@ Other properties:
 - Every finding's spans point inside a real file at real line numbers
 
 ### 4. Fuzzing — `cargo-fuzz`
-**Non-negotiable.** The parser will meet binary files, truncated files, 50MB single-line files, and invalid UTF-8 on customer machines.
+**Non-negotiable.** The parser will meet binary files, truncated files, 50MB single-line files, and invalid UTF-8 on machines you will never see.
 
 ```
 fuzz/fuzz_targets/
@@ -156,8 +156,8 @@ These are laborious to write and are the highest-value tests in the suite. They 
 
 Write them by hand, from reading the SAS. Never generate them from Klew's own output — that just freezes in whatever bugs exist.
 
-### 6. Real-project smoke test
-Run against a genuine sanitized study before each release. Manually review every finding. Track the false-positive rate as a number over time; if it climbs, tune before shipping.
+### 6. Whole-study review
+Run against `tuv001_study` before each release, and against a real study wherever somebody is permitted to do that on their own machine. Real code never enters this repository. Manually review every finding. Track the false-positive rate as a number over time; if it climbs, tune before shipping.
 
 ---
 
@@ -180,7 +180,7 @@ Coverage percentage is a weak signal on its own. A rule with 100% line coverage 
 
 ## Required fixture categories
 
-Every one of these must exist before Phase 1's gate:
+What the corpus covers:
 
 **Lexer edge cases**
 - Nested `/* /* */ */` comments
@@ -219,30 +219,25 @@ Every one of these must exist before Phase 1's gate:
 - One near-miss per rule that must *not* trigger it
 
 **Whole projects**
-- `simple_study` — 5 programs, clean, fully resolvable, golden graph
-- `messy_study` — 15 programs, macros, includes, some unresolvable, duplication
+- `simple_study` — clean, fully resolvable, golden graph
+- `clean_study` — good code; no rule above Info may fire
+- `messy_study` — macros, includes, some unresolvable, duplication
 - `broken_study` — deliberately malformed files; must produce a partial report without crashing
+- `abc001_study` — realistic size
+- `tuv001_study` — a whole Phase III study; every rule fires
 
 ---
 
 ## CI
 
-Run on every push:
-```
-cargo build --workspace
-cargo clippy -- -D warnings
-cargo test --workspace
-cargo fmt --check
-cargo tree | grep -E "reqwest|hyper|ureq" && exit 1   # constraint C1 enforcement
-```
+`.github/workflows/ci.yml` runs on every push to `main` and every pull request,
+on Linux and Windows: formatting, clippy, the whole test suite, the networking
+ban for every platform (constraint C1), and the viewer harness against every
+study. A second job builds with the oldest Rust version `Cargo.toml` promises.
 
-Run before release:
-```
-cargo fuzz run fuzz_lexer -- -max_total_time=600
-cargo fuzz run fuzz_parser -- -max_total_time=600
-```
+`.github/workflows/fuzz.yml` runs both fuzz targets nightly for ten minutes each.
 
-The `cargo tree` check is worth automating — a transitive networking dependency could slip in silently and violate the constraint that makes Klew deployable at all.
+Before a release, also run `cargo audit` and `./scripts/shipped-crates.sh`.
 
 ---
 
@@ -254,9 +249,9 @@ The `cargo tree` check is worth automating — a transitive networking dependenc
 
 ---
 
-## Sanitization rules for fixtures
+## Safety rules for fixtures
 
-Fixtures are committed to a public repository. Before anything goes in:
+Fixtures are written from scratch and committed to a public repository. Before anything goes in:
 
 - No real study identifiers, protocol numbers, or compound names
 - No client or company names
@@ -265,7 +260,9 @@ Fixtures are committed to a public repository. Before anything goes in:
 - No comments containing names, emails, or internal system references
 - Rewrite, don't just find-and-replace — structure alone can identify a study
 
-When in doubt, write the fixture from scratch rather than sanitizing a real one. It is slower and it is the only fully safe option.
+There is no "when in doubt": never start from a real file.
+
+---
 
 ## The viewer
 
@@ -278,7 +275,7 @@ klew audit fixtures/projects/abc001_study --output-dir report/abc001
 node viewer/smoke.mjs report/abc001/audit.json
 ```
 
-It renders every tab against a real `audit.json` under a stub DOM and fails on
+It renders every menu against a real `audit.json` under a stub DOM and fails on
 any throw. Run it after touching `viewer/app.js`, and against more than one
 fixture — `clean_study` and `broken_study` exercise the empty and degraded
 paths that the realistic fixture does not.
@@ -287,8 +284,8 @@ Two things it taught, both worth keeping in mind when extending it:
 
 - **Only the first tab renders on load.** The rest render on click, so the
   stub has to fire the handlers. The first version did not, reported `ok`
-  against a deliberately broken renderer, and proved nothing about eight of
-  the nine views.
+  against a deliberately broken renderer, and proved nothing about the views
+  it had not opened.
 - **The stub has to be faithful.** Missing `value` on an input made two
   healthy views look broken. A false alarm costs as much trust as a missed
   failure.

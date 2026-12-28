@@ -1,5 +1,8 @@
 # RELEASING
 
+> Klew is a draft. No version is published, and nothing should be tagged until
+> that changes.
+
 How a version of `klew` gets from this repo onto someone else's machine.
 Written for whoever does this next — a human, or an AI agent picking up the
 task in a session that has no memory of this one. Follow it exactly; do not
@@ -75,7 +78,9 @@ Every item, every time, no exceptions for a release that "should" be fine:
 cargo clippy --workspace -- -D warnings
 cargo fmt --check
 cargo test --workspace
-cargo tree | grep -iE "reqwest|hyper|ureq|tokio" || echo "network clean"
+cargo tree --workspace --target all | grep -iE "reqwest|hyper|ureq|tokio" || echo "network clean"
+cargo audit
+./scripts/shipped-crates.sh
 git status                      # must be clean
 git rev-parse --abbrev-ref HEAD # must be main
 git fetch origin && git log origin/main..HEAD  # must be empty — up to date

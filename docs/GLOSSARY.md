@@ -6,7 +6,7 @@ Shared vocabulary. Code, documentation, CLI output, and reports must all use the
 
 ## Klew concepts
 
-**Entity** — any named thing Klew tracks: a program, macro, function, dataset, library reference, macro variable, format catalog. A node in the graph.
+**Entity** — any named thing Klew tracks: a program, macro, dataset, library reference, macro variable, format, output or external file. A node in the graph.
 
 **Edge** — a directed relationship between entities: calls, includes, reads, writes, defines. Carries its own source location and resolution level.
 
@@ -30,9 +30,15 @@ Shared vocabulary. Code, documentation, CLI output, and reports must all use the
 
 **Clone group** — a set of code blocks detected as duplicates of one another.
 
-**Risk score** — a computed, explainable composite of complexity, fan-in, documentation, staleness, and unresolved references. Always displayed with its component breakdown.
+**Risk score** — a computed, explainable composite of complexity, fan-in, documentation, duplication, staleness, and unresolved references. Always displayed with its component breakdown.
 
 **Project** — the directory tree Klew is pointed at. Defines the boundary: references outside it are "external" and reported as such.
+
+**Role** — what a program is for: setup, macro library, driver, production, QC, output, ad hoc, or unclassified.
+
+**Band** — one named group in the run order, such as "Step 2" or "And run the independent checks".
+
+**Review** — the decision a person recorded about a finding: open, in review or closed, with a reason, a name and a date.
 
 **Audit** — one complete run of Klew over a project, producing an `AuditResult`.
 
@@ -92,7 +98,7 @@ Shared vocabulary. Code, documentation, CLI output, and reports must all use the
 
 ## Terminology rules
 
-- Use **finding**, not "issue," "problem," "error," or "violation" in user-facing output
+- Use **finding**, not "issue," "error," or "violation", when naming one result. The report's worklist is called *Issues & fixes* because that is the question it answers
 - Use **diagnostic** only for parser failures, never for findings
 - Use **entity** and **edge** in code and technical docs; the report may say "program," "macro," "dataset" for readability
 - Use **resolution**, never "confidence" — confidence implies a probability, resolution is a discrete category

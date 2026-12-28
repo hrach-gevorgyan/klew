@@ -10,10 +10,10 @@ The contents of `klew-model`. This is the contract every other crate codes again
 pub struct FileId(pub u32);
 pub struct EntityId(pub u32);
 pub struct FindingId(pub u32);
-pub struct RuleId(pub &'static str);   // stable string, e.g. "DUP001"
+pub struct RuleId(pub Cow<'static, str>);   // stable string, e.g. "DUP001"
 ```
 
-Numeric IDs for graph efficiency. A `FileRegistry` maps `FileId` to relative path — paths appear once in the output, not on every span.
+Numeric IDs for graph efficiency. `AuditResult.files` maps `FileId` to a relative path — paths appear once in the output, not on every span. Ids start at 0, so a consumer must compare against null, not test for truthiness.
 
 ---
 
@@ -74,6 +74,7 @@ pub enum EntityKind {
     MacroVariable,
     Format,           // PROC FORMAT catalog entry
     ExternalFile,     // %include target outside project
+    Output,           // a deliverable: a table, listing, figure or export
 }
 
 pub struct Entity {
@@ -86,6 +87,9 @@ pub struct Entity {
     pub is_external: bool,     // outside the project boundary
     pub is_synthetic: bool,    // identity fabricated by Klew — see below
     pub role: Option<ProgramRole>,        // None for anything that is not a program
+    pub params: Vec<String>,              // a macro's parameters, as written
+    pub value_count: Option<u32>,         // how many values a format defines
+    pub stage: Option<DataStage>,         // see "The four stages"
     pub metrics: Option<EntityMetrics>,
 }
 
@@ -134,6 +138,7 @@ pub struct Edge {
 pub struct StepContext {
     pub step_kind: StepKind,     // DataStep | Proc(name) | MacroBody
     pub step_span: SourceSpan,
+    pub via_macro: Option<String>,   // the macro whose body this came from
 }
 ```
 
@@ -250,13 +255,13 @@ pub enum FindingCategory {
 }
 
 pub enum FindingKind { Problem, Limitation }
-pub enum FindingStatus { New, Persisting, Accepted }
+pub enum ReviewStatus { Open, InReview, Closed }
 
 pub struct Finding {
     pub id: FindingId,
     pub rule: RuleId,
     pub kind: FindingKind,       // a defect, or a limit of the analysis
-    pub review: Option<Review>,  // open / in review / closed, from klew-review.json
+    pub review: Option<Review>,  // status, reason, who, date — from the workbook
     pub key: String,             // stable across runs; excludes the line number
     pub severity: Severity,
     pub category: FindingCategory,
@@ -271,7 +276,12 @@ pub struct Finding {
     pub snippet: Option<String>, // omitted under --no-snippets
 }
 
-pub struct FindingInstance { pub at: SourceSpan, pub label: String }
+pub struct FindingInstance {
+    pub at: SourceSpan,
+    pub label: String,
+    pub key: String,             // each occurrence is reviewed on its own (D048)
+    pub review: Option<Review>,
+}
 ```
 
 **`kind` separates a defect from a limit of the analysis** (D013). "This macro
@@ -369,19 +379,26 @@ Diagnostics are output, not errors. They tell the user how much of their project
 pub struct AuditResult {
     pub schema_version: String,      // semver — see D005
     pub klew_version: String,
-    pub generated_at: i64,
+    pub generated_at: i64,           // unix seconds, UTC
+    pub duration_ms: u64,
+    pub platform: String,            // "windows x86_64"
     pub project: ProjectMeta,
-    pub files: Vec<FileEntry>,       // FileId → path
+    pub files: Vec<FileEntry>,
     pub entities: Vec<Entity>,
     pub edges: Vec<Edge>,
     pub findings: Vec<Finding>,
     pub metrics: ProjectMetrics,
-    pub run_order: RunOrder,         // dependency waves, plus anything in a cycle
+    pub run_order: RunOrder,
     pub deliverables: Vec<Deliverable>,
     pub qc_coverage: Vec<QcCoverage>,
     pub impact: Vec<Impact>,         // forward reachability, precomputed
     pub checks: Vec<CheckSummary>,   // every check, including the ones that found nothing
     pub logs: Vec<LogSummary>,       // empty unless --logs was given
+    pub artifacts: Vec<RunArtifact>, // logs, listings and outputs on disk
+    pub clones: Vec<CloneGroup>,     // exact copies; DUP001 also finds renamed ones
+    pub comparisons: Vec<Comparison>,       // every PROC COMPARE and its options
+    pub independence: Vec<Independence>,    // how alike each QC program and its target are
+    pub reviews_unmatched: Vec<ReviewEntry>, // decisions that matched nothing this run
     pub diagnostics: Vec<ParseDiagnostic>,
     pub config: ConfigSnapshot,      // weights and thresholds actually used
 }
@@ -391,21 +408,23 @@ pub struct ProjectMeta {
     pub name: String,
     pub file_count: u32,
     pub scanned_at: i64,
+    pub code_identity: String,       // one value for the exact code that was read
+    pub hash_algorithm: String,      // detects change; not a tamper-proof seal
+}
+
+pub struct FileEntry {
+    pub id: FileId,
+    pub path: String,                // relative, forward slashes
+    pub content_hash: String,
+    pub source: Option<String>,      // None under --no-snippets
 }
 
 pub struct ProjectMetrics {
     pub total_loc: u32,
     pub program_count: u32,
     pub macro_count: u32,
-    pub dataset_count: u32,              // permanent + WORK, excluding synthetics
-    pub permanent_dataset_count: u32,    // the figure a lead recognises
+    pub permanent_dataset_count: u32,
     pub work_dataset_count: u32,
-    pub findings_by_severity: BTreeMap<Severity, u32>,
-    pub findings_by_category: BTreeMap<FindingCategory, u32>,
-    pub open_problem_count: u32,         // problems, not accepted — the headline
-    pub accepted_count: u32,
-    pub limitation_count: u32,
-    pub duplication_ratio: f32,
     pub resolution_coverage: f32,    // share of references that are Literal or ResolvedMacroVar
     pub step_census: BTreeMap<String, u32>,   // "DATA", "PROC SQL", …
 }
@@ -421,6 +440,8 @@ organisation, and a fabricated hour figure is the fastest way to lose a
 reader's trust in every other number on the page.
 
 `config` is embedded deliberately: a report must be reproducible and self-explanatory six months later, including which weights produced its scores.
+
+**`source` puts study code inside the report.** `--no-snippets` leaves it out.
 
 `resolution_coverage` is a headline metric — "Klew could verify 87% of dataset references in this project" tells a reviewer immediately how much to trust the lineage.
 
@@ -438,13 +459,22 @@ pub struct Deliverable {
     pub output: EntityId,            // an Output, or a terminal dataset
     pub programs: Vec<EntityId>,
     pub chain: Vec<ChainLink>,       // milestones only, ordered, nearest first
+    pub steps: Vec<ChainStep>,       // inputs → program → output, source first
     pub worst_resolution: Resolution,
     pub traceable: bool,
     pub break_point: Option<SourceSpan>,   // where the chain stops, if it does
 }
 
+pub struct ChainStep {
+    pub inputs: Vec<EntityId>,
+    pub program: EntityId,
+    pub output: EntityId,
+    pub broken: Option<BreakReason>, // the raw text, the place, and why
+}
+
 pub struct ChainLink {
     pub entity: EntityId,
+    pub stage: Option<DataStage>,
     pub via_program: EntityId,
     pub depth: u32,                  // steps back; several links may share one
 }
@@ -482,11 +512,15 @@ the one-configurable-root pattern its own HARD001 remedy recommends.
 ```rust
 pub struct CheckSummary {
     pub rule: RuleId,
+    pub name: String,                // what the check is called on screen
+    pub looks_for: String,
     pub family: String,              // "GPP", "SAFE", "QC" — the letters before the number
     pub category: FindingCategory,
     pub severity: Severity,
     pub instances: u32,              // occurrences, not cards
-    pub ran: bool,                   // false = disabled; neither a pass nor a fail
+    pub ran: bool,                   // false is neither a pass nor a fail
+    pub skipped_because: Option<String>,   // what the study lacks, or "switched off"
+    pub unmatched_ignores: Vec<String>,    // suppressions that matched nothing
 }
 
 pub struct LogSummary {
@@ -498,6 +532,13 @@ pub struct LogSummary {
     pub entries: Vec<LogEntry>,
     pub unreadable: bool,            // existed and could not be read
     pub modified: Option<i64>,
+}
+
+pub struct LogEntry {
+    pub level: LogLevel,             // what the line means, not what SAS called it
+    pub line: u32,
+    pub what: String,
+    pub text: String,
 }
 
 pub enum LogLevel { Note, Warning, Error }
@@ -516,7 +557,11 @@ report shows that dimension as unmeasured rather than as a pass.
 
 ## Versioning rules
 
-- Adding an optional field → minor bump
-- Adding an enum variant → minor bump (consumers must handle unknown variants gracefully)
-- Removing or renaming a field, changing a type, changing semantics → major bump plus a `DECISIONS.md` entry
-- The viewer must check `schema_version` and refuse to render an incompatible major version rather than misrendering
+The current version is **0.6.0**. While the major version is 0, a minor bump may
+be breaking.
+
+- Adding an optional field or an enum variant → minor bump (consumers must
+  tolerate variants they do not know)
+- Removing or renaming a field, changing a type or its meaning → breaking: bump,
+  and add a `DECISIONS.md` entry
+- The viewer refuses a version it does not understand rather than misrendering it

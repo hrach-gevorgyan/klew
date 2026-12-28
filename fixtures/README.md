@@ -24,7 +24,7 @@ scratch — no file derives from a real study, sanitized or otherwise.
 > - `expected.toml` records what **Klew** must extract from the text. It is a
 >   statement about parsing, not a statement about what SAS would do at run time.
 >
-> This is a deliberate trade-off, not an oversight: for Phases 1–3 the corpus
+> This is a deliberate trade-off, not an oversight: to test a parser the corpus
 > only has to exercise the *text*, and text is all a parser sees. It becomes a
 > real limitation the moment anyone wants to check that Klew's lineage matches
 > what SAS actually does.
@@ -45,15 +45,17 @@ scratch — no file derives from a real study, sanitized or otherwise.
 > human reading of the text — which is worth having, and is less than proving
 > the lineage is correct.
 
-| Directory | Files | Category | Gates |
-|---|---|---|---|
-| `lexer/` | 17 | 1 — tokenization edge cases | Phase 1 |
-| `parser/` | 24 | 2 — structure and extraction, with `expected.toml` | Phases 2–3 |
-| `resolution/` | 13 | 3 — macro variable resolution, with `expected.toml` | Phase 3 |
-| `rules/` | — | 4 — one trigger and one near-miss per rule | Phase 6 (not written yet) |
-| `projects/` | 51 | 5 — whole projects | Phases 4–8 |
+| Directory | What it holds |
+|---|---|
+| `lexer/` | Tokenization edge cases |
+| `parser/` | Structure and extraction, with hand-written `expected.toml` |
+| `resolution/` | Macro variable resolution, with hand-written `expected.toml` |
+| `rules/` | One trigger and one near-miss per rule |
+| `logs/` | Run logs, for the log checks |
+| `harness/` | Runs the corpus through a real SAS session. Never executed |
+| `projects/` | Whole studies |
 
-The four projects answer four different questions:
+The six projects answer six different questions:
 
 | Project | Question |
 |---|---|
@@ -61,6 +63,8 @@ The four projects answer four different questions:
 | `clean_study/` | Does Klew stay quiet on genuinely good code? |
 | `messy_study/` | Does it find the real problems in realistic code? |
 | `broken_study/` | Does it survive code that does not even compile? |
+| `abc001_study/` | Do the thresholds make sense at a realistic size? |
+| `tuv001_study/` | Is the output useful on something that looks like a whole study? |
 
 `clean_study/` is the one most projects skip and the one that decides whether
 anyone keeps the tool switched on. A rule that fires there fires on every
@@ -75,13 +79,13 @@ and binary files. All files are LF-only except the deliberately binary ones.
 `parser/expected.toml` and `resolution/expected.toml` were written by reading
 the SAS, not by running Klew. Expectations generated from a tool's own output
 only freeze that tool's bugs into its test suite permanently. The same rule
-applies to the project golden files when they arrive in Phase 4.
+applies to the project golden files.
 
 Each entry records the trap in its file, because the trap is the reason the
 file exists and it is not always visible from the SAS alone.
 
 ## Neutral naming
 
-Study `ABC-001`, compound `DRUGX`, sites `SITE01`, subjects `ABC-001-0001`,
+Studies `ABC-001` and `TUV-001`, compound `DRUGX`, sites `SITE01`, subjects `ABC-001-0001`,
 paths `/data/study/...`. The Windows and UNC paths in `messy_study` are
 deliberate HARD001 material and are equally fictional.

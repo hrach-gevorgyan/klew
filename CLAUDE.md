@@ -215,7 +215,7 @@ At the end of each phase, run and report:
 cargo clippy -- -D warnings
 cargo fmt --check
 cargo test --workspace
-cargo tree | grep -E "reqwest|hyper|ureq|tokio" || echo "network clean"
+cargo tree --workspace --target all | grep -E "reqwest|hyper|ureq|tokio" || echo "network clean"
 cargo audit
 ./scripts/shipped-crates.sh   # nothing flagged may be in the Windows build
 grep -rn "unwrap()\|expect(" crates/*/src --include=*.rs || echo "no panics"
@@ -239,7 +239,7 @@ crates/
 ├── klew-findings/  rule registry: facts → findings
 ├── klew-report/    JSON + self-contained HTML + review workbook
 └── klew-cli/       binary: `klew` — and `pipeline`, one audit end to end
-viewer/             Svelte + D3 report bundle
+viewer/             plain JS + CSS, inlined into audit.html
 fixtures/           test corpora, written from scratch
 docs/               specs
 ```

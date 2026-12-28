@@ -1,146 +1,188 @@
 # Klew
 
-Local-first static analysis for clinical programming codebases written in SAS.
-
 **Pinnacle 21 checks your data. Klew checks your code.**
 
-> **Draft — not a finished release.** Klew is a work in progress, published so
-> it can be read and tried. It has only been run against the synthetic studies
-> in [`fixtures/`](fixtures), the test programs have never been executed in a
-> real SAS session, and output, rules and the JSON format can still change.
-> Do not rely on it as validation evidence.
+Klew reads a folder of clinical SAS programs and tells you what no data check
+can: which two programs write the same dataset, which table cannot be traced
+back to raw data, which QC program was copied from the code it is meant to
+check, and what has to run again when a dataset changes.
 
-A *clew* is Ariadne's thread — what traces you back out of a labyrinth, and the
-origin of the word "clue." SAS's macro layer makes a codebase into exactly that
-kind of maze: the text on disk is not the code that runs, and tracing a dataset
-back to where it was built means following references through macros that may
-or may not resolve statically. Klew follows that thread as far as it can, and
-says plainly where it can't.
-
-## What it does
-
-Point Klew at a study folder. It parses every `.sas` program, builds a lineage
-graph of what reads and writes what, and reports:
-
-- **Findings** — duplicated logic, unresolvable references, datasets built by
-  more than one program, checking programs that look copied from what they
-  check, and 38 other rules, each backed by a real pattern from clinical
-  programming, not a guess at what might be wrong.
-- **Lineage** — for any dataset or output, what has to run to produce it, and
-  what depends on it. `klew impact ADAM.ADSL` answers "what breaks if this
-  changes" directly.
-- **Honest uncertainty** — every reference Klew reports carries how confidently
-  it was resolved: literal, resolved through a macro variable, partially
-  resolved, or unresolvable. An unresolvable reference is reported as a
-  finding, not silently dropped. "These twelve references could not be
-  verified" is more useful, and more honest, than a lineage graph that looks
-  complete and isn't.
-
-The output is a self-contained HTML report — open it in any browser, offline,
-nothing to install — a versioned JSON for anything else that wants to read
-the same data, and an Excel workbook to actually review from: one row per
-finding, a status dropdown, and the same shared-drive workflow teams already
-use for a P21 issue tracker.
-
-## Why it's built this way
-
-Clinical programming happens in locked-down conditions: shared Citrix
-sessions with no local admin rights, NDA-covered code that cannot leave the
-machine, no GPU, restricted or absent internet, and an IT security review that
-has to be able to say yes. Klew is built for that user, not around it:
-
-- **No network, ever.** No telemetry, no update checks, no phoning home of any
-  kind — checked in CI by scanning `cargo tree` for networking crates.
-- **No AI.** Every finding is template text generated from structured
-  evidence — parsing, graph traversal, and arithmetic, not a model's guess.
-  Determinism is the whole basis for trusting a tool that tells a regulated
-  industry "your lineage has a gap."
-- **Never panics.** Binary files, truncated files, invalid UTF-8, 50MB
-  single-line files — a broken file produces a diagnostic and a partial
-  report, not a crash you can't get a repro for.
-- **Every finding is traceable.** File, line, column. "Trust me" isn't an
-  acceptable output in a regulated context.
-- **One binary, no installer.** Copy it to the desktop and run it — see
-  [Install](#install).
-
-The full reasoning, and what it costs, is in [`docs/CONSTRAINTS.md`](docs/CONSTRAINTS.md).
-
-## Install
-
-**Build from source** (works today):
-
-```bash
-git clone https://github.com/hrach-gevorgyan/klew.git
-cd klew
-cargo build --release -p klew-cli
-# binary at target/release/klew (or klew.exe on Windows)
-```
-
-Requires Rust 1.83 or later. No other dependencies — the whole workspace
-builds with `cargo build`, nothing to configure first.
-
-**Prebuilt binaries** are not published while Klew is a draft.
-[`.github/workflows/release.yml`](.github/workflows/release.yml) builds them
-for Windows, Linux, and macOS once a version is tagged.
-
-## Quick start
+One command. One offline HTML report. No SAS session, no network, no AI.
 
 ```bash
 klew audit path/to/study
 ```
 
-Writes three files into the current directory (`--output-dir` to choose
-another):
+![The Klew worklist: every check that ran, worst first](docs/images/issues.png)
 
-- `audit.html` — the report. Open it in a browser, offline, no server
-  needed. Read-only, on purpose.
-- `audit.xlsx` — the worksheet you actually review from. One row per
-  finding, a Status dropdown (Open / In review / Closed, closing requires a
-  reason), plus a Rules coverage sheet and a study summary — the way a P21
-  issue tracker works: a shared file on a network drive, one editor at a
-  time, Excel's own file lock doing the coordination.
-- `audit.json` — the same data, for anything else that wants to read it.
+> **Draft — not a finished release.** Klew has only been run against the
+> synthetic studies in [`fixtures/`](fixtures), and those programs have never
+> been executed in a real SAS session. Rules, output and the JSON format
+> can still change. Do not use it as validation evidence. See
+> [Known limitations](#known-limitations).
 
-Review happens in the worksheet. Re-running `klew audit` on the same study
-finds the newest workbook in the output folder automatically and carries its
-decisions forward — closed stays closed, in review stays in review — so
-review work is never repeated.
+---
+
+## The problem
+
+A study ends with a hundred programs, a macro library nobody fully remembers,
+three "temporary" patches, and one person who knows the run order. Then
+somebody asks:
+
+- *Where did this number come from?*
+- *ADSL changed. What do we re-run?*
+- *Was ADTTE really double-programmed, or was the QC copied?*
+- *Why does this only work on one laptop?*
+
+The answers are in the code, spread across every file. SAS makes them hard to
+see: its macro layer means the text on disk is not the code that runs.
+
+A *clew* is the ball of thread Ariadne gave Theseus to find his way back out of
+the labyrinth. It is where the word *clue* comes from.
+
+## What you get
+
+| Question | Where Klew answers it |
+|---|---|
+| What should I fix first? | **Issues & fixes** — 42 checks, worst first, each with file, line, code and a remedy |
+| Where did this result come from? | **Traceability** — every output, step by step, back to raw data |
+| What breaks if this changes? | **Traceability** — programs to re-run and results that could move |
+| Can somebody else maintain this? | **Codebase health** — complexity, comments, duplicated code |
+| What is actually in here? | **Inventory** — programs, macros and their arguments, formats, libraries |
+| Did it run, and can we show it? | **Execution & evidence** — run order, QC coverage, logs, missing or empty outputs |
+
+![Raw data to SDTM to ADaM to results, drawn from the code](docs/images/pipeline.png)
+
+### A few of the 42 checks
+
+| Severity | Klew tells you when… |
+|---|---|
+| Critical | two programs create the same dataset, so whichever ran last wins |
+| Critical | a `USUBJID` is hardcoded in a program |
+| Critical | the log is suppressed, or an output the code names is missing or 0 KB |
+| High | a `MERGE` has no `BY`, or a SQL join has no condition |
+| High | a `PROC COMPARE` is narrowed until it could pass whether or not the data agree |
+| High | a QC program is a copy of the production program |
+| Medium | the same format name is defined twice with different values |
+
+The full list, with what each rule deliberately does *not* flag, is in the
+[rules catalog](docs/RULES-CATALOG.md).
+
+### It says what it does not know
+
+Klew does not expand macros and does not guess. Every reference is marked
+literal, resolved, partially resolved or unresolvable, and what it could not
+follow is listed in the report. A lineage chart that looks complete and is not
+is worse than one with a visible gap.
+
+## Try it in two minutes
+
+You need [Rust](https://rustup.rs) 1.89 or later. The repo includes a complete
+made-up Phase III oncology study to run it on.
 
 ```bash
-klew impact ADAM.ADSL          # what has to run to produce this, and what reads it
-klew graph path/to/study       # a Mermaid diagram of the whole lineage graph
+git clone https://github.com/hrach-gevorgyan/klew.git
+cd klew
+cargo run --release -p klew-cli -- audit fixtures/projects/tuv001_study \
+  --logs fixtures/projects/tuv001_study/output/logs \
+  --output-dir klew-report
 ```
 
-Run `klew --help`, `klew audit --help`, or `klew graph --help` for the full
-option list — logs directories, `--no-snippets` for reports that travel under
-looser controls than the code they describe, fixing the clock for
-reproducible runs, and how to tell Klew a study's folder layout instead of
-letting it guess.
+```text
+102 programs read, 58 datasets in libraries, 124 in WORK
+38 things to fix
+     7 Critical
+     8 High
+    12 Medium
+     9 Low
+     2 Info
+```
 
-## Project status
+Then open `klew-report/audit.html`.
 
-Phases 0 through 7 — lexer, parser, lineage graph, metrics, all 42 findings
-rules, and the report itself — are implemented: 640+ tests across the workspace,
-fuzz targets on both the lexer and the parser, clippy clean, zero panics on
-any code path that touches parsed input. Phase 8 (packaging for a v1.0
-release) is in progress. The full gated plan, with what "done" means for each
-phase, is in [`docs/ROADMAP.md`](docs/ROADMAP.md).
+To keep the binary, run `cargo build --release -p klew-cli`. It is one file of
+about 5 MB, `target/release/klew` (`klew.exe` on Windows), with nothing to
+install beside it. Prebuilt downloads are not published while Klew is a draft.
+
+## Using it on a study
+
+```bash
+klew audit  path/to/study                  # the report
+klew audit  path/to/study --logs path/to/logs
+klew impact path/to/study ADAM.ADSL        # what to re-run if ADSL changes
+klew graph  path/to/study                  # the dependency graph, as Mermaid
+```
+
+`klew audit` writes three files:
+
+| File | For |
+|---|---|
+| `audit.html` | Reading. Self-contained, works offline from a shared drive |
+| `audit.xlsx` | Reviewing. One row per finding, with a status, reason, name and date |
+| `audit.json` | Anything else. A versioned format you can build on |
+
+**Reviewing.** Set findings to *In review* or *Closed* in the workbook; closing
+needs a reason. Run Klew again into the same folder and your decisions carry
+forward. Closed findings stay visible, marked closed. They only leave the count.
+
+**Sharing.** The report contains your source code. Use `--no-snippets` to leave
+it out when the report travels further than the programs may.
+
+**Configuring.** Klew works without configuration. To declare your folder
+layout, change thresholds or switch a rule off, copy
+[`klew.toml.example`](klew.toml.example) into the study as `klew.toml`. The
+settings used are recorded in every report.
+
+## Built for locked-down environments
+
+| | |
+|---|---|
+| **No network** | No telemetry, update checks or uploads. CI fails if a networking crate enters the dependency tree |
+| **No AI** | Parsing, graph traversal and arithmetic. The same code gives the same findings |
+| **No installer** | One binary, no admin rights, no runtime |
+| **Your code is only read** | Klew never edits a program and never runs SAS |
+| **Broken files are expected** | Invalid UTF-8, unclosed quotes and binary files give a note and a partial report, not a crash |
+| **Everything is checkable** | Every finding has a file and a line |
+
+It is quick: about 0.1 seconds for the 102-program sample study and just over a
+second for 1,000 programs, on one development PC.
+
+## Known limitations
+
+Read these before trusting an answer.
+
+- **Never proven on a real study.** The test studies are synthetic. Expected
+  results were written by reading the SAS, not by running it.
+- **`WORK` datasets are matched by name across programs.** If two unrelated
+  programs both use `WORK.TEMP`, `klew impact` can list programs that do not
+  really need to re-run.
+- **QC coverage is matched by dataset name.** A QC program that writes
+  `QC.ADTTE_PFS` is not credited with checking `ADAM.ADTTE`.
+- **Datasets, not variables.** Klew cannot tell you which columns feed which.
+- **Macros are not expanded.** Dataset names built at run time are reported as
+  gaps.
+- **SAS only.** No R or Python.
 
 ## Documentation
 
-| Doc | Covers |
+| Read | To find out |
 |---|---|
-| [`docs/CONSTRAINTS.md`](docs/CONSTRAINTS.md) | The environment this has to run in, and why each hard rule exists |
-| [`docs/ARCHITECTURE.md`](docs/ARCHITECTURE.md) | Crate layout, data flow, dependency direction |
-| [`docs/DATA-MODEL.md`](docs/DATA-MODEL.md) | The types: entities, edges, findings, `AuditResult` |
-| [`docs/SAS-PARSING.md`](docs/SAS-PARSING.md) | How the two-pass parser works, and why there's no full AST |
-| [`docs/RULES-CATALOG.md`](docs/RULES-CATALOG.md) | Every finding rule, what it catches, and its near-miss |
-| [`docs/TESTING.md`](docs/TESTING.md) | The test strategy — snapshots, property tests, fuzzing, golden graphs |
-| [`docs/DECISIONS.md`](docs/DECISIONS.md) | Design decisions in the order they were made, including the ones later reversed |
-| [`docs/GLOSSARY.md`](docs/GLOSSARY.md) | User-facing terms, defined once |
-| [`docs/RELEASING.md`](docs/RELEASING.md) | How a version gets from this repo onto someone else's machine — the checklist, the tag, what triggers what |
+| [Rules catalog](docs/RULES-CATALOG.md) | What each check looks for, and why |
+| [The report](docs/REPORT-PLAN.md) | What each screen shows and where it comes from |
+| [Data model](docs/DATA-MODEL.md) | How to read `audit.json` |
+| [Constraints](docs/CONSTRAINTS.md) | Why there is no network, no AI and no installer |
+| [Architecture](docs/ARCHITECTURE.md) | How the code is organised |
+| [SAS parsing](docs/SAS-PARSING.md) | How Klew reads SAS without running it |
+| [Testing](docs/TESTING.md) · [Fixtures](docs/FIXTURES.md) | How it is tested, and on what |
+| [Roadmap](docs/ROADMAP.md) | What is finished and what stands before 1.0 |
+| [Decisions](docs/DECISIONS.md) | What was chosen, reversed, and why |
+| [Glossary](docs/GLOSSARY.md) · [Releasing](docs/RELEASING.md) | Terms; how a version ships |
 
-Want to contribute? Start with [`CONTRIBUTING.md`](CONTRIBUTING.md).
+## Contributing
+
+The most useful thing you can send is a small, made-up SAS example that Klew
+reads wrongly. **Never attach real study code or data.** Start with
+[CONTRIBUTING.md](CONTRIBUTING.md).
 
 ## License
 

@@ -1,5 +1,4 @@
-//! Shared by `tests/seeds.rs` and `examples/materialize_seeds.rs`, which is
-//! why it lives in a `common` module rather than in either one.
+//! Reads the committed fuzz seeds for `tests/seeds.rs`.
 
 use std::path::PathBuf;
 

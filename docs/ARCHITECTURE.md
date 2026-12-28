@@ -16,7 +16,8 @@ klew/
 │   └── klew-cli/             # binary: `klew` — the only shipped front end
 ├── viewer/                   # plain JS + CSS, inlined into audit.html
 ├── fixtures/                 # SAS test corpora, written from scratch
-└── docs/                     # public-facing docs (README, CONTRIBUTING, ARCHITECTURE)
+├── fuzz/                     # cargo-fuzz targets, a workspace of their own
+└── docs/                     # these documents
 ```
 
 ## Dependency direction
@@ -24,7 +25,8 @@ klew/
 Strictly one-way. No cycles. Enforced by review and by the fact that a cycle won't compile.
 
 ```
-klew-lexer ──► klew-sas ──► klew-graph ──► klew-metrics ──► klew-findings ──► klew-report ──► klew-cli
+klew-lexer ──► klew-sas ──► klew-graph ──► klew-metrics ─┬─► klew-findings ─┬─► klew-cli
+                                                          └─► klew-report ───┘
 
                     klew-model  ◄── everything
 ```
@@ -74,7 +76,7 @@ Each stage consumes the previous stage's output and nothing else. This is what m
 
 **klew-graph** — Builds the `petgraph` structure from facts. Deduplicates datasets by normalized `LIB.NAME`. Resolves include and call edges against known entities. Provides lineage traversal (backward and forward), fan-in/fan-out, orphan detection, cycle detection via `tarjan_scc`, and topological ordering where acyclic.
 
-**klew-metrics** — Pure functions over facts and graph. Cyclomatic complexity, nesting depth, LOC and effective LOC, macro parameter counts, comment ratio, hardcoding density, staleness (file mtime, optional `git2`), duplication via normalized rolling-hash token windows, and the composite risk score with its component breakdown.
+**klew-metrics** — Pure functions over facts and graph. Cyclomatic complexity, nesting depth, LOC and effective LOC, macro parameter counts, comment ratio, hardcoding density, staleness (file modification time), duplication via normalized rolling-hash token windows, and the composite risk score with its component breakdown.
 
 **klew-findings** — A registry of `Rule` implementations. Each rule reads an `AnalysisContext` (graph + metrics + facts) and emits findings with severity, evidence, and locations. Finding text is generated from templates over structured evidence — never free prose. This is the extension point: new checks are new rules, not changes elsewhere.
 
@@ -94,34 +96,40 @@ pub struct ParsedFile {
 }
 
 // klew-findings extension point
-pub trait Rule {
+pub trait Rule: Send + Sync {
     fn id(&self) -> RuleId;
+    fn name(&self) -> &'static str;         // what the check is called on screen
+    fn looks_for(&self) -> &'static str;
     fn category(&self) -> FindingCategory;
-    fn evaluate(&self, ctx: &AnalysisContext) -> Vec<Finding>;
+    fn default_severity(&self) -> Severity;
+    fn evaluate(&self, context: &AnalysisContext) -> Vec<Draft>;
+    // …plus defaults: kind, aggregation, summary, enabled_by_default, cannot_check
 }
 ```
 
-`ParsedFile` is the most important boundary in the system. Freeze its shape before writing the graph builder, or the two will co-evolve into a tangle.
+A rule returns drafts. The registry gives them ids, applies severity overrides
+and suppressions, and merges occurrences into cards, so no rule can get those
+wrong. `cannot_check` lets a rule say why it did not run, which the report shows
+instead of a pass.
 
-## Concurrency
+`ParsedFile` is the most important boundary in the system. Its shape is frozen: change it deliberately, not as a side effect of graph work.
 
-File-level parsing is embarrassingly parallel — use `rayon` for the lexer and parser stages. Graph construction is sequential (shared mutable state, ordering matters for macro variable scoping). Metrics are parallel per entity. Duplication detection is a global pass.
+## Performance
 
-Do not parallelize prematurely. Get it correct single-threaded, measure, then parallelize the parse stage if needed. A 500-program study is not large by static-analysis standards.
+Everything runs on one thread. It has not needed more: on one development PC
+the 102-program `tuv001_study` takes about 0.1 seconds, and about 1,100 programs
+take 1.2 seconds. Measure before parallelizing; file-level parsing is the stage
+that would split cleanly.
 
-## Performance targets
-
-Not a primary goal, but the tool must feel usable:
+Targets, if a study ever gets near them:
 
 - 100 programs: under 2 seconds
 - 1,000 programs: under 20 seconds
-- 10,000 programs: under 5 minutes
-
-If a study exceeds these, profile before optimizing. Correctness first.
+- 10,000 programs: under 5 minutes (not yet measured)
 
 ## Error handling
 
 - `Result` everywhere in library crates; the CLI is the only place errors become messages
-- `thiserror` for library error types, `anyhow` acceptable in the CLI only
+- `thiserror` for error types
 - Parse problems are `ParseDiagnostic` values in the output, not `Err` returns — a broken file is data about the project, not a failure of the run
 - The only fatal errors: project path doesn't exist, output path unwritable

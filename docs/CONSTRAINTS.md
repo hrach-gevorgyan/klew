@@ -23,7 +23,7 @@ Any design that assumes otherwise is designing for a user who doesn't exist.
 
 No HTTP clients, no telemetry, no analytics, no update checks, no crash reporting, no license servers, no model downloads at runtime.
 
-**Enforcement:** networking crates (`reqwest`, `hyper`, `tokio` with net features, `ureq`) must not appear in any dependency tree. Audit transitive dependencies; if a useful crate pulls in networking, find another crate.
+**Enforcement:** networking crates (`reqwest`, `hyper`, `tokio` with net features, `ureq`) must not appear in any dependency tree, on any platform. CI fails the build if one does. If a useful crate pulls in networking, find another crate or hold it at a version that does not (D057).
 
 **Why it's absolute:** this is the single feature that makes the IT security conversation trivial. "It cannot phone home, here is the source" is a five-minute review. Anything else is a months-long review that may fail.
 
@@ -43,7 +43,7 @@ The user must be able to copy one file to their desktop and run it.
 
 ## C3 — No AI in the core
 
-The Community codebase contains no LLM inference, no model loading, no AI-generated text in output. All analysis is parsing, graph traversal, and arithmetic.
+The codebase contains no LLM inference, no model loading, no AI-generated text in output. All analysis is parsing, graph traversal, and arithmetic.
 
 **Why:** determinism is the product's credibility. A tool that tells a regulated industry "your lineage has a gap" must be able to prove it from the source, not assert it from a model. It also keeps the binary small, the runtime fast, and the security review simple.
 
@@ -62,7 +62,7 @@ The parser will encounter: files that don't compile, half-finished edits, machin
 - On any parse failure: record a diagnostic, skip to the next statement boundary, continue
 - The tool must produce a partial report rather than no report
 
-A crash on a customer's codebase is unrecoverable reputationally: they cannot send you the file that caused it.
+A crash on somebody's study is one you will never be able to reproduce: they cannot send you the file that caused it.
 
 ---
 
@@ -93,7 +93,8 @@ Provide a `--no-snippets` mode that omits source text from findings, for cases w
 ## C8 — Degrade gracefully
 
 Optional inputs must be genuinely optional:
-- No git repository → skip staleness/authorship metrics, don't fail
+- No file modification times → staleness is left out of the score, don't fail
+- No logs given → say so, never "no errors found"
 - No config file → documented defaults
 - Unreadable file → diagnostic, continue with the rest
 - Unknown PROC → record its name, extract nothing, don't error

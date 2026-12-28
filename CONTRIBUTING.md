@@ -1,9 +1,15 @@
 # Contributing to Klew
 
-This is a solo project with limited review bandwidth, working toward a v1.0
-release under the phased plan in [`docs/ROADMAP.md`](docs/ROADMAP.md). Small,
-well-scoped contributions are welcome; large unsolicited rewrites are not —
-open an issue first for anything bigger than a bug fix or a new rule.
+Klew is a draft maintained by one person. Small, well-scoped contributions are
+welcome. For anything bigger than a bug fix, open an issue first.
+
+**The most useful contribution is an example Klew gets wrong**: a few lines of
+made-up SAS, what Klew said, and what it should have said. You do not need to
+know Rust for that.
+
+> **Never paste or attach real study code, data, logs or paths**, in an issue, a
+> pull request or a screenshot. Klew's own report contains source code, so do not
+> attach one from a real study either. Rewrite the pattern with invented names.
 
 ## Before you write any code
 
@@ -39,7 +45,7 @@ next attempt starts from what the earlier ones got wrong, not from scratch.
 
 1. **No network.** No `reqwest`, `hyper`, `ureq`, `tokio` net features, no
    telemetry, no update checks. CI fails if a networking crate appears in
-   `cargo tree`.
+   `cargo tree` for any platform.
 2. **No AI/LLM in this codebase.** Analysis is parsing, graph traversal, and
    arithmetic. Finding text is template-generated from structured evidence.
 3. **No panics on user input.** No `unwrap()`, `expect()`, or panicking
@@ -63,8 +69,8 @@ cargo build --workspace
 cargo test --workspace
 ```
 
-Rust 1.83 or later (`rust-version` in the workspace `Cargo.toml`). No other
-setup — no Node, no Python, nothing to install beyond a Rust toolchain.
+Rust 1.89 or later (`rust-version` in the workspace `Cargo.toml`). Node is needed
+only to run the report's own test, `viewer/smoke.mjs`.
 
 Before sending a change, all of these need to be clean:
 
@@ -72,13 +78,16 @@ Before sending a change, all of these need to be clean:
 cargo fmt --check
 cargo clippy --workspace --all-targets -- -D warnings
 cargo test --workspace
-cargo tree | grep -E "reqwest|hyper|ureq|tokio" || echo "network clean"
-grep -rn "unwrap()\|expect(" crates/*/src --include=*.rs || echo "no panics"
+cargo tree --workspace --target all | grep -E "reqwest|hyper|ureq|tokio" || echo "network clean"
 ```
 
-The last two aren't stylistic — they're what CI checks, and what makes the
-"it cannot phone home, here is the proof" conversation with an IT reviewer a
-five-minute one instead of a months-long one.
+CI runs the same checks. The last one is what makes the "it cannot phone home,
+here is the proof" conversation with an IT reviewer a five-minute one.
+
+If you touched `viewer/`, also follow
+[`viewer/README.md`](viewer/README.md#verifying-a-change), and open the report
+and look at it. CI does not check for `unwrap()` or `expect()` on user input;
+reviewers do.
 
 ## Tests come with the change, not after it
 
@@ -125,7 +134,7 @@ roundtrip invariant, `cargo-fuzz` for the lexer and parser
 - Comment *why*, never *what*. A SAS quirk that looks like a bug, a deviation
   from a spec doc, a non-obvious algorithm choice — comment those. Don't
   restate what the code already says through its names.
-- `thiserror` in library crates; `anyhow` only in `klew-cli`. Parse problems
+- `thiserror` for error types. Parse problems
   are `ParseDiagnostic` values in the output, not `Err` — a broken file is
   data about the project, not a failed run.
 - Newtypes for IDs (`FileId`, `EntityId`) — never a bare `u32` across an API

@@ -104,3 +104,16 @@ a partial result, and never crash (`CONSTRAINTS.md` C4).
 
 The point of this project is not extraction accuracy. It is that a run over it
 finishes and produces a report.
+
+## `abc001_study/` — realistic size
+
+Fifty-one programs with the comment density, program length and structure of a
+working study, so thresholds are set against something other than a toy. See
+[its README](abc001_study/README.md).
+
+## `tuv001_study/` — a whole study
+
+A complete made-up Phase III oncology trial, protocol through submission
+package: 102 programs, logs, outputs, QC and a declared `klew.toml`. Every rule
+fires on it, each for a reason a clinical programmer would recognise. See
+[its README](tuv001_study/README.md).

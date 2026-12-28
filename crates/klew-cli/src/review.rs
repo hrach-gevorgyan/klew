@@ -70,11 +70,9 @@ impl ReviewRecord {
 
     /// Reads the decisions out of a report somebody has reviewed.
     ///
-    /// This is the normal path. A reviewer opens `audit.html`, closes findings,
-    /// presses Save, and hands on a report — one file, the way a P21 report is
-    /// one file. Nobody should have to know a review record exists, so the next
-    /// run reads it out of the report rather than asking for a JSON beside the
-    /// study.
+    /// The fallback, not the normal path: review happens in `audit.xlsx`
+    /// (D053). A report copied without its workbook still carries the decisions
+    /// it was built with, so the next run reads them from here.
     ///
     /// Scanned for rather than parsed as HTML: the block is written by
     /// `klew-report` with a known id, and pulling one script's text out by

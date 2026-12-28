@@ -10,16 +10,12 @@ phone home" should not need a dependency tree and a bundler to produce its own
 report, and a contributor should need only `cargo`. The cost is that layout is
 hand-written rather than borrowed.
 
-## The graph is layered, not force-directed
+## The pipeline is drawn in columns
 
-Lineage has a direction — raw feeds SDTM feeds ADaM feeds output — and a force
-simulation throws that away, which is what makes those pictures unreadable at
-any real size. Layers come from longest-path depth, then one barycentre sweep
-orders nodes within each layer to cut crossings. On `messy_study` that is 81
-nodes in 6 layers rather than a hairball.
-
-Cycles are handled by stopping the depth recursion when it revisits a node:
-circular dependencies are real, and `RISK003` reports them separately.
+Data moves one way — collected, SDTM, ADaM, results — so the diagram has one
+column per stage and the position says the stage. A few barycentre sweeps order
+each column to reduce crossing lines. It is inline SVG written by hand, because
+the report must open with the network off.
 
 ## What the viewer refuses to do
 
@@ -29,13 +25,16 @@ than one that declines to draw.
 
 ## Verifying a change
 
-There is no test runner for the JavaScript. After editing:
-
-```
-node --check viewer/app.js
-cargo test -p klew-report
-cargo run -p klew-cli --bin klew -- audit fixtures/projects/messy_study --output-dir /tmp/r
+```bash
+cargo run -p klew-cli -- audit fixtures/projects/tuv001_study \
+  --logs fixtures/projects/tuv001_study/output/logs --output-dir klew-report
+node viewer/smoke.mjs klew-report/audit.json
 ```
 
-then open `/tmp/r/audit.html` from disk with the network off, and check the
-four tabs render, the filters work, and the lineage graph draws.
+`smoke.mjs` renders every menu under a stub DOM and fails on anything that
+throws, links to the wrong code, or contradicts the data. It needs Node and
+nothing else. Run it on `clean_study` and `broken_study` too; they exercise the
+empty and degraded paths.
+
+**Then open the report and look at it.** The harness cannot see overlapping text
+or a column that is cut off, and those have shipped before.

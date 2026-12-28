@@ -32,7 +32,8 @@ to be re-run, and which deliverables could move. Names are matched without
 regard to case, and a bare member name matches any library.
 
 AUDIT OPTIONS:
-    --output-dir <dir>  where to write audit.json and audit.html (default: .)
+    --output-dir <dir>  where to write audit.html, audit.xlsx and audit.json
+                        (default: .)
     --no-snippets       omit source text from the report, keeping spans, for
                         when the report travels under looser controls than
                         the code it describes
@@ -40,17 +41,15 @@ AUDIT OPTIONS:
                         without it Klew reports that no logs were given,
                         never that no errors were found
     --now <unix>        fix the clock, for a reproducible run
-    --review <file>     a report somebody has reviewed, to carry its decisions
-                        forward. Without it, an audit.html already in the
-                        output folder is used, so re-running never loses a
-                        decision
+    --review <file>     a reviewed audit.xlsx, to carry its decisions forward.
+                        Without it, the newest one already in the output
+                        folder is used, so re-running never loses a decision
 
-Open the report and set a finding to In review or Closed as you work through
-them, then press Save report. The decisions are stored inside the report
-itself — there is no file to keep beside the study — and the next run reads
-them back out of it. Closing needs a reason, who closed it and when; a close
-with no rationale is refused. Closed findings stay in the report, marked as
-closed: they are never hidden, and only they come out of the count.
+Review in the workbook: open audit.xlsx, set a finding to In review or Closed,
+and save it. The next run into the same folder reads the decisions back.
+Closing needs a reason; a close with no rationale is refused. Closed findings
+stay in the report, marked as closed: they are never hidden, and only they
+come out of the count.
 
 HOW MUCH IS READ
     Every .sas under the study, by default. Nothing is missed, and an archive
@@ -443,7 +442,7 @@ fn audit_command(args: &[String]) -> Result<(), String> {
             "--review" => {
                 i += 1;
                 review_from = Some(PathBuf::from(
-                    args.get(i).ok_or("--review needs a reviewed audit.html")?,
+                    args.get(i).ok_or("--review needs a reviewed audit.xlsx")?,
                 ));
             }
             "--now" => {

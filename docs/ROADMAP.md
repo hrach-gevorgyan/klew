@@ -1,5 +1,23 @@
 # ROADMAP
 
+**Where it stands**
+
+| Phase | | Status |
+|---|---|---|
+| 0–7 | Foundation, lexer, parser, facts, graph, metrics, findings, report | Built |
+| 8 | v1.0 release | **Not met.** Klew is a draft |
+
+What Phase 8 still needs: a run on a genuine study by somebody permitted to do
+it, one person other than the author using it without help, and the fixtures
+executed in real SAS. Two known gaps in the analysis also come first: `WORK`
+datasets are matched by name across unrelated programs, and QC coverage is
+matched by dataset name only.
+
+The phases below are the plan as it was written. Where the build went another
+way, `DECISIONS.md` says why.
+
+---
+
 Phases with hard acceptance gates. **Do not start a phase until the previous gate is met.** The gates exist because each stage's output is the next stage's input — building on an unverified foundation means debugging two layers at once.
 
 ---
@@ -14,7 +32,7 @@ Phases with hard acceptance gates. **Do not start a phase until the previous gat
 - `cargo build --workspace` and `cargo clippy` clean
 - Every model type round-trips through JSON in tests
 - `schema_version` set to `0.1.0`
-- Fixture corpus: at least 10 sanitized programs covering the ugly cases
+- Fixture corpus: at least 10 programs, written from scratch, covering the ugly cases
 - No networking crate anywhere in `cargo tree`
 
 **Risk tier:** `[SAFE]` — pure type definitions.
@@ -86,13 +104,13 @@ Phases with hard acceptance gates. **Do not start a phase until the previous gat
 
 ## Phase 5 — Metrics
 
-**Build:** `klew-metrics`. Complexity, nesting, LOC, comment ratio, hardcoding density, staleness (mtime, optional `git2`), duplication via normalized rolling hash, composite risk score with components.
+**Build:** `klew-metrics`. Complexity, nesting, LOC, comment ratio, hardcoding density, staleness (mtime), duplication via normalized rolling hash, composite risk score with components.
 
 **Gate:**
 - Metric functions unit-tested against hand-computed values
 - Duplication threshold calibrated against real fixtures — boilerplate headers must not dominate results
 - Risk score components always populated, weights loaded from config
-- Graceful degradation verified: no git present, no mtime available
+- Graceful degradation verified: no mtime available
 
 **Risk tier:** `[SAFE]` for metric math, `[REVIEW]` for duplication detection.
 
@@ -106,7 +124,7 @@ Phases with hard acceptance gates. **Do not start a phase until the previous gat
 - Every rule has a positive fixture and a near-miss negative fixture
 - Detail text deterministic — snapshot tested
 - No rule produces a finding without a `SourceSpan`
-- False positive rate acceptable on a real project: run against an actual sanitized study and review every finding by hand. If more than ~20% are noise, tune before proceeding.
+- False positive rate acceptable on a real project: run against a realistic study and review every finding by hand. If more than ~20% are noise, tune before proceeding.
 
 **Risk tier:** `[REVIEW]`
 
@@ -114,7 +132,7 @@ Phases with hard acceptance gates. **Do not start a phase until the previous gat
 
 ## Phase 7 — Report
 
-**Build:** `klew-report` (JSON + self-contained HTML), `viewer/` Svelte + D3 bundle, `klew-cli`.
+**Build:** `klew-report` (JSON + self-contained HTML), `viewer/`, `klew-cli`.
 
 **Viewer sections:** project summary with resolution coverage, findings table filterable by severity and category, interactive dependency graph, lineage explorer, per-program drill-down with risk component breakdown.
 
@@ -135,7 +153,7 @@ Phases with hard acceptance gates. **Do not start a phase until the previous gat
 **Build:** README, CONTRIBUTING, LICENSE, public architecture docs, Windows/Linux/macOS release binaries, install-free distribution.
 
 **Gate — the real one:**
-- Run Klew against a genuine (sanitized) study and produce a report you would show a colleague without apologizing for it
+- Run Klew against a genuine study, on a machine allowed to hold it, and produce a report you would show a colleague without apologizing for it
 - Someone other than you runs it successfully with no help
 - It surfaces at least one thing about that project that wasn't already known
 - Zero crashes across every fixture and every real project tested
@@ -165,5 +183,3 @@ Several of these are good ideas. None belongs in v1.
 ## Sequencing note
 
 Phases 0–3 are roughly two-thirds of the total effort and produce nothing visible. This is the point where a project like this usually gets abandoned or short-cut. The parser is the product; a beautiful report over unreliable facts is worthless.
-
-Suggested motivation hedge: after Phase 4, build a throwaway `klew graph --format mermaid` command. It's an hour of work and gives you something to look at, which makes Phases 5–7 much easier to push through.
