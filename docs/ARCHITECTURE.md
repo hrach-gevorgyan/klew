@@ -14,8 +14,8 @@ klew/
 │   ├── klew-findings/        # rule registry: facts → findings
 │   ├── klew-report/          # JSON + self-contained HTML + review workbook
 │   └── klew-cli/             # binary: `klew` — the only shipped front end
-├── viewer/                   # Svelte + D3 report bundle
-├── fixtures/                 # sanitized SAS test corpora
+├── viewer/                   # plain JS + CSS, inlined into audit.html
+├── fixtures/                 # SAS test corpora, written from scratch
 └── docs/                     # public-facing docs (README, CONTRIBUTING, ARCHITECTURE)
 ```
 

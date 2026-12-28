@@ -866,7 +866,7 @@ an unrelated computation, all `%include`d into one session by
 `%include` turns into a silently wrong number tomorrow — the risk
 `program_run_order()` exists to name. Fixed in the fixture, not papered
 over: `pgm/adam/adex.sas`'s `work.exsum` (the original collision, present
-since the very first commit of this study, `git show aa4e951`), then
+since the very first commit of this study), then
 `work.baseline` across `adeg.sas`/`adlb.sas`/`advs.sas`, `work.rs_bicr`
 between `adrs.sas` and `sdtm/rs.sas`, and `work.pfs`/`work.os`/`work.dor`/
 `work.logrank`/`work.hr`/`work.deaths`/`work.subj_pt`/`work.pt_n` across

@@ -278,6 +278,29 @@ function run(path) {
     walkChecks(found.main);
   }
 
+  // A dataset something here writes was not built outside the study.
+  //
+  // ADAM.ADAE was reported that way because its producer is the first program
+  // in the study, entity 0, and the card tested the id for truthiness. Every
+  // other row was right, so it read as a fact about ADAE.
+  const kindOf = new Map((data.entities ?? []).map((e) => [e.id, e]));
+  const writtenHere = new Set(
+    (data.edges ?? [])
+      .filter((e) => e.kind === "Writes" && kindOf.get(e.from)?.kind === "Program")
+      .map((e) => String(kindOf.get(e.to)?.name).toLowerCase())
+  );
+  const walkFlows = (node) => {
+    if (classOf(node).split(" ").includes("flow")) {
+      const texts = everyText(node, []);
+      if (texts.includes("built outside this study")) {
+        const name = texts.find((t) => writtenHere.has(t.toLowerCase()));
+        if (name) failures.push(`${name} is written here and shown as built outside this study`);
+      }
+    }
+    for (const child of node?.children ?? []) walkFlows(child);
+  };
+  walkFlows(found.main);
+
   // A row's code must be the code at that row's line.
   //
   // The snippet was captured once per finding, from its first location, while

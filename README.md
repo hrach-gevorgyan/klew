@@ -4,6 +4,12 @@ Local-first static analysis for clinical programming codebases written in SAS.
 
 **Pinnacle 21 checks your data. Klew checks your code.**
 
+> **Draft — not a finished release.** Klew is a work in progress, published so
+> it can be read and tried. It has only been run against the synthetic studies
+> in [`fixtures/`](fixtures), the test programs have never been executed in a
+> real SAS session, and output, rules and the JSON format can still change.
+> Do not rely on it as validation evidence.
+
 A *clew* is Ariadne's thread — what traces you back out of a labyrinth, and the
 origin of the word "clue." SAS's macro layer makes a codebase into exactly that
 kind of maze: the text on disk is not the code that runs, and tracing a dataset
@@ -73,9 +79,9 @@ cargo build --release -p klew-cli
 Requires Rust 1.83 or later. No other dependencies — the whole workspace
 builds with `cargo build`, nothing to configure first.
 
-**Prebuilt binaries** for Windows, Linux, and macOS are built by
-[`.github/workflows/release.yml`](.github/workflows/release.yml) on every
-tagged release and published to the repo's Releases page.
+**Prebuilt binaries** are not published while Klew is a draft.
+[`.github/workflows/release.yml`](.github/workflows/release.yml) builds them
+for Windows, Linux, and macOS once a version is tagged.
 
 ## Quick start
 
@@ -114,7 +120,7 @@ letting it guess.
 ## Project status
 
 Phases 0 through 7 — lexer, parser, lineage graph, metrics, all 42 findings
-rules, and the report itself — are done: 625+ tests across the workspace,
+rules, and the report itself — are implemented: 640+ tests across the workspace,
 fuzz targets on both the lexer and the parser, clippy clean, zero panics on
 any code path that touches parsed input. Phase 8 (packaging for a v1.0
 release) is in progress. The full gated plan, with what "done" means for each

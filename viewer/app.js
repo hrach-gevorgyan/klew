@@ -1018,8 +1018,7 @@
     var name = checkName(f.rule);
     // These match the rule *display names* set by each rule's name(), which
     // read the study-facing catalogue text, not the stable rule id — a rule
-    // rename (commit 7f37371, "Names a statistical programmer reads without
-    // translating") silently desynced this list from every name it renamed,
+    // rename silently desynced this list from every name it renamed once,
     // so every finding it used to catch fell through to band 4. Checked
     // against `crates/klew-findings/src/rules/*.rs` name() text directly.
     var wrongNumber = [
@@ -2825,7 +2824,8 @@
 
     host.appendChild(
       el("div", { class: "flow-from" }, [
-        row.producer
+        // Compared with null: the first program in a study is entity 0.
+        row.producer !== null
           ? entityLink(byId[row.producer])
           : el("span", { class: "muted", text: "built outside this study" }),
       ])
@@ -2925,7 +2925,7 @@
     };
 
     (edgesTo[key] || []).forEach(function (edge) {
-      if (edge.kind === "Writes" && !row.producer) row.producer = edge.from;
+      if (edge.kind === "Writes" && row.producer === null) row.producer = edge.from;
     });
 
     checkers.forEach(function (id) {

@@ -16,7 +16,7 @@ version = "0.1.0"
 edition = "2021"
 rust-version = "1.83"
 license-file = "LICENSE"
-repository = "https://github.com/klew-analysis/klew"
+repository = "https://github.com/hrach-gevorgyan/klew"
 
 [workspace.dependencies]
 klew-model = { path = "crates/klew-model" }
