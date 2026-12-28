@@ -230,14 +230,13 @@ What the corpus covers:
 
 ## CI
 
-`.github/workflows/ci.yml` runs on every push to `main` and every pull request,
-on Linux and Windows: formatting, clippy, the whole test suite, the networking
-ban for every platform (constraint C1), and the viewer harness against every
-study. A second job builds with the oldest Rust version `Cargo.toml` promises.
+`ci.yml` runs on every push to `main` and every pull request, on Linux and
+Windows: formatting, clippy, the whole test suite, the networking ban for every
+platform (constraint C1), and the viewer harness against every study. A second
+job builds with the oldest Rust version `Cargo.toml` promises. A release has to
+pass the same workflow, and then each built binary audits a study.
 
-`.github/workflows/fuzz.yml` runs both fuzz targets nightly for ten minutes each.
-
-Before a release, also run `cargo audit` and `./scripts/shipped-crates.sh`.
+The other workflows are listed in [RELEASING.md](RELEASING.md#the-workflows).
 
 ---
 

@@ -1,10 +1,13 @@
 # The checks CONTRIBUTING.md asks for, on every push and pull request.
-name: ci
+# release.yml calls this file too, so a release passes exactly the same gate.
+name: CI
 
 on:
   push:
     branches: [main]
   pull_request:
+  workflow_call:
+  workflow_dispatch:
 
 permissions:
   contents: read
@@ -20,21 +23,41 @@ jobs:
       run:
         shell: bash
     steps:
-      - uses: actions/checkout@v7
-      - uses: dtolnay/rust-toolchain@stable
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1  # v7
         with:
+          persist-credentials: false
+
+      - uses: dtolnay/rust-toolchain@e3de266d830a87de7ef0d2a8fd0427848d6e58f1  # stable
+        with:
+          toolchain: stable
           components: clippy, rustfmt
+
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce  # v7
+        with:
+          node-version: '26'
+
+      - uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9  # v6
+        with:
+          path: |
+            ~/.cargo/registry
+            ~/.cargo/git
+            target
+          key: ${{ runner.os }}-cargo-${{ hashFiles('Cargo.lock') }}
+          restore-keys: ${{ runner.os }}-cargo-
 
       - run: cargo fmt --check
       - run: cargo clippy --workspace --all-targets --locked -- -D warnings
       - run: cargo test --workspace --locked
 
       # CONSTRAINTS.md C1. Every target, so a crate that only one platform
-      # pulls in is still caught.
+      # pulls in is still caught (D057).
       - name: No networking crate in the dependency tree
         run: |
           cargo tree --workspace --target all --locked > tree.txt
-          if grep -E "reqwest|hyper|ureq|tokio" tree.txt; then exit 1; fi
+          if grep -E "reqwest|hyper|ureq|tokio" tree.txt; then
+            echo "::error::A networking crate is in the dependency tree."
+            exit 1
+          fi
 
       # Nothing in the Rust suite runs the report's JavaScript.
       - name: Every report screen renders
@@ -46,9 +69,14 @@ jobs:
           done
 
   # The oldest compiler Cargo.toml promises.
-  msrv:
+  oldest-rust:
     runs-on: ubuntu-latest
     steps:
-      - uses: actions/checkout@v7
-      - uses: dtolnay/rust-toolchain@1.89
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1  # v7
+        with:
+          persist-credentials: false
+
+      - uses: dtolnay/rust-toolchain@e3de266d830a87de7ef0d2a8fd0427848d6e58f1  # stable
+        with:
+          toolchain: '1.89'
       - run: cargo build --workspace --locked

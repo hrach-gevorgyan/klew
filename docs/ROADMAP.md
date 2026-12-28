@@ -148,7 +148,7 @@ Phases with hard acceptance gates. **Do not start a phase until the previous gat
 
 ## Phase 8 — v1.0 release
 
-**Build:** README, CONTRIBUTING, LICENSE, public architecture docs, Windows/Linux/macOS release binaries, install-free distribution.
+**Build:** README, CONTRIBUTING, LICENSE, public architecture docs, Windows/Linux/macOS release binaries, install-free distribution. *(Written. No release has been published.)*
 
 **Gate — the real one:**
 - Run Klew against a genuine study, on a machine allowed to hold it, and produce a report you would show a colleague without apologizing for it

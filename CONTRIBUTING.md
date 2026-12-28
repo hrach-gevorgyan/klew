@@ -11,6 +11,9 @@ know Rust for that.
 > pull request or a screenshot. Klew's own report contains source code, so do not
 > attach one from a real study either. Rewrite the pattern with invented names.
 
+By taking part you agree to the [code of conduct](CODE_OF_CONDUCT.md). Security
+problems go through [SECURITY.md](SECURITY.md), not an issue.
+
 ## Before you write any code
 
 Read [`docs/CONSTRAINTS.md`](docs/CONSTRAINTS.md) first. It's short, and every
@@ -159,3 +162,19 @@ paths, or company names. Every fixture under `fixtures/` is written from
 scratch for the shape it needs to exercise — never sanitized from a real
 file, because sanitization is exactly the kind of thing that misses one
 field.
+
+## Your contribution and the license
+
+Klew is free to use and not free to sell, and its author offers paid licenses to
+people who want to sell it ([LICENSE](LICENSE)). For that to work, the author
+must be able to license all of the code. So by sending a contribution you
+confirm that:
+
+- you wrote it, or have the right to submit it, and your employer does not own it
+  or has agreed;
+- you keep your copyright, and give Hrach Gevorgyan a permanent, worldwide,
+  royalty-free right to use, change and distribute it as part of Klew under any
+  license, including paid ones;
+- you are not owed payment for it.
+
+If that does not suit you, an issue describing the problem is just as welcome.

@@ -1,0 +1,25 @@
+version: 2
+
+# Grouped and monthly: one pull request that gets read beats six that do not.
+# Security updates are separate and still open at once.
+updates:
+  - package-ecosystem: "cargo"
+    directories: ["/", "/fuzz"]
+    schedule:
+      interval: "monthly"
+    open-pull-requests-limit: 5
+    groups:
+      cargo-minor-and-patch:
+        patterns: ["*"]
+        update-types: ["minor", "patch"]
+    ignore:
+      # Held at 0.3.105: later versions depend on tokio (docs/DECISIONS.md D057).
+      - dependency-name: "js-sys"
+
+  - package-ecosystem: "github-actions"
+    directory: "/"
+    schedule:
+      interval: "monthly"
+    groups:
+      github-actions:
+        patterns: ["*"]

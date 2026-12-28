@@ -10,7 +10,7 @@
 # builds up over time instead of restarting from the committed seed corpus
 # (fuzz/corpus is gitignored - CLAUDE.md: fixtures are written from scratch,
 # a generated corpus is not a fixture) every single time.
-name: fuzz
+name: Fuzz
 
 on:
   schedule:
@@ -21,6 +21,9 @@ on:
         description: "-max_total_time per target"
         default: "600"
 
+permissions:
+  contents: read
+
 jobs:
   fuzz:
     runs-on: ubuntu-latest
@@ -29,16 +32,20 @@ jobs:
       matrix:
         target: [fuzz_lexer, fuzz_parser]
     steps:
-      - uses: actions/checkout@v7
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1  # v7
+        with:
+          persist-credentials: false
 
-      - uses: dtolnay/rust-toolchain@nightly
+      - uses: dtolnay/rust-toolchain@e3de266d830a87de7ef0d2a8fd0427848d6e58f1  # stable
+        with:
+          toolchain: nightly
 
       - run: cargo install cargo-fuzz --locked
 
       # Keyed per run so a save always happens at the end; restore-keys pulls
       # the most recent previous corpus to seed from, so this is cumulative
       # rather than starting cold every night.
-      - uses: actions/cache@v6
+      - uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9  # v6
         with:
           path: fuzz/corpus/${{ matrix.target }}
           key: fuzz-corpus-${{ matrix.target }}-${{ github.run_id }}
@@ -55,7 +62,7 @@ jobs:
       # input. The fix is committing the failing input under
       # fixtures/parser/regressions/ (fuzz_parser.rs's own doc comment) and
       # fixing the parser - not adjusting this workflow.
-      - uses: actions/upload-artifact@v7
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9  # v7
         if: failure()
         with:
           name: fuzz-crash-${{ matrix.target }}

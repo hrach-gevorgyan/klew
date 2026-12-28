@@ -8,6 +8,7 @@ back to raw data, which QC program was copied from the code it is meant to
 check, and what has to run again when a dataset changes.
 
 One command. One offline HTML report. No SAS session, no network, no AI.
+Free to use, including at work.
 
 ```bash
 klew audit path/to/study
@@ -15,9 +16,10 @@ klew audit path/to/study
 
 ![The Klew worklist: every check that ran, worst first](docs/images/issues.png)
 
-> **Draft — not a finished release.** Klew has only been run against the
-> synthetic studies in [`fixtures/`](fixtures), and those programs have never
-> been executed in a real SAS session. Rules, output and the JSON format
+> **Draft — not a finished release.** Klew has been built against the
+> made-up studies in [`fixtures/`](fixtures), which have never been executed in a
+> real SAS session, and tried on some old public PHUSE code. Never on a live
+> study. Rules, output and the JSON format
 > can still change. Do not use it as validation evidence. See
 > [Known limitations](#known-limitations).
 
@@ -102,7 +104,8 @@ Then open `klew-report/audit.html`.
 
 To keep the binary, run `cargo build --release -p klew-cli`. It is one file of
 about 5 MB, `target/release/klew` (`klew.exe` on Windows), with nothing to
-install beside it. Prebuilt downloads are not published while Klew is a draft.
+install beside it. Once a version is released, ready-made files for Windows,
+Linux and macOS are on the [Releases page](https://github.com/hrach-gevorgyan/klew/releases).
 
 ## Using it on a study
 
@@ -151,8 +154,8 @@ second for 1,000 programs, on one development PC.
 
 Read these before trusting an answer.
 
-- **Never proven on a real study.** The test studies are synthetic. Expected
-  results were written by reading the SAS, not by running it.
+- **Never proven on a live study.** The test studies are made up, and their
+  expected results were written by reading the SAS, not by running it.
 - **`klew impact` errs towards too many.** Where Klew cannot rule out that a
   temporary dataset came from another program, it keeps the link.
 - **QC coverage means "somebody compares it", not "all of it".** A check that
@@ -176,6 +179,8 @@ Read these before trusting an answer.
 | [Roadmap](docs/ROADMAP.md) | What is finished and what stands before 1.0 |
 | [Decisions](docs/DECISIONS.md) | What was chosen, reversed, and why |
 | [Glossary](docs/GLOSSARY.md) · [Releasing](docs/RELEASING.md) | Terms; how a version ships |
+| [Changelog](CHANGELOG.md) · [Security](SECURITY.md) | What changed; how to report a problem privately |
+| [Getting help](SUPPORT.md) · [Code of conduct](CODE_OF_CONDUCT.md) | Where to ask; how to behave |
 
 ## Contributing
 
@@ -185,4 +190,22 @@ reads wrongly. **Never attach real study code or data.** Start with
 
 ## License
 
-Free to use, not to sell: see [LICENSE](LICENSE).
+**Klew © 2026 [Hrach Gevorgyan](https://github.com/hrach-gevorgyan).** Free to
+use, not to sell.
+
+| You may | You may not, without a paid agreement |
+|---|---|
+| Use it for free, at home or at a company, on your own studies | Sell Klew, or a modified version of it |
+| Read, copy and change the code | Sell a product or hosted service built on it |
+| Share it, with the author's name and license kept | Charge others for a service that is mostly Klew |
+
+The author's name must stay visible in every copy, in anything built from Klew,
+and on the reports it produces. The findings in a report belong to you.
+
+Want to sell something based on Klew? [Open a "Paid license"
+issue](https://github.com/hrach-gevorgyan/klew/issues/new/choose) and say only
+that you would like to talk.
+
+The [LICENSE](LICENSE) file is what counts: MIT terms with the Commons Clause and
+an attribution condition. That makes Klew *source-available*, not "open source"
+in the strict sense.
