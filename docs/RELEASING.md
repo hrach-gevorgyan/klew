@@ -2,8 +2,6 @@
 
 How a version of Klew gets from this repository to somebody else's machine.
 
-> Klew is a draft. Nothing is released yet.
-
 ---
 
 ## In one sentence

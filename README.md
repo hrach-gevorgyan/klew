@@ -98,8 +98,12 @@ QC program is just a copy of the code it checks.
 
 ## Try it
 
-You need [Rust](https://rustup.rs) 1.89 or later. A whole made-up Phase III study
-is included, so there is something to look at in two minutes.
+**Ready-made:** download the file for Windows, Linux or macOS from
+[Releases](https://github.com/hrach-gevorgyan/klew/releases), unpack it, and run
+`klew audit my_study`.
+
+**From source,** with [Rust](https://rustup.rs) 1.89 or later. A whole made-up Phase
+III study is included, so there is something to look at in two minutes.
 
 ```bash
 git clone https://github.com/hrach-gevorgyan/klew.git

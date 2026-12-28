@@ -365,7 +365,7 @@ dependencies = [
 
 [[package]]
 name = "klew-cli"
-version = "0.1.0"
+version = "0.2.0"
 dependencies = [
  "calamine",
  "klew-findings",
@@ -384,7 +384,7 @@ dependencies = [
 
 [[package]]
 name = "klew-findings"
-version = "0.1.0"
+version = "0.2.0"
 dependencies = [
  "insta",
  "klew-graph",
@@ -396,7 +396,7 @@ dependencies = [
 
 [[package]]
 name = "klew-graph"
-version = "0.1.0"
+version = "0.2.0"
 dependencies = [
  "klew-lexer",
  "klew-model",
@@ -408,7 +408,7 @@ dependencies = [
 
 [[package]]
 name = "klew-lexer"
-version = "0.1.0"
+version = "0.2.0"
 dependencies = [
  "insta",
  "klew-model",
@@ -417,7 +417,7 @@ dependencies = [
 
 [[package]]
 name = "klew-metrics"
-version = "0.1.0"
+version = "0.2.0"
 dependencies = [
  "klew-graph",
  "klew-lexer",
@@ -427,7 +427,7 @@ dependencies = [
 
 [[package]]
 name = "klew-model"
-version = "0.1.0"
+version = "0.2.0"
 dependencies = [
  "serde",
  "serde_json",
@@ -435,7 +435,7 @@ dependencies = [
 
 [[package]]
 name = "klew-report"
-version = "0.1.0"
+version = "0.2.0"
 dependencies = [
  "calamine",
  "klew-graph",
@@ -449,7 +449,7 @@ dependencies = [
 
 [[package]]
 name = "klew-sas"
-version = "0.1.0"
+version = "0.2.0"
 dependencies = [
  "klew-lexer",
  "klew-model",
