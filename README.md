@@ -164,12 +164,12 @@ Klew is a **draft**. Know its limits:
 ## Read more
 
 [Every check](docs/RULES-CATALOG.md) ·
-[The report](docs/REPORT-PLAN.md) ·
+[The report](docs/REPORT.md) ·
+[The sample study](fixtures/projects/tuv001_study/README.md) ·
 [JSON format](docs/DATA-MODEL.md) ·
 [How it works](docs/ARCHITECTURE.md) ·
-[Why it works that way](docs/DECISIONS.md) ·
 [Roadmap](docs/ROADMAP.md) ·
-[Changelog](CHANGELOG.md)
+[All documents](docs/README.md)
 
 **Found something it gets wrong?** That is the best thing you can send. A few
 lines of made-up SAS are enough, and never real study code:

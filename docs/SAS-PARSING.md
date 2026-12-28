@@ -1,6 +1,6 @@
 # SAS PARSING
 
-The highest-risk part of Klew. Read this before writing any parser code.
+How Klew finds facts in SAS without running it. This is the highest-risk part of Klew: read it before changing the parser.
 
 ---
 
@@ -53,8 +53,6 @@ Recognize:
 
 **Unterminated steps:** SAS itself allows a `data` step to be implicitly terminated by the next `data` or `proc`. Handle this — missing `run;` is common in real code. Emit `MissingStepTerminator` and close the block at the next step start.
 
-**Done when:** every macro definition and every step boundary in the fixture corpus is correctly identified, verified against a hand-written expectations file.
-
 ---
 
 ## Pass 2 — Fact extraction
@@ -73,7 +71,7 @@ Per block kind, extract only what the graph needs.
 ### Proc steps
 
 - **Proc name** — always recorded, even if unknown.
-- **Known options table** — a per-proc map of option names that carry datasets: `data=`, `out=`, `outdata=`, `base=`, `table=`. Build this incrementally, starting with the procs that dominate clinical code: `SORT`, `FREQ`, `MEANS`, `SUMMARY`, `TRANSPOSE`, `SQL`, `REPORT`, `PRINT`, `DATASETS`, `FORMAT`, `COMPARE`, `TABULATE`, `UNIVARIATE`, `LIFETEST`, `MIXED`, `LOGISTIC`.
+- **Known options table** — a per-proc map of option names that carry datasets: `data=`, `out=`, `outdata=`, `base=`, `table=`. Known today: `SORT`, `FREQ`, `MEANS`, `SUMMARY`, `TRANSPOSE`, `SQL`, `REPORT`, `PRINT`, `DATASETS`, `FORMAT`, `COMPARE`, `TABULATE`, `UNIVARIATE`, `APPEND`, `CONTENTS`, `EXPORT`, `IMPORT`, `PRINTTO`.
 - **Unknown proc** — record the name, extract `data=`/`out=` if present, emit `UnknownConstruct` diagnostic, continue.
 
 ### PROC SQL
@@ -112,7 +110,7 @@ A scoped symbol table walked in source order.
 | Value from `%sysfunc` / `%eval` | `Unresolvable { SysfuncComputed }` |
 | `%let` inside `%if` | `Unresolvable { ConditionalAssignment }` |
 
-**Explicitly out of scope for v1:** evaluating `%if` conditions, `%do` loop expansion, `&&double.&resolution`, macro-generated macro names. All yield `Unresolvable` with an appropriate reason.
+**Not attempted:** evaluating `%if` conditions, `%do` loop expansion, `&&double.&resolution`, macro-generated macro names. All yield `Unresolvable` with an appropriate reason.
 
 **Name assembly:** `&lib..adsl` — note the double dot, where the first terminates the variable and the second is literal. If `lib` resolves to `raw`, the dataset is `RAW.ADSL` with `ResolvedMacroVar`. If not, `PartiallyResolved { known_part: ".ADSL" }`.
 
@@ -125,39 +123,33 @@ A scoped symbol table walked in source order.
 Never abort a file. Never abort the run. A file that fails entirely still contributes a diagnostic and a `Program` entity — the fact that a program is unparseable is itself information about the project.
 
 **Guards:**
-- Recursion depth limit (default 100) → `RecursionLimitReached`
-- Maximum token count per file → truncate with a diagnostic rather than exhausting memory
+- Nesting stops at 100 levels, and `%include` at 32 → `RecursionLimitReached`
+- A file stops at 4 million tokens, with a diagnostic, rather than exhausting memory
 - Encoding fallback: try UTF-8, fall back to Latin-1, emit `EncodingFallback`
 
 ---
 
-## Acceptance criteria
+## What must stay true
 
-**Lexer (Phase 1):**
-- Zero panics across the fixture corpus and across fuzzed random input
-- Token spans reconstruct the original file byte-for-byte
-- Comments, strings, datalines, and macro tokens correct on all edge-case fixtures
+- No panic and no hang, on any input
+- Tokens put back together give the original file, byte for byte. Every location in
+  the report depends on it
+- Every failure produces a diagnostic
 
-**Structural parse (Phase 2):**
-- 100% of macro definitions and step boundaries identified correctly against hand-written expectations
-- Implicit step termination handled
-
-**Fact extraction (Phase 3):**
-- ≥95% correct input/output dataset identification on the fixture corpus
-- Every failure produces a diagnostic — silent omission is the failure mode that matters most, because it produces a confidently wrong lineage
-
-That last point deserves emphasis: **a missed dataset reference is worse than a crash.** A crash is visible. A silently incomplete lineage graph looks authoritative and is wrong. Design the tests around catching this.
+**A missed dataset reference is worse than a crash.** A crash is visible. A lineage
+that silently lacks a link looks authoritative and is wrong. Write tests that look for
+what is missing, not only for what is there.
 
 ---
 
-## Deliberately out of scope for v1
+## Not covered
 
 - Variable-level lineage (which columns feed which)
 - Expression semantics
 - Macro expansion or simulation
-- Format catalog contents
+- What a format does to a value
 - `PROC FCMP` user functions
 - SAS/IML, SAS/OR, and other specialized languages embedded in procs
-- ODS output routing
+- Everything ODS can do. Klew reads the file a destination opens, and little else
 
-Each of these is a legitimate future extension, and none blocks a useful v1.
+Each could be added later.

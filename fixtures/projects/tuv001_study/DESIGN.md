@@ -1,6 +1,6 @@
 # TUV-001 — design lock
 
-Source of truth for every later phase. Nothing here comes from a real study —
+What this study is meant to be. Nothing here comes from a real study —
 written from scratch per `FIXTURES.md`. Neutral naming throughout: compound
 `TUV`, sites `SITE01`…, subjects `TUV-001-0001`…
 
@@ -37,7 +37,7 @@ Screening (Day -28 to -1) → Baseline/C1D1 → Day 1 of each 21-day cycle (safe
 
 ## 4. SDTM domains (23 files)
 
-Grounded in the real CDISC pilot's domain list, adapted for oncology (TU/TR/RS replace the pilot's Alzheimer's-specific QS domains). RELREC and SUPPDM added in Round 3 (`fixtures/projects/tuv001_study/README.md` "Round 3.5") — the original 21 covered every domain class but Relationship only through SUPPAE, and TU/TR's shared `TULINID` was a link nothing formalized:
+Grounded in the real CDISC pilot's domain list, adapted for oncology (TU/TR/RS replace the pilot's Alzheimer's-specific QS domains). RELREC and SUPPDM added later (see [NOTES.md](NOTES.md), "Round 3.5") — the original 21 covered every domain class but Relationship only through SUPPAE, and TU/TR's shared `TULINID` was a link nothing formalized:
 
 | Class | Domains |
 |---|---|

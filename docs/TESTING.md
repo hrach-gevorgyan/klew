@@ -39,9 +39,8 @@ not mistake a green trigger/near-miss pair for a working rule.
 Run every rule against `tuv001_study` before calling it done. That fixture is
 a whole study, protocol through submission, built for plausibility first —
 whatever it finds is found, not planted, with one exception: a small,
-documented set of curated real-world cases (`fixtures/projects/tuv001_study/README.md`,
-"Ext-Phase 4") closes the gap to all 42 rules firing, the property
-`xyz001_study` used to hold. Every rule needs positive + near-miss fixtures
+documented set of curated cases (`fixtures/projects/tuv001_study/NOTES.md`) closes
+the gap to all 42 rules firing. Every rule needs positive + near-miss fixtures
 under `fixtures/rules/` *and* to survive contact with a whole study; neither
 alone finds real defects.
 

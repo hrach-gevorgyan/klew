@@ -2,7 +2,7 @@
 
 **STATUS: none of this SAS has been executed.** Every file was written by hand
 for Klew's test corpus and validated by reading only. It is plausible clinical
-SAS, not proven clinical SAS. Before the v1.0 gate the whole corpus needs a
+SAS, not proven clinical SAS. Before 1.0 the whole corpus needs a
 pass through a real SAS session — see `fixtures/README.md`.
 
 **Nothing here comes from a real study.** No client code, no real study data,

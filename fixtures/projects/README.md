@@ -39,7 +39,7 @@ eye. If Klew cannot get this exactly right, nothing else matters.
 - Program 00 defines three formats; program 07 uses them. That is a real
   dependency edge with no dataset involved.
 
-`expected/graph.json` and `expected/findings.json` are hand-written in Phase 4
+`expected/graph.json` and `expected/findings.json` are hand-written
 by reading the SAS — never generated from Klew's own output.
 
 ## `clean_study/` — the false-positive control

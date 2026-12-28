@@ -81,6 +81,6 @@ sudo install -d -o "$USER" /data
 
 Not "does it compile". The question is whether the lineage Klew reports
 matches what SAS actually does. Once the logs are clean, reconcile the real
-lineage against `fixtures/*/expected.toml` and the Phase 4 golden graphs. Any
+lineage against `fixtures/*/expected.toml` and the golden graphs. Any
 disagreement is a bug in one of them, and finding out which is the whole
 reason for running the corpus.

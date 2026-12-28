@@ -59,7 +59,7 @@
   });
 
   /* A filename is not a unique key: a submission-package copy can carry the
-   * same basename as the working original it was frozen from (README,
+   * same basename as the working original it was frozen from (tuv001_study NOTES,
    * SAFE002/DUP001 — pgm/adam/adsl.sas and
    * submission/.../adam/programs/adsl.sas both exist, on purpose). Any view
    * that shows two files by their short name — a chip list, a table row, a
@@ -3992,7 +3992,7 @@
 
   // ------------------------------------------------------------------ mount
 
-  /* Six menus, from docs/REPORT-PLAN.md.
+  /* Six menus, from docs/REPORT.md.
    *
    * Everything Klew computes appears exactly once. The menus link into each
    * other rather than repeating: the inventory flags a format defined twice

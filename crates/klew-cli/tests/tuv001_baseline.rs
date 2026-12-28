@@ -1,7 +1,7 @@
 //! TUV-001 is the realistic-study fixture — built for plausibility first, not
 //! rule coverage. As of Ext-Phase 4 it also carries the coverage property
 //! `xyz001_study` used to: every rule fires on it, each from a cause a
-//! clinical programmer would recognise (README.md "Documented quirks" says
+//! clinical programmer would recognise (NOTES.md "Documented quirks" says
 //! which). Unlike xyz001, coverage was not the starting design — it is what
 //! filling in every gap the realistic build was missing (a driver, logs,
 //! more QC, adhoc and archive clutter, a handful of curated real-world
@@ -13,7 +13,7 @@
 //! from the deleted `coverage.rs`, which audited `xyz001_study` the same
 //! way) and a count-drift tripwire. A count changing here is not
 //! necessarily wrong — it means go re-read the report and update both this
-//! test and the README together.
+//! test and NOTES.md together.
 //!
 //! `klew.toml` (declared layout, roles) and `klew-review.json` (reviewed
 //! findings, including one deliberately stale entry) now sit beside the
@@ -128,7 +128,7 @@ fn baseline_finding_counts_have_not_drifted() {
         *by_severity.entry(finding.severity).or_default() += 1;
     }
 
-    // README.md "Current baseline", counting both Problems and Limitations
+    // NOTES.md "Current baseline", counting both Problems and Limitations
     // (report.findings holds both). 40 Problems (7 Critical/8 High/14
     // Medium/9 Low/2 Info) + 6 Limitations (1 High/2 Medium/3 Info) = 46.
     // Round 4 moved QC010 (a Problem) from High to Medium within that 40 -
@@ -139,38 +139,38 @@ fn baseline_finding_counts_have_not_drifted() {
     assert_eq!(
         by_severity.get(&Severity::Critical).copied().unwrap_or(0),
         7,
-        "Critical count drifted from the README-documented baseline"
+        "Critical count drifted from the documented baseline"
     );
     assert_eq!(
         by_severity.get(&Severity::High).copied().unwrap_or(0),
         9,
-        "High count drifted from the README-documented baseline"
+        "High count drifted from the documented baseline"
     );
     assert_eq!(
         by_severity.get(&Severity::Medium).copied().unwrap_or(0),
         16,
-        "Medium count drifted from the README-documented baseline"
+        "Medium count drifted from the documented baseline"
     );
     assert_eq!(
         by_severity.get(&Severity::Low).copied().unwrap_or(0),
         9,
-        "Low count drifted from the README-documented baseline"
+        "Low count drifted from the documented baseline"
     );
     assert_eq!(
         by_severity.get(&Severity::Info).copied().unwrap_or(0),
         5,
-        "Info count drifted from the README-documented baseline"
+        "Info count drifted from the documented baseline"
     );
     assert_eq!(
         report.findings.len(),
         46,
-        "total finding count drifted from the README-documented baseline"
+        "total finding count drifted from the documented baseline"
     );
 }
 
 #[test]
 fn unknown_construct_diagnostics_are_documented() {
-    // README.md "Documented quirks": 16 of these are the LIFETEST/PHREG/
+    // NOTES.md "Documented quirks": 16 of these are the LIFETEST/PHREG/
     // SGPLOT KNOWN_PROCS gap, 32 are PROC COPY (pgm/transfer/'s XPT
     // builders, one per domain/dataset copied — 23 SDTM + 9 ADaM since
     // Round 3.5 added RELREC and SUPPDM — a second, independently-discovered
@@ -217,7 +217,7 @@ fn unknown_construct_diagnostics_are_documented() {
     assert_eq!(
         unknown_construct.len(),
         55,
-        "UnknownConstruct diagnostic count drifted from the README baseline"
+        "UnknownConstruct diagnostic count drifted from the baseline in NOTES.md"
     );
 
     let unterminated = report

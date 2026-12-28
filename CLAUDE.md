@@ -14,11 +14,11 @@ A *clew* is Ariadne's thread — traces you out of the labyrinth, origin of the 
 | Doc | When |
 |---|---|
 | `docs/CONSTRAINTS.md` | Always. Non-negotiable. |
-| `docs/ROADMAP.md` | Start of every session — find the current phase gate. |
+| `docs/ROADMAP.md` | Start of every session — what stands before 1.0. |
 | `docs/ARCHITECTURE.md` | Any cross-crate work. |
 | `docs/DATA-MODEL.md` | Anything touching types. |
 | `docs/SAS-PARSING.md` | Lexer or parser work. |
-| `docs/RULES-CATALOG.md` | Findings work. |
+| `docs/RULES-CATALOG.md`, `docs/RULES-NOTES.md` | Findings work. |
 | `docs/TESTING.md` | Always — tests are not optional. |
 | `docs/GLOSSARY.md` | Naming anything user-facing. |
 | `docs/DECISIONS.md` | Before proposing an architectural change. |
@@ -42,7 +42,7 @@ Read only what the current task needs. Don't load all of them every session.
 
 ## Working agreement
 
-**Before code:** state the phase gate from `ROADMAP.md` in one line. For non-trivial work, state a plan in one short paragraph. Wait for confirmation on anything spanning multiple files.
+**Before code:** say which "Before 1.0" or "Next" item in `ROADMAP.md` it serves, in one line. For non-trivial work, state a plan in one short paragraph. Wait for confirmation on anything spanning multiple files.
 
 **Order:** test first, then implementation. On parser and graph work this is mandatory — writing the test first proves the requirement was understood before 400 lines get built on a misreading.
 
@@ -223,7 +223,7 @@ grep -rn "unwrap()\|expect(" crates/*/src --include=*.rs || echo "no panics"
 
 Then state: gate criteria met (list each), what's untested, what was deferred and why.
 
-Do not mark a phase complete because the code compiles. Complete means the gate criteria in `ROADMAP.md` are demonstrably met.
+Do not mark a phase complete because the code compiles. Complete means its criteria are demonstrably met.
 
 ---
 

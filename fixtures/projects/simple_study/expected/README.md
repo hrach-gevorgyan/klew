@@ -1,4 +1,4 @@
-Hand-written in Phase 4 by reading the SAS: graph.json and findings.json.
+Hand-written by reading the SAS: graph.json and findings.json.
 Never generated from Klew output.
 
 Renamed from `.gitkeep`, where a rule that matters was invisible: a file

@@ -207,6 +207,34 @@ fn every_shipped_rule_has_a_distinct_id_and_a_category() {
         ids, documented,
         "the registry and RULES-CATALOG.md must list exactly the same rules"
     );
+
+    // Names and severities too. The catalogue once called LOG001 Critical and
+    // then explained why it was High and not Critical.
+    for rule in &rules {
+        let id = rule.id();
+        let mut lines = catalog
+            .lines()
+            .skip_while(|line| !line.starts_with(&format!("### {} ", id.as_str())));
+        assert_eq!(
+            lines.next().unwrap_or_default(),
+            format!("### {} — {}", id.as_str(), rule.name()),
+            "the catalogue must use the name the report shows"
+        );
+        let severity = lines.next().unwrap_or_default();
+        assert!(
+            severity.starts_with(&format!("**{:?}", rule.default_severity())),
+            "{}: the catalogue says `{severity}` and the code says {:?}",
+            id.as_str(),
+            rule.default_severity()
+        );
+        let limit = severity.contains("*limit.*");
+        assert_eq!(
+            limit,
+            rule.kind() == klew_model::FindingKind::Limitation,
+            "{}: marked as a limit in one place and not the other",
+            id.as_str()
+        );
+    }
 }
 
 #[test]

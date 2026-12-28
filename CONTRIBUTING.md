@@ -29,11 +29,11 @@ just what's relevant:
 
 | Doc | When |
 |---|---|
-| `docs/ROADMAP.md` | Always — find the current phase gate before starting |
+| `docs/ROADMAP.md` | What stands before 1.0 |
 | `docs/ARCHITECTURE.md` | Anything crossing crate boundaries |
 | `docs/DATA-MODEL.md` | Anything touching types in `klew-model` |
 | `docs/SAS-PARSING.md` | Lexer or parser work |
-| `docs/RULES-CATALOG.md` | Adding or changing a finding rule |
+| `docs/RULES-CATALOG.md`, `docs/RULES-NOTES.md` | Adding or changing a check |
 | `docs/TESTING.md` | Always — see below |
 | `docs/GLOSSARY.md` | Naming anything user-facing |
 | `docs/DECISIONS.md` | Before proposing an architectural change — check whether it's already been tried |

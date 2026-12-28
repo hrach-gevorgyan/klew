@@ -414,7 +414,7 @@ fn an_empty_project_still_produces_a_valid_report() {
 
 #[test]
 fn the_report_has_six_menus_and_none_offers_more_than_five_sections() {
-    // The structure agreed in docs/REPORT-PLAN.md. Everything Klew computes
+    // The structure agreed in docs/REPORT.md. Everything Klew computes
     // appears exactly once; the menus link into each other rather than
     // repeating. Five sections or fewer in each is what keeps a menu read
     // rather than scanned.
@@ -433,7 +433,7 @@ fn the_report_has_six_menus_and_none_offers_more_than_five_sections() {
         .map(|rest| rest.split(']').next().unwrap_or(""))
         .collect();
 
-    assert_eq!(menus.len(), 6, "six menus, per docs/REPORT-PLAN.md");
+    assert_eq!(menus.len(), 6, "six menus, per docs/REPORT.md");
 
     for (index, list) in menus.iter().enumerate() {
         let sections = list.matches("view").count();

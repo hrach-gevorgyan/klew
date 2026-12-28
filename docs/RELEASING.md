@@ -26,7 +26,7 @@ They move separately.
 
 - **Patch** (`0.2.0` → `0.2.1`): fixes only.
 - **Minor** (`0.2.0` → `0.3.0`): anything else.
-- **`1.0.0`** waits for the Phase 8 gate in `ROADMAP.md`, all of it.
+- **`1.0.0`** waits for everything under "Before 1.0" in [ROADMAP.md](ROADMAP.md).
 
 `0.1.0` was used for a private build, so the first public release is `0.2.0`.
 Never use a number twice.

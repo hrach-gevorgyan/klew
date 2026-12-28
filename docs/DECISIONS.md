@@ -1,8 +1,69 @@
-# DECISIONS
+# Decisions
 
-Architecture decision record. Every non-obvious choice, with the reasoning — not just the conclusion. Future-you and any AI agent working on this will need to know *why*, or they will "fix" a deliberate decision.
+What was chosen and why, in the order it happened, including what was later
+reversed. Read the entries near your change before proposing it, so the next attempt
+starts from what the last one got wrong.
 
-**Format:** each entry is numbered, dated, and states Context → Decision → Consequences. Decisions are append-only; superseded ones are marked, not deleted.
+Entries are never deleted. One that no longer holds says which entry replaced it, and
+older entries describe the code as it was then. A few numbers are missing: they
+belonged to a desktop app that was built and then removed (see D053 and D056).
+
+<details>
+<summary><b>All entries</b></summary>
+
+- [D001](#d001--rust-as-the-implementation-language) Rust as the implementation language
+- [D002](#d002--hand-written-lexer-and-recursive-descent-parser-not-a-parser-generator) Hand-written lexer and recursive-descent parser, not a parser generator
+- [D003](#d003--extract-facts-do-not-build-a-full-ast) Extract facts, do not build a full AST
+- [D004](#d004--the-resolution-ladder-instead-of-macro-expansion) The resolution ladder instead of macro expansion
+- [D005](#d005--auditresult-json-is-a-versioned-public-contract) AuditResult JSON is a versioned public contract
+- [D006](#d006--self-contained-single-file-html-report) Self-contained single-file HTML report
+- [D007](#d007--no-ai-in-the-core) No AI in the core
+- [D008](#d008--project-boundary-defines-internal-vs-external) Project boundary defines internal vs. external
+- [D009](#d009--risk-scores-must-expose-their-components) Risk scores must expose their components
+- [D010](#d010--findings-are-project-health-never-individual-performance) Findings are project health, never individual performance
+- [D011](#d011--sas-first-r-later) SAS first, R later
+- [D012](#d012--parsedfile-frozen-macro-parameters-bind-at-call-sites) ParsedFile frozen; macro parameters bind at call sites
+- [D013](#d013--a-finding-says-what-to-do-and-says-whether-it-is-a-defect-at-all) A finding says what to do, and says whether it is a defect at all
+- [D014](#d014--the-graph-is-the-product-not-an-illustration) The graph is the product, not an illustration
+- [D015](#d015--klew-is-a-process-not-a-scan) Klew is a process, not a scan
+- [D016](#d016--a-byte-order-mark-silently-destroyed-macro-resolution) A byte order mark silently destroyed macro resolution
+- [D017](#d017--deliverables-are-entities-lineage-ends-at-the-table-not-the-scratch-dataset) Deliverables are entities; lineage ends at the table, not the scratch dataset
+- [D018](#d018--the-driver-is-checked-against-the-dependency-order) The driver is checked against the dependency order
+- [D019](#d019--cost-estimation-is-removed) Cost estimation is removed
+- [D020](#d020--a-realistic-scale-fixture-and-what-it-revealed) A realistic-scale fixture, and what it revealed
+- [D021](#d021--uncalled-macros-were-walked-in-hash-order) Uncalled macros were walked in hash order
+- [D022](#d022--findings-aggregate-into-cards-the-aggregation-scope-is-a-property-of-the-rule) Findings aggregate into cards; the aggregation scope is a property of the rule
+- [D023](#d023--programs-have-roles-and-the-run-order-is-shown-by-role) Programs have roles, and the run order is shown by role
+- [D024](#d024--deliverables-qc-coverage-and-impact-are-in-the-contract) Deliverables, QC coverage and impact are in the contract
+- [D025](#d025--the-viewer-had-no-execution-coverage) The viewer had no execution coverage
+- [D026](#d026--how-findings-are-written) How findings are written
+- [D027](#d027--three-views-not-nine-tabs) Three views, not nine tabs
+- [D028](#d028--the-header-answers-should-i-worry-and-two-project-metrics-are-gone) The header answers "should I worry", and two project metrics are gone
+- [D029](#d029--a-macros-documentation-is-written-above-it-not-inside-it) A macro's documentation is written above it, not inside it
+- [D030](#d030--a-macro-call-in-statement-position-ends-the-statement) A macro call in statement position ends the statement
+- [D031](#d031--entities-klew-invented-are-marked-and-never-counted) Entities Klew invented are marked, and never counted
+- [D032](#d032--unbounded-risk-inputs-scale-logarithmically-not-to-a-hard-cap) Unbounded risk inputs scale logarithmically, not to a hard cap
+- [D033](#d033--risk001-ships-with-adsl-excluded) RISK001 ships with ADSL excluded
+- [D034](#d034--traceability-is-about-the-data-not-the-outputs-filename) Traceability is about the data, not the output's filename
+- [D035](#d035--an-aggregated-cards-text-may-not-quote-one-occurrence) An aggregated card's text may not quote one occurrence
+- [D036](#d036--four-rules-removed-rather-than-left-switched-off) Four rules removed rather than left switched off
+- [D037](#d037--a-rule-fires-on-the-place-that-can-answer-the-question) A rule fires on the place that can answer the question
+- [D038](#d038--klew-reads-the-files-around-the-code-not-only-the-code) Klew reads the files around the code, not only the code
+- [D039](#d039--the-output-name-is-not-always-in-the-code) The output name is not always in the code
+- [D040](#d040--a-check-has-a-name-before-it-has-a-status-and-fan-in-on-a-utility-macro-measures-the-wrong-thing) A check has a name before it has a status, and fan-in on a utility macro measures the wrong thing
+- [D041](#d041--one-run-one-report-the-last-of-the-cross-run-machinery-is-gone) One run, one report: the last of the cross-run machinery is gone
+- [D042](#d042--chains-become-steps-deliverables-become-files-and-schema-040) Chains become steps, deliverables become files, and schema 0.4.0
+- [D043](#d043--a-report-that-cannot-say-when-it-ran) a report that cannot say when it ran
+- [D044](#d044--the-reviewer-works-in-the-report-and-the-report-carries-the-code) the reviewer works in the report, and the report carries the code
+- [D045](#d045--the-report-holds-its-own-review-and-says-how-much-it-read) the report holds its own review, and says how much it read
+- [D048](#d048--a-decision-belongs-to-an-occurrence-not-to-a-finding) a decision belongs to an occurrence, not to a finding
+- [D053](#d053--review-happens-in-a-workbook-not-in-the-report) review happens in a workbook, not in the report
+- [D056](#d056--the-workbook-was-silently-dropping-decisions-it-had-no-finding-for) the workbook was silently dropping decisions it had no finding for
+- [D057](#d057--current-dependencies-rust-189-and-one-crate-held-back) current dependencies, Rust 1.89, and one crate held back
+- [D058](#d058--scratch-datasets-are-private-and-a-check-is-known-by-what-it-compares) scratch datasets are private, and a check is known by what it compares
+- [D059](#d059--free-to-use-not-to-sell) free to use, not to sell
+
+</details>
 
 ---
 
@@ -72,12 +133,12 @@ Architecture decision record. Every non-obvious choice, with the reasoning — n
 
 ---
 
-## D007 — No AI in the Community core
+## D007 — No AI in the core
 **Status:** accepted
 
 **Context:** LLM-generated analysis cannot be verified against source and carries hallucination risk. Klew's credibility in a regulated industry rests on determinism.
 
-**Decision:** No inference, no model loading, no generated prose in the Community codebase. Finding text is template-generated from structured evidence.
+**Decision:** No inference, no model loading, no generated prose in this codebase. Finding text is template-generated from structured evidence.
 
 **Consequences:** Every output is reproducible and checkable. Binary stays small, runtime stays fast, security review stays simple. Any AI-assisted work happens strictly downstream of `audit.json`, in a separate codebase, and is not this repository's concern.
 
@@ -1851,7 +1912,7 @@ from source, never migrated.
 
 ## D044 — the reviewer works in the report, and the report carries the code
 
-**Status:** accepted
+**Status:** accepted — superseded in part by D053: review moved to the workbook
 
 **Schema:** 0.6.0 — `Finding::acceptance` becomes `Finding::review`, and
 `FileEntry` gains `source`.
@@ -1937,7 +1998,7 @@ the code — not a cache of what the tool said last time.
 
 ## D045 — the report holds its own review, and says how much it read
 
-**Status:** accepted
+**Status:** accepted — superseded in part by D053: review moved to the workbook
 
 **Schema:** 0.6.0 — additive. `ConfigSnapshot` gains `scan`.
 

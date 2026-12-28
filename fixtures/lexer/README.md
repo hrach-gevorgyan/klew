@@ -8,7 +8,7 @@
 Category 1 of `docs/FIXTURES.md`. One file per edge case, deliberately minimal.
 Written from scratch; no content derives from any real program.
 
-Every file must satisfy the Phase 1 property: the token stream reconstructs the
+Every file must satisfy one property: the token stream reconstructs the
 file **byte-for-byte**. `.gitattributes` marks `fixtures/**` as `-text` so git
 never rewrites line endings — all files are LF-only except `binary.sas`, which
 is not text at all.
