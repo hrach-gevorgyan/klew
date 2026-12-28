@@ -1,0 +1,11 @@
+cff-version: 1.2.0
+message: "If you mention Klew in a paper, a talk or a report, please cite it like this."
+title: "Klew: static analysis for clinical SAS code"
+type: software
+authors:
+  - family-names: "Gevorgyan"
+    given-names: "Hrach"
+    alias: "hrach-gevorgyan"
+repository-code: "https://github.com/hrach-gevorgyan/klew"
+abstract: "Reads a folder of clinical SAS programs and reports what no data check can: lineage, QC coverage, run order and risky code. Works offline, without SAS."
+keywords: [SAS, "clinical trials", CDISC, SDTM, ADaM, "static analysis", "data lineage"]

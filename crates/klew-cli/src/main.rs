@@ -26,6 +26,7 @@ USAGE:
     klew audit  <project-directory> [OPTIONS]
     klew impact <project-directory> <dataset-or-output>
     klew graph  <project-directory> [OPTIONS]
+    klew --version
 
 `klew impact ADAM.ADSL` answers the question a spec change raises: what has
 to be re-run, and which deliverables could move. Names are matched without
@@ -91,6 +92,13 @@ fn main() -> ExitCode {
 
     if args.is_empty() || args.iter().any(|a| a == "--help" || a == "-h") {
         println!("{USAGE}");
+        return ExitCode::SUCCESS;
+    }
+
+    if args.iter().any(|a| a == "--version" || a == "-V") {
+        println!("klew {}", env!("CARGO_PKG_VERSION"));
+        println!("{}", klew_report::CREDIT);
+        println!("Free to use, not to sell. See LICENSE.");
         return ExitCode::SUCCESS;
     }
 

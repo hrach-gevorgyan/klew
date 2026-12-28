@@ -5,7 +5,7 @@ A *clew* is Ariadne's thread — traces you out of the labyrinth, origin of the 
 
 **Positioning:** Pinnacle 21 checks your data. Klew checks your code.
 
-**This repo is public and open source.** Never commit client code, real study data, real paths, or company names. Fixtures are written from scratch, never sanitized from real files.
+**This repo is public.** It is source-available: free to use, not to sell, with the author's name kept (`LICENSE`). Never call it open source. Never commit client code, real study data, real paths, or company names. Fixtures are written from scratch, never sanitized from real files.
 
 ---
 

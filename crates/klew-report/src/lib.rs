@@ -17,6 +17,10 @@ pub use xlsx::render as render_xlsx;
 
 use klew_model::AuditResult;
 
+/// Who made this, on everything Klew hands to a person. Keeping it there is a
+/// condition of the licence (LICENSE, Part 2).
+pub const CREDIT: &str = "Klew © 2026 Hrach Gevorgyan · github.com/hrach-gevorgyan/klew";
+
 /// Pretty-printed, because a contract people diff should be readable.
 pub fn render_json(audit: &AuditResult) -> Result<String, serde_json::Error> {
     serde_json::to_string_pretty(audit)

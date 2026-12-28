@@ -191,6 +191,16 @@ fn the_html_makes_no_external_requests() {
 }
 
 #[test]
+fn the_html_names_its_author() {
+    // A condition of the licence (LICENSE, Part 2), so not a matter of layout.
+    let html = render_html(&audit_of(&[("a.sas", PROGRAM)], true)).expect("render");
+    let footer = html.split("<footer>").nth(1).expect("a footer");
+    let footer = footer.split("</footer>").next().unwrap_or_default();
+    assert!(footer.contains("Hrach Gevorgyan"), "{footer}");
+    assert!(footer.contains("github.com/hrach-gevorgyan/klew"));
+}
+
+#[test]
 fn the_html_carries_its_own_data_style_and_script() {
     let html = render_html(&audit_of(&[("a.sas", PROGRAM)], true)).expect("render");
 

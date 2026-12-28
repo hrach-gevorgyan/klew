@@ -2233,6 +2233,32 @@ links are scratch datasets a program reads and never creates. Coverage still say
 
 ---
 
+## D059 — free to use, not to sell
+
+**Status:** accepted
+**Date:** 2026-12-28
+
+**Context:** Klew was MIT while private. Before it became public the author set
+three terms: nobody sells it without paying, the author's name stays wherever it
+is used, and it stays free for people doing their own work, including at a
+company. MIT allows selling, and once code is published under it that cannot be
+taken back.
+
+**Decision:** The Commons Clause v1.0, an attribution condition, and MIT terms
+underneath. The Commons Clause is an existing, known text that removes only the
+right to sell. A strictly non-commercial license was rejected: the people Klew is
+for work at sponsors and CROs, and could not have tried it at work.
+
+Contributors give the author the right to license their work under other terms,
+or one outside pull request would end the possibility of a paid license.
+
+**Consequences:** Klew is source-available and must not be called open source.
+The credit line is part of the report, the workbook and `klew --version`, and a
+test keeps it there. Every library in the binary is permissively licensed, and
+their notices ship in each archive.
+
+---
+
 ## Template for new entries
 
 ```

@@ -286,6 +286,15 @@ p {
   flex-wrap: wrap;
 }
 
+/* The document's own footer, outside #app: who made this, and what the file is.
+   It had no style of its own and ran into the edge of the window. */
+body > footer {
+  padding: 0 var(--gutter) 24px;
+  font-size: 12px;
+  line-height: 1.6;
+  color: var(--ink-3);
+}
+
 /* The report's small print lives down here rather than on the menu bar. Muted,
    because it is the tool talking about itself and the five menus above are the
    study — but a real control with a real target, not a line of grey text that

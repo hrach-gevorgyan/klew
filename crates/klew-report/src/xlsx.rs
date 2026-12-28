@@ -178,9 +178,10 @@ fn summary_sheet(workbook: &mut Workbook, audit: &AuditResult) -> Result<(), Xls
         0,
         format!("Klew audit — {}", generated_at_text(audit.generated_at)),
     )?;
+    sheet.write_string(2, 0, crate::CREDIT)?;
 
     let label = label_format();
-    let mut row = 3u32;
+    let mut row = 4u32;
     let line = |sheet: &mut Worksheet,
                 row: &mut u32,
                 text: &str,
@@ -1150,6 +1151,13 @@ mod tests {
         assert!(
             found,
             "the study name appears somewhere on the summary sheet"
+        );
+        // A condition of the licence (LICENSE, Part 2).
+        assert!(
+            range.rows().any(|row| row
+                .iter()
+                .any(|c| c.to_string().contains("Hrach Gevorgyan"))),
+            "the author is named on the summary sheet"
         );
     }
 }
